@@ -684,7 +684,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
         </svg>
 
         {isSpeaking && (
-          <div className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#00E599]/30 bg-[#090C10]/85 px-2.5 py-1 text-[11px] font-medium text-[#00E599]">
+          <div className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#00E599]/35 bg-[#090C10]/90 px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase text-[#00E599]">
             <span className="flex h-3 items-end gap-[2px]" aria-hidden="true">
               <span
                 className={`h-2.5 w-[2px] rounded-full bg-[#00E599] ${reducedMotion ? "" : "eq-bar"}`}
@@ -696,7 +696,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
                 className={`h-2 w-[2px] rounded-full bg-[#00E599] ${reducedMotion ? "" : "eq-bar eq-bar-3"}`}
               />
             </span>
-            <span>Speaking</span>
+            <span>ON AIR</span>
           </div>
         )}
 

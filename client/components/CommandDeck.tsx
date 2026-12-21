@@ -70,7 +70,7 @@ export function CommandDeck() {
       <TopBar
         onSimulateOffline={simulateOffline}
         audioEnabled={audio.enabled}
-        onToggleAudio={audio.toggle}
+        onToggleAudio={() => audio.setEnabled(!audio.enabled)}
       />
 
       {syncToast && (

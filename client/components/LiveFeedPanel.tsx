@@ -94,10 +94,15 @@ export function LiveFeedPanel({ speakingSeq }: LiveFeedPanelProps) {
                 ball.commentary ??
                   `${ball.runs + ball.extras} run${ball.runs + ball.extras === 1 ? "" : "s"} scored.`,
               );
+              const isSpokenRow = speakingSeq === ball.seq;
               return (
                 <div
                   key={ball.seq}
-                  className="grid grid-cols-[56px_1fr] gap-3.5 px-4 py-3.5 transition-colors hover:bg-white/[0.02]"
+                  className={`grid grid-cols-[56px_1fr] gap-3.5 px-4 py-3.5 transition-colors ${
+                    isSpokenRow
+                      ? "bg-[#00E599]/[0.06]"
+                      : "hover:bg-white/[0.02]"
+                  }`}
                 >
                   <div className="flex flex-col items-center gap-1.5 pt-0.5">
                     <span className="font-mono text-xs font-medium tabular-nums text-slate-400">

@@ -1,41 +1,89 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { API_URL } from "@/lib/config";
 import {
   StadiumSfxEngine,
+  createInitialSpeechGateState,
+  evaluateSpeechBatch,
+  getBallPriority,
   selectCommentaryVoice,
-  shouldSpeakCommentary,
+  type SpeechGateState,
+  type SpeechPriority,
 } from "@/lib/commentaryAudio";
 import { useMatchStore } from "@/store/useMatchStore";
 import type { BallRecord } from "@/types/krikbuzz";
 
+const ENABLE_NORMAL_NEURAL_TTS = false;
+const TTS_CLIENT_TIMEOUT_MS = 700;
+
 export interface CommentaryAudioState {
   readonly enabled: boolean;
+  readonly setEnabled: (next: boolean) => void;
   readonly isSpeaking: boolean;
   readonly speakingSeq: number | null;
-  readonly toggle: () => void;
   readonly notifyBall: (ball: BallRecord) => void;
   readonly notifyCommentaryPatch: (seq: number, commentary: string) => void;
   readonly reset: () => void;
 }
 
 export function useLiveCommentaryAudio(): CommentaryAudioState {
-  const [enabled, setEnabled] = useState(false);
+  const [enabled, setEnabledState] = useState(false);
   const [speakingSeq, setSpeakingSeq] = useState<number | null>(null);
 
   const enabledRef = useRef(false);
   const sfxRef = useRef<StadiumSfxEngine | null>(null);
+  const gateRef = useRef<SpeechGateState>(createInitialSpeechGateState());
   const selectedVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
   const warnedNoVoiceRef = useRef(false);
-  const lastSpokenSeqRef = useRef(0);
+  const activeAbortRef = useRef<AbortController | null>(null);
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const activeObjectUrlsRef = useRef<Set<string>>(new Set());
   const lastSfxSeqRef = useRef(0);
+  const activePriorityRef = useRef<SpeechPriority | null>(null);
+  const activeSpeechSeqRef = useRef<number | null>(null);
+  const pendingCommentaryBySeqRef = useRef<Map<number, string>>(new Map());
 
-  const cancelSpeech = useCallback(() => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+  const revokeAllObjectUrls = useCallback(() => {
+    for (const url of activeObjectUrlsRef.current) {
+      URL.revokeObjectURL(url);
     }
-    setSpeakingSeq(null);
+    activeObjectUrlsRef.current.clear();
   }, []);
+
+  const stopPlayback = useCallback(
+    (silenceSfx = false) => {
+      if (activeAbortRef.current) {
+        activeAbortRef.current.abort();
+        activeAbortRef.current = null;
+      }
+
+      if (activeAudioRef.current) {
+        const audio = activeAudioRef.current;
+        audio.onended = null;
+        audio.onerror = null;
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        activeAudioRef.current = null;
+      }
+
+      revokeAllObjectUrls();
+
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+
+      if (silenceSfx) {
+        sfxRef.current?.silence();
+      }
+
+      activePriorityRef.current = null;
+      activeSpeechSeqRef.current = null;
+      setSpeakingSeq(null);
+    },
+    [revokeAllObjectUrls],
+  );
 
   const refreshVoice = useCallback(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -67,66 +115,15 @@ export function useLiveCommentaryAudio(): CommentaryAudioState {
   useEffect(() => {
     return () => {
       enabledRef.current = false;
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopPlayback(true);
       sfxRef.current?.dispose();
       sfxRef.current = null;
     };
-  }, []);
+  }, [stopPlayback]);
 
-  const toggle = useCallback(() => {
-    const next = !enabledRef.current;
-    enabledRef.current = next;
-    setEnabled(next);
-
-    if (next) {
-      if (!sfxRef.current) {
-        sfxRef.current = new StadiumSfxEngine();
-      }
-      sfxRef.current.unlock();
-      lastSpokenSeqRef.current = useMatchStore.getState().lastSeq;
-      lastSfxSeqRef.current = useMatchStore.getState().lastSeq;
-      refreshVoice();
-      return;
-    }
-
-    cancelSpeech();
-  }, [cancelSpeech, refreshVoice]);
-
-  const reset = useCallback(() => {
-    lastSpokenSeqRef.current = 0;
-    lastSfxSeqRef.current = 0;
-    cancelSpeech();
-  }, [cancelSpeech]);
-
-  const notifyBall = useCallback((ball: BallRecord) => {
-    if (!enabledRef.current) {
-      return;
-    }
-    if (ball.seq <= lastSfxSeqRef.current) {
-      return;
-    }
-    lastSfxSeqRef.current = ball.seq;
-    sfxRef.current?.playForBall(ball);
-  }, []);
-
-  const notifyCommentaryPatch = useCallback(
-    (seq: number, commentary: string) => {
-      const latestBallSeq = useMatchStore.getState().lastSeq;
-      if (
-        !shouldSpeakCommentary({
-          enabled: enabledRef.current,
-          incomingSeq: seq,
-          latestBallSeq,
-          lastSpokenSeq: lastSpokenSeqRef.current,
-          text: commentary,
-        })
-      ) {
-        return;
-      }
-
-      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+  const speakWithBrowser = useCallback(
+    (seq: number, text: string, priority: SpeechPriority) => {
+      if (!enabledRef.current || typeof window === "undefined" || !("speechSynthesis" in window)) {
         return;
       }
 
@@ -145,38 +142,266 @@ export function useLiveCommentaryAudio(): CommentaryAudioState {
         return;
       }
 
-      lastSpokenSeqRef.current = seq;
       synth.cancel();
-
-      const utterance = new SpeechSynthesisUtterance(commentary);
+      const utterance = new SpeechSynthesisUtterance(text);
       utterance.voice = voice;
       utterance.lang = voice.lang;
-      utterance.rate = 1.12;
-      utterance.pitch = 1.02;
+      utterance.rate = priority === "HIGH" ? 1.24 : 1.18;
+      utterance.pitch = 1.04;
 
-      utterance.onstart = () => {
-        if (enabledRef.current) {
-          setSpeakingSeq(seq);
+      activePriorityRef.current = priority;
+      activeSpeechSeqRef.current = seq;
+      setSpeakingSeq(seq);
+
+      utterance.onend = () => {
+        if (activeSpeechSeqRef.current === seq) {
+          activePriorityRef.current = null;
+          activeSpeechSeqRef.current = null;
+          setSpeakingSeq(null);
         }
       };
-      utterance.onend = () => {
-        setSpeakingSeq((current) => (current === seq ? null : current));
-      };
+
       utterance.onerror = () => {
-        setSpeakingSeq((current) => (current === seq ? null : current));
+        if (activeSpeechSeqRef.current === seq) {
+          activePriorityRef.current = null;
+          activeSpeechSeqRef.current = null;
+          setSpeakingSeq(null);
+        }
       };
 
-      setSpeakingSeq(seq);
       synth.speak(utterance);
     },
     [],
   );
 
+  const speakWithNeuralOrFallback = useCallback(
+    async (seq: number, text: string, priority: SpeechPriority) => {
+      if (!enabledRef.current) {
+        return;
+      }
+
+      const shouldUseNeural =
+        priority === "HIGH" || (priority === "NORMAL" && ENABLE_NORMAL_NEURAL_TTS);
+
+      if (!shouldUseNeural) {
+        speakWithBrowser(seq, text, priority);
+        return;
+      }
+
+      const controller = new AbortController();
+      activeAbortRef.current = controller;
+      const timer = setTimeout(() => controller.abort(), TTS_CLIENT_TIMEOUT_MS);
+
+      try {
+        const response = await fetch(`${API_URL}/api/tts`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text,
+            excitement: priority === "HIGH" ? "high" : "normal",
+          }),
+          signal: controller.signal,
+        });
+
+        clearTimeout(timer);
+
+        if (activeAbortRef.current !== controller || !enabledRef.current) {
+          return;
+        }
+        activeAbortRef.current = null;
+
+        if (!response.ok || response.status === 204) {
+          speakWithBrowser(seq, text, priority);
+          return;
+        }
+
+        const blob = await response.blob();
+        if (blob.size === 0 || !enabledRef.current) {
+          speakWithBrowser(seq, text, priority);
+          return;
+        }
+
+        const objectUrl = URL.createObjectURL(blob);
+        activeObjectUrlsRef.current.add(objectUrl);
+
+        const audio = new Audio(objectUrl);
+        activeAudioRef.current = audio;
+        activePriorityRef.current = priority;
+        activeSpeechSeqRef.current = seq;
+        setSpeakingSeq(seq);
+
+        const cleanupAudio = () => {
+          audio.onended = null;
+          audio.onerror = null;
+          URL.revokeObjectURL(objectUrl);
+          activeObjectUrlsRef.current.delete(objectUrl);
+          if (activeAudioRef.current === audio) {
+            activeAudioRef.current = null;
+          }
+          if (activeSpeechSeqRef.current === seq) {
+            activePriorityRef.current = null;
+            activeSpeechSeqRef.current = null;
+            setSpeakingSeq(null);
+          }
+        };
+
+        audio.onended = cleanupAudio;
+        audio.onerror = () => {
+          cleanupAudio();
+          speakWithBrowser(seq, text, priority);
+        };
+
+        await audio.play();
+      } catch {
+        clearTimeout(timer);
+        if (activeAbortRef.current === controller) {
+          activeAbortRef.current = null;
+        }
+        if (enabledRef.current && activeSpeechSeqRef.current === null) {
+          speakWithBrowser(seq, text, priority);
+        }
+      }
+    },
+    [speakWithBrowser],
+  );
+
+  const setEnabled = useCallback(
+    (next: boolean) => {
+      enabledRef.current = next;
+      setEnabledState(next);
+
+      if (next) {
+        if (!sfxRef.current) {
+          sfxRef.current = new StadiumSfxEngine();
+        }
+        sfxRef.current.unlock();
+
+        if (typeof window !== "undefined" && "speechSynthesis" in window) {
+          const warmup = new SpeechSynthesisUtterance("");
+          warmup.volume = 0;
+          window.speechSynthesis.speak(warmup);
+        }
+
+        const currentSeq = useMatchStore.getState().lastSeq;
+        gateRef.current = {
+          lastSpokenSeq: currentSeq,
+          highestSeenSeq: currentSeq,
+          highPriorityUntil: 0,
+        };
+        lastSfxSeqRef.current = currentSeq;
+        pendingCommentaryBySeqRef.current.clear();
+        refreshVoice();
+        return;
+      }
+
+      pendingCommentaryBySeqRef.current.clear();
+      stopPlayback(true);
+    },
+    [refreshVoice, stopPlayback],
+  );
+
+  const reset = useCallback(() => {
+    gateRef.current = createInitialSpeechGateState();
+    lastSfxSeqRef.current = 0;
+    pendingCommentaryBySeqRef.current.clear();
+    stopPlayback(true);
+  }, [stopPlayback]);
+
+  const notifyBall = useCallback(
+    (ball: BallRecord) => {
+      if (!enabledRef.current) {
+        return;
+      }
+      if (ball.seq <= lastSfxSeqRef.current) {
+        return;
+      }
+      lastSfxSeqRef.current = ball.seq;
+      sfxRef.current?.playForBall(ball);
+    },
+    [],
+  );
+
+  const notifyCommentaryPatch = useCallback(
+    (seq: number, commentary: string) => {
+      if (!enabledRef.current) {
+        return;
+      }
+      pendingCommentaryBySeqRef.current.set(seq, commentary);
+
+      const storeState = useMatchStore.getState();
+      const targetBall = storeState.balls.find((item) => item.seq === seq);
+      const nowMs = Date.now();
+      const candidate: Pick<BallRecord, "seq" | "runs" | "isWicket" | "createdAt"> =
+        targetBall ?? {
+          seq,
+          runs: 0,
+          isWicket: false,
+          createdAt: new Date(nowMs).toISOString(),
+        };
+
+      const decision = evaluateSpeechBatch(
+        gateRef.current,
+        [candidate],
+        nowMs,
+        nowMs,
+        enabledRef.current,
+      );
+      gateRef.current = decision.nextState;
+
+      if (!decision.shouldSpeak || !decision.priority || decision.targetSeq !== seq) {
+        return;
+      }
+
+      const text = pendingCommentaryBySeqRef.current.get(seq) ?? commentary;
+      pendingCommentaryBySeqRef.current.delete(seq);
+
+      if (decision.priority === "HIGH") {
+        stopPlayback(false);
+      } else if (activePriorityRef.current === "NORMAL") {
+        stopPlayback(false);
+      } else if (activePriorityRef.current === "HIGH") {
+        return;
+      }
+
+      void speakWithNeuralOrFallback(seq, text, decision.priority);
+    },
+    [speakWithNeuralOrFallback, stopPlayback],
+  );
+
+  useEffect(() => {
+    let prevLastSeq = useMatchStore.getState().lastSeq;
+    const unsubscribe = useMatchStore.subscribe((state) => {
+      if (state.lastSeq <= prevLastSeq) {
+        prevLastSeq = state.lastSeq;
+        return;
+      }
+
+      const incomingBalls = state.balls.filter((ball) => ball.seq > prevLastSeq);
+      prevLastSeq = state.lastSeq;
+
+      if (!enabledRef.current || incomingBalls.length === 0) {
+        return;
+      }
+
+      const newest = [...incomingBalls].sort((a, b) => b.seq - a.seq)[0];
+      if (!newest) {
+        return;
+      }
+
+      const priority = getBallPriority(newest);
+      if (priority === "HIGH" && activeSpeechSeqRef.current !== null && activeSpeechSeqRef.current < newest.seq) {
+        stopPlayback(false);
+      }
+    });
+
+    return unsubscribe;
+  }, [stopPlayback]);
+
   return {
     enabled,
+    setEnabled,
     isSpeaking: speakingSeq !== null,
     speakingSeq,
-    toggle,
     notifyBall,
     notifyCommentaryPatch,
     reset,

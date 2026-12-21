@@ -381,6 +381,19 @@ body {
   animation: countdownPulse 1100ms ease-in-out infinite;
 }
 
+@keyframes sheenSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.sheen-sweep {
+  animation: sheenSweep 1400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .eq-bar,
   .voice-bar {
@@ -402,7 +415,8 @@ body {
   .card-rise,
   .row-flash,
   .mic-ring,
-  .countdown-pulse {
+  .countdown-pulse,
+  .sheen-sweep {
     animation: none !important;
   }
 }

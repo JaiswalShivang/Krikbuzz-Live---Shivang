@@ -15,6 +15,7 @@ import { PrismaUserRepository } from "./infrastructure/PrismaUserRepository.js";
 import { RedisBallCache } from "./infrastructure/RedisBallCache.js";
 import { RedisPubSubBus } from "./infrastructure/RedisPubSubBus.js";
 import { RedisSlidingWindowRateLimiter } from "./infrastructure/RedisSlidingWindowRateLimiter.js";
+import { EdgeTtsSynthesizer } from "./infrastructure/tts/EdgeTtsSynthesizer.js";
 import { PingHandler } from "./realtime/handlers/PingHandler.js";
 import { SubscribeMatchHandler } from "./realtime/handlers/SubscribeMatchHandler.js";
 import { UnsubscribeMatchHandler } from "./realtime/handlers/UnsubscribeMatchHandler.js";
@@ -61,6 +62,7 @@ async function bootstrap(): Promise<void> {
   const passwordHasher = new BcryptPasswordHasher();
   const tokenService = new JwtTokenService(config.jwtSecret, config.jwtExpiresIn);
   const llmProvider = createLlmProvider(config, logger);
+  const ttsSynthesizer = new EdgeTtsSynthesizer(logger);
 
   const authService = new AuthService(
     userRepository,
@@ -169,6 +171,7 @@ async function bootstrap(): Promise<void> {
     predictionService,
     chatService,
     aiService,
+    ttsSynthesizer,
   });
   const httpServer = createServer(app);
 

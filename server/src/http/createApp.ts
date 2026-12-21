@@ -22,7 +22,9 @@ import { MatchController } from "./controllers/MatchController.js";
 import { PredictionController } from "./controllers/PredictionController.js";
 import { createAuthMiddleware } from "./middleware/authMiddleware.js";
 import { createCorsMiddleware } from "./middleware/corsMiddleware.js";
+import type { ITtsSynthesizer } from "../infrastructure/tts/EdgeTtsSynthesizer.js";
 import { createApiRouter } from "./routes/apiRouter.js";
+import { createTtsRouter } from "./routes/ttsRouter.js";
 
 export interface AppDependencies {
   readonly config: AppConfig;
@@ -33,6 +35,7 @@ export interface AppDependencies {
   readonly predictionService: PredictionService;
   readonly chatService: ChatService;
   readonly aiService: AiMatchService;
+  readonly ttsSynthesizer?: ITtsSynthesizer;
 }
 
 export function createApp(deps: AppDependencies): Express {
@@ -40,6 +43,16 @@ export function createApp(deps: AppDependencies): Express {
 
   app.disable("x-powered-by");
   app.use(createCorsMiddleware(deps.config.frontendUrls));
+  if (deps.ttsSynthesizer) {
+    app.use(
+      "/api/tts",
+      createTtsRouter({
+        synthesizer: deps.ttsSynthesizer,
+        logger: deps.logger,
+      }),
+    );
+  }
+
   app.use(express.json({ limit: "1mb" }));
 
   const healthController = new HealthController();

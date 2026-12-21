@@ -1000,7 +1000,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
         {banner && (
           <div
             key={`banner-${banner.key}`}
-            className={`pointer-events-none absolute bottom-11 left-1/2 w-[calc(100%-24px)] max-w-[360px] -translate-x-1/2 rounded-xl border px-3.5 py-2 text-center shadow-2xl backdrop-blur-md sm:bottom-12 ${
+            className={`pointer-events-none absolute top-11 right-0 left-0 mx-auto w-[calc(100%-24px)] max-w-[340px] rounded-xl border px-3.5 py-2 text-center shadow-2xl backdrop-blur-md ${
               reducedMotion ? "" : "broadcast-banner-in"
             } ${
               banner.kind === "WICKET"
@@ -1045,9 +1045,8 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
   if (isDesktop) {
     return (
       <section
-        key={impactClass ? `stage-d-${impactKey}` : "stage-d"}
         aria-label="Live pitch stage"
-        className={`overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] ${impactClass}`}
+        className={`relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] ${impactClass}`}
       >
         <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2">
           <h2 className="text-xs font-semibold tracking-wide text-slate-200">
@@ -1064,9 +1063,8 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
 
   return (
     <section
-      key={impactClass ? `stage-m-${impactKey}` : "stage-m"}
       aria-label="Live pitch stage"
-      className={`overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] ${impactClass}`}
+      className={`relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] ${impactClass}`}
     >
       <button
         type="button"

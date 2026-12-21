@@ -1,0 +1,185 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Send, ShieldAlert, Timer } from "lucide-react";
+import { apiClient, ApiError } from "@/lib/apiClient";
+import { MATCH_ID } from "@/lib/config";
+import { useMatchStore } from "@/store/useMatchStore";
+
+export function FanChatPanel() {
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [moderationError, setModerationError] = useState<string | null>(null);
+  const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
+  const [genericError, setGenericError] = useState<string | null>(null);
+  const endRef = useRef<HTMLDivElement | null>(null);
+
+  const chat = useMatchStore((state) => state.chat);
+  const user = useMatchStore((state) => state.user);
+  const token = useMatchStore((state) => state.token);
+  const openAuthModal = useMatchStore((state) => state.openAuthModal);
+  const addChatMessage = useMatchStore((state) => state.addChatMessage);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chat.length]);
+
+  useEffect(() => {
+    if (rateLimitSeconds <= 0) {
+      return;
+    }
+    const timer = setInterval(() => {
+      setRateLimitSeconds((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [rateLimitSeconds]);
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!user || !token) {
+      openAuthModal("Sign in to join the live fan chat");
+      return;
+    }
+
+    const trimmed = draft.trim();
+    if (!trimmed || sending || rateLimitSeconds > 0) {
+      return;
+    }
+
+    setSending(true);
+    setModerationError(null);
+    setGenericError(null);
+
+    try {
+      const response = await apiClient.sendChatMessage(MATCH_ID, trimmed, token);
+      addChatMessage(response.message);
+      setDraft("");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 429) {
+          setRateLimitSeconds(10);
+        } else if (err.status === 422) {
+          setModerationError(err.message);
+        } else {
+          setGenericError(err.message);
+        }
+      } else {
+        setGenericError("Unable to send message right now");
+      }
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="flex h-[520px] flex-col overflow-hidden rounded-xl border border-white/[0.07] bg-[#11161F] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
+      <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+        <h3 className="text-sm font-semibold text-[#F3F6FA]">Fan Chat</h3>
+        <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-slate-400">
+          Moderated
+        </span>
+      </div>
+
+      <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3.5">
+        {chat.length === 0 ? (
+          <div className="flex h-full items-center justify-center text-sm text-slate-400">
+            No messages yet. Say hello to fellow fans.
+          </div>
+        ) : (
+          chat.map((msg) => {
+            const isSelf = user?.id === msg.userId;
+            return (
+              <div
+                key={msg.id}
+                className={`rounded-xl px-3 py-2 ${
+                  isSelf
+                    ? "bg-[#00E599]/[0.09] border border-[#00E599]/20"
+                    : "bg-white/[0.035] border border-white/[0.05]"
+                }`}
+              >
+                <div className="mb-0.5 flex items-center justify-between gap-2">
+                  <span
+                    className={`text-xs font-semibold ${
+                      isSelf ? "text-[#00E599]" : "text-slate-200"
+                    }`}
+                  >
+                    {msg.userName}
+                  </span>
+                  <span className="font-mono text-[10px] tabular-nums text-slate-500">
+                    {new Date(msg.createdAt).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+                <p className="break-words text-[13px] leading-snug text-slate-200">
+                  {msg.text}
+                </p>
+              </div>
+            );
+          })
+        )}
+        <div ref={endRef} />
+      </div>
+
+      {rateLimitSeconds > 0 && (
+        <div
+          className="mx-3.5 mb-2 flex items-center gap-2 rounded-lg bg-amber-500/12 px-3 py-2 text-xs text-amber-300"
+          role="alert"
+        >
+          <Timer className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            Slow down a bit — try again in{" "}
+            <span className="font-mono tabular-nums">{rateLimitSeconds}s</span>.
+          </span>
+        </div>
+      )}
+
+      {moderationError && (
+        <div
+          className="mx-3.5 mb-2 flex items-center gap-2 rounded-lg bg-rose-500/12 px-3 py-2 text-xs text-rose-300"
+          role="alert"
+        >
+          <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+          <span>{moderationError}</span>
+        </div>
+      )}
+
+      {genericError && (
+        <div
+          className="mx-3.5 mb-2 rounded-lg bg-rose-500/12 px-3 py-2 text-xs text-rose-300"
+          role="alert"
+        >
+          {genericError}
+        </div>
+      )}
+
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        className="flex gap-2 border-t border-white/[0.06] p-3"
+      >
+        <input
+          id="fan-chat-input"
+          name="message"
+          type="text"
+          autoComplete="off"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder={
+            user ? "Write a message..." : "Sign in to chat with fans..."
+          }
+          maxLength={500}
+          className="min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-sm text-[#F3F6FA] placeholder-slate-500 transition focus:border-white/25 focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={sending || rateLimitSeconds > 0}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#00E599] px-3.5 py-2 text-xs font-semibold text-[#052016] transition hover:bg-[#19EB9F] disabled:bg-white/[0.05] disabled:text-slate-500 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E599]/60"
+        >
+          <Send className="h-3.5 w-3.5" />
+          <span>Send</span>
+        </button>
+      </form>
+    </div>
+  );
+}

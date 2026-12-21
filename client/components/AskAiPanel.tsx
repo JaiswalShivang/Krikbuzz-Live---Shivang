@@ -1,0 +1,253 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import { Mic, MicOff, Send, Sparkles } from "lucide-react";
+import { apiClient, ApiError } from "@/lib/apiClient";
+import { isRefusalAnswer } from "@/lib/ballFormat";
+import { MATCH_ID } from "@/lib/config";
+import { useMatchStore } from "@/store/useMatchStore";
+
+const QUICK_PROMPTS = [
+  "Who is the top scorer?",
+  "Runs in the last over?",
+  "Total wickets so far?",
+];
+
+interface SpeechRecognitionInstance {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  start: () => void;
+  stop: () => void;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
+
+export function AskAiPanel() {
+  const [question, setQuestion] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+
+  const askHistory = useMatchStore((state) => state.askHistory);
+  const user = useMatchStore((state) => state.user);
+  const openAuthModal = useMatchStore((state) => state.openAuthModal);
+  const addAskExchange = useMatchStore((state) => state.addAskExchange);
+
+  const submitQuestion = async (rawQuestion: string) => {
+    if (!user) {
+      openAuthModal("Sign in to ask questions about this match");
+      return;
+    }
+
+    const trimmed = rawQuestion.trim();
+    if (!trimmed || loading) {
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await apiClient.askMatch(MATCH_ID, trimmed);
+      addAskExchange({
+        id: crypto.randomUUID(),
+        question: trimmed,
+        answer: response.answer,
+        isRefusal: isRefusalAnswer(response.answer),
+        createdAt: new Date().toISOString(),
+      });
+      setQuestion("");
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : "Failed to answer right now";
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void submitQuestion(question);
+  };
+
+  const handleToggleVoice = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+
+    const speechWindow = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    const Recognition =
+      speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+
+    if (!Recognition) {
+      setError("Voice input is not supported in this browser");
+      return;
+    }
+
+    setError(null);
+    const recognition = new Recognition();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setQuestion(transcript);
+      }
+    };
+
+    recognition.onerror = () => {
+      setListening(false);
+      setError("Voice capture failed. Check microphone permissions.");
+    };
+
+    recognition.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+    };
+
+    recognitionRef.current = recognition;
+    setListening(true);
+    recognition.start();
+  };
+
+  return (
+    <div className="flex h-[520px] flex-col overflow-hidden rounded-xl border border-white/[0.07] bg-[#11161F] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
+      <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-[#00E599]" />
+          <h3 className="text-sm font-semibold text-[#F3F6FA]">Ask AI</h3>
+        </div>
+        <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-slate-400">
+          Verified Match Data
+        </span>
+      </div>
+
+      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+        {askHistory.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center gap-2.5 px-4 text-center">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.05] text-slate-300">
+              <Sparkles className="h-5 w-5" />
+            </span>
+            <p className="max-w-[270px] text-sm leading-relaxed text-slate-400">
+              Ask anything about runs, overs, batters, or wickets in this match.
+            </p>
+          </div>
+        ) : (
+          askHistory.map((item) => (
+            <div key={item.id} className="space-y-2">
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.035] px-3 py-2 text-[13px] font-medium text-[#F3F6FA]">
+                {item.question}
+              </div>
+              <div
+                className={`rounded-xl border px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                  item.isRefusal
+                    ? "border-amber-500/20 bg-amber-500/10 text-amber-200"
+                    : "border-white/[0.08] bg-white/[0.05] text-slate-100"
+                }`}
+              >
+                <div
+                  className={`mb-1 text-[11px] font-medium ${
+                    item.isRefusal ? "text-amber-400" : "text-[#00E599]"
+                  }`}
+                >
+                  {item.isRefusal ? "Outside match data" : "Verified Match Data"}
+                </div>
+                {item.answer}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {listening && (
+        <div className="mx-3.5 mb-2 flex items-center gap-2 rounded-lg bg-[#00E599]/12 px-3 py-1.5">
+          <div className="flex h-4 items-end gap-0.5" aria-hidden="true">
+            <span className="voice-bar h-2 w-0.5 bg-[#00E599]" />
+            <span className="voice-bar voice-bar-delay-1 h-4 w-0.5 bg-[#00E599]" />
+            <span className="voice-bar voice-bar-delay-2 h-3 w-0.5 bg-[#00E599]" />
+            <span className="voice-bar voice-bar-delay-3 h-4 w-0.5 bg-[#00E599]" />
+          </div>
+          <span className="text-xs font-medium text-[#00E599]">
+            Listening...
+          </span>
+        </div>
+      )}
+
+      {error && (
+        <div
+          className="mx-3.5 mb-2 rounded-lg bg-rose-500/12 px-3 py-1.5 text-xs text-rose-300"
+          role="alert"
+        >
+          {error}
+        </div>
+      )}
+
+      <div className="border-t border-white/[0.06] px-3 pt-2.5 pb-3">
+        <div className="mb-2.5 flex flex-wrap gap-1.5">
+          {QUICK_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => void submitQuestion(prompt)}
+              className="rounded-full bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/[0.08] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex gap-1.5">
+          <input
+            id="ask-question-input"
+            name="question"
+            type="text"
+            autoComplete="off"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ask about this match..."
+            maxLength={500}
+            className="min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-sm text-[#F3F6FA] placeholder-slate-500 transition focus:border-white/25 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={handleToggleVoice}
+            aria-pressed={listening}
+            aria-label="Toggle voice input"
+            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+              listening
+                ? "bg-[#00E599]/15 text-[#00E599]"
+                : "bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] hover:text-white"
+            }`}
+          >
+            {listening ? (
+              <MicOff className="h-4 w-4" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </button>
+          <button
+            type="submit"
+            disabled={loading}
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#00E599] px-3.5 text-xs font-semibold text-[#052016] transition hover:bg-[#19EB9F] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E599]/60"
+          >
+            <Send className="h-3.5 w-3.5" />
+            <span>{loading ? "..." : "Ask"}</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

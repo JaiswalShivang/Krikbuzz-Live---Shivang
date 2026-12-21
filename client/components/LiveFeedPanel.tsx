@@ -1,0 +1,162 @@
+"use client";
+
+import { Activity, Sparkles } from "lucide-react";
+import {
+  getBallChipClasses,
+  getBallChipLabel,
+  getBallTone,
+  stripOverPrefix,
+} from "@/lib/ballFormat";
+import { useMatchStore } from "@/store/useMatchStore";
+
+interface LiveFeedPanelProps {
+  readonly speakingSeq: number | null;
+}
+
+export function LiveFeedPanel({ speakingSeq }: LiveFeedPanelProps) {
+  const balls = useMatchStore((state) => state.balls);
+  const lastSeq = useMatchStore((state) => state.lastSeq);
+  const inningsSummaries = useMatchStore((state) => state.inningsSummaries);
+  const connectionStatus = useMatchStore((state) => state.connectionStatus);
+
+  const orderedBalls = [...balls].sort((a, b) => b.seq - a.seq);
+  const orderedSummaries = [...inningsSummaries].sort(
+    (a, b) => b.innings - a.innings,
+  );
+
+  return (
+    <section
+      className="flex min-w-0 flex-col gap-3"
+      aria-label="Live ball-by-ball feed"
+    >
+      {orderedSummaries.map((summary) => (
+        <article
+          key={`summary-${summary.innings}`}
+          className="rounded-xl border border-amber-500/20 bg-[#11161F] p-4 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]"
+        >
+          <div className="mb-3 flex items-center justify-between border-b border-white/[0.06] pb-2.5">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              <h2 className="text-sm font-semibold text-[#F3F6FA]">
+                Innings {summary.innings} Highlights
+              </h2>
+            </div>
+            <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-slate-400">
+              AI Summary
+            </span>
+          </div>
+          <ul className="space-y-2 text-[14px] leading-relaxed text-slate-200">
+            {summary.highlights.map((bullet, idx) => (
+              <li key={idx} className="flex gap-2.5">
+                <span className="mt-0.5 font-mono text-xs font-medium tabular-nums text-amber-400">
+                  0{idx + 1}
+                </span>
+                <span>{bullet}</span>
+              </li>
+            ))}
+          </ul>
+        </article>
+      ))}
+
+      <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#11161F] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
+        <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+          <h2 className="text-sm font-semibold text-[#F3F6FA]">
+            Ball-by-Ball Feed
+          </h2>
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span className="font-mono tabular-nums">SEQ #{lastSeq}</span>
+            <span className="text-white/15">·</span>
+            <span>
+              <span className="font-mono tabular-nums">
+                {orderedBalls.length}
+              </span>{" "}
+              {orderedBalls.length === 1 ? "ball" : "balls"}
+            </span>
+          </div>
+        </div>
+
+        {orderedBalls.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 px-4 py-16 text-center">
+            <Activity className="h-5 w-5 text-slate-500" />
+            <p className="text-sm text-slate-400">
+              {connectionStatus === "LIVE"
+                ? "Waiting for the next delivery..."
+                : "Connecting to the live match feed..."}
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-white/[0.05] lg:max-h-[420px] lg:overflow-y-auto">
+            {orderedBalls.map((ball) => {
+              const tone = getBallTone(ball);
+              const cleanCommentary = stripOverPrefix(
+                ball.commentary ??
+                  `${ball.runs + ball.extras} run${ball.runs + ball.extras === 1 ? "" : "s"} scored.`,
+              );
+              return (
+                <div
+                  key={ball.seq}
+                  className="grid grid-cols-[56px_1fr] gap-3.5 px-4 py-3.5 transition-colors hover:bg-white/[0.02]"
+                >
+                  <div className="flex flex-col items-center gap-1.5 pt-0.5">
+                    <span className="font-mono text-xs font-medium tabular-nums text-slate-400">
+                      {ball.over}.{ball.ballInOver}
+                    </span>
+                    <span
+                      className={`inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-1.5 font-mono text-xs font-semibold tabular-nums ${getBallChipClasses(tone)}`}
+                    >
+                      {getBallChipLabel(ball)}
+                    </span>
+                  </div>
+
+                  <div className="min-w-0">
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-medium text-slate-400">
+                        <span className="text-slate-200">{ball.bowler}</span> to{" "}
+                        <span className="text-slate-200">{ball.batter}</span>
+                      </p>
+                      <span className="text-xs text-slate-500">
+                        INN{" "}
+                        <span className="font-mono tabular-nums">
+                          {ball.innings}
+                        </span>{" "}
+                        ·{" "}
+                        <span className="font-mono tabular-nums">
+                          SEQ #{ball.seq}
+                        </span>
+                      </span>
+                    </div>
+
+                    {ball.commentaryPending ? (
+                      <div
+                        className="mt-1.5 h-4 w-4/5 rounded-md bg-white/[0.06] animate-pulse"
+                        aria-label="Updating commentary"
+                      />
+                    ) : (
+                      <div className="flex items-start gap-2">
+                        <p className="min-w-0 flex-1 text-[14px] leading-relaxed text-slate-200 transition-opacity duration-300">
+                          {cleanCommentary}
+                        </p>
+                        {speakingSeq === ball.seq && (
+                          <span
+                            className="mt-1 inline-flex h-3.5 shrink-0 items-end gap-[2px]"
+                            aria-label="Speaking commentary"
+                          >
+                            <span className="eq-bar h-2.5 w-[2px] rounded-full bg-[#00E599]" />
+                            <span className="eq-bar eq-bar-2 h-3.5 w-[2px] rounded-full bg-[#00E599]" />
+                            <span className="eq-bar eq-bar-3 h-2 w-[2px] rounded-full bg-[#00E599]" />
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

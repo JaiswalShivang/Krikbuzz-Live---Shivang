@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import type { MatchFormatId } from "@/lib/matchFormats";
 import {
   loadMatchSnapshot,
   loadStoredAuth,
@@ -52,8 +53,10 @@ interface MatchState {
   readonly wicketAlertsEnabled: boolean;
   readonly offlineCountdown: number;
   readonly hydrated: boolean;
+  readonly selectedMatchId: MatchFormatId;
 
   hydrateFromStorage: () => void;
+  setSelectedMatchId: (id: MatchFormatId) => void;
   setMatchMeta: (match: MatchSummary) => void;
   ingestBall: (
     ball: BallRecord,
@@ -121,6 +124,11 @@ export const useMatchStore = create<MatchState>((set) => ({
   wicketAlertsEnabled: false,
   offlineCountdown: 0,
   hydrated: false,
+  selectedMatchId: "demo-5ov",
+
+  setSelectedMatchId: (id) => {
+    set({ selectedMatchId: id });
+  },
 
   hydrateFromStorage: () => {
     const snapshot = loadMatchSnapshot();

@@ -8,7 +8,7 @@ export interface ITtsSynthesizer {
 }
 
 const VOICE_NAME = "en-IN-PrabhatNeural";
-const SYNTHESIS_TIMEOUT_MS = 600;
+const SYNTHESIS_TIMEOUT_MS = 1500;
 
 const PROSODY_BY_EXCITEMENT: Record<
   TtsExcitement,
@@ -58,6 +58,9 @@ export class EdgeTtsSynthesizer implements ITtsSynthesizer {
         };
 
         timer = setTimeout(() => {
+          if (settled) {
+            return;
+          }
           this.logger.warn("tts synthesis timed out", {
             excitement,
             timeoutMs: SYNTHESIS_TIMEOUT_MS,
@@ -90,6 +93,9 @@ export class EdgeTtsSynthesizer implements ITtsSynthesizer {
             });
 
             audioStream.on("error", (err: Error) => {
+              if (settled) {
+                return;
+              }
               this.logger.warn("tts stream error", {
                 excitement,
                 error: err.message,
@@ -97,6 +103,9 @@ export class EdgeTtsSynthesizer implements ITtsSynthesizer {
               finish(null);
             });
           } catch (err) {
+            if (settled) {
+              return;
+            }
             const message =
               err instanceof Error ? err.message : "Unknown TTS error";
             this.logger.warn("tts synthesis failed", {

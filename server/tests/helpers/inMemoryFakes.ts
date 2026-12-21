@@ -449,6 +449,10 @@ export class InMemoryPubSubBus implements IPubSubBus {
   async unsubscribe(channel: string): Promise<void> {
     this.handlers.delete(channel);
   }
+
+  async getSubscriberCount(channel: string): Promise<number> {
+    return this.handlers.get(channel)?.size ?? 0;
+  }
 }
 
 export class InMemorySlidingWindowRateLimiter implements IRateLimiter {

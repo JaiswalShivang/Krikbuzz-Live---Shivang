@@ -2,8 +2,12 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createTtsRouter } from "../../src/http/routes/ttsRouter.js";
+import type { ILlmProvider } from "../../src/core/interfaces/ILlmProvider.js";
 import type { ITtsSynthesizer } from "../../src/infrastructure/tts/EdgeTtsSynthesizer.js";
 import { LruTtsCache } from "../../src/infrastructure/tts/LruTtsCache.js";
+import { AiMatchService } from "../../src/services/AiMatchService.js";
+import { MatchContextBuilder } from "../../src/services/MatchContextBuilder.js";
+import { ScorecardCalculator } from "../../src/services/ScorecardCalculator.js";
 import { sanitizeCommentary } from "../../src/services/commentary/commentarySanitizer.js";
 import {
   FALLBACK_COMMENTARY_TEMPLATES,
@@ -11,7 +15,12 @@ import {
   interpolateTemplate,
   type CommentaryOutcomeKey,
 } from "../../src/services/commentary/fallbackCommentaryPool.js";
-import { SilentLogger } from "../helpers/inMemoryFakes.js";
+import {
+  InMemoryInningsSummaryRepository,
+  InMemoryMatchRepository,
+  InMemoryPubSubBus,
+  SilentLogger,
+} from "../helpers/inMemoryFakes.js";
 
 describe("sanitizeCommentary", () => {
   it("trims and collapses repeated whitespace", () => {
@@ -231,5 +240,67 @@ describe("POST /api/tts", () => {
     expect(second.status).toBe(200);
     expect(synthesize).toHaveBeenCalledTimes(1);
     expect(synthesize).toHaveBeenCalledWith("Cracked through covers fast", "high");
+  });
+});
+
+describe("AiMatchService LLM quota protection", () => {
+  it("skips LLM calls when zero fans are subscribed and resumes when a fan connects", async () => {
+    const matches = new InMemoryMatchRepository();
+    const summaries = new InMemoryInningsSummaryRepository();
+    const pubSub = new InMemoryPubSubBus();
+    const calculator = new ScorecardCalculator();
+    const contextBuilder = new MatchContextBuilder(calculator);
+    const generate = vi.fn(async () => "Cracked through covers for four");
+    const llm: ILlmProvider = { name: "mock", generate };
+
+    const service = new AiMatchService(
+      matches,
+      summaries,
+      contextBuilder,
+      llm,
+      pubSub,
+      "api-test",
+      new SilentLogger(),
+    );
+
+    matches.seedMatch({
+      id: "demo",
+      title: "IND vs AUS",
+      teamA: "IND",
+      teamB: "AUS",
+      status: "LIVE",
+      currentInnings: 1,
+      totalOvers: 5,
+    });
+
+    const ball1 = {
+      id: "b1",
+      matchId: "demo",
+      seq: 1,
+      innings: 1,
+      over: 0,
+      ballInOver: 1,
+      isLegal: true,
+      runs: 4,
+      extras: 0,
+      extraType: null,
+      isWicket: false,
+      wicketType: null,
+      batter: "V. Kohli",
+      bowler: "M. Starc",
+      commentary: null,
+      createdAt: new Date(),
+    };
+    matches.seedBall(ball1);
+
+    await service.enrichBallCommentary(ball1);
+    expect(generate).toHaveBeenCalledTimes(0);
+
+    await pubSub.subscribe("match:demo", () => {});
+    const ball2 = { ...ball1, id: "b2", seq: 2, ballInOver: 2 };
+    matches.seedBall(ball2);
+
+    await service.enrichBallCommentary(ball2);
+    expect(generate).toHaveBeenCalledTimes(1);
   });
 });

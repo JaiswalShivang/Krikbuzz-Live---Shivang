@@ -15,7 +15,7 @@ import { useMatchStore } from "@/store/useMatchStore";
 import type { BallRecord } from "@/types/krikbuzz";
 
 const ENABLE_NORMAL_NEURAL_TTS = false;
-const TTS_CLIENT_TIMEOUT_MS = 700;
+const TTS_CLIENT_TIMEOUT_MS = 1800;
 
 export interface CommentaryAudioState {
   readonly enabled: boolean;

@@ -71,12 +71,19 @@ export class AiMatchService {
         extraType: ball.extraType,
       };
 
-      const raw = await this.generateWithBudget({
-        systemPrompt: COMMENTARY_SYSTEM_PROMPT,
-        userPrompt: JSON.stringify(deliveryFacts),
-        temperature: 0.7,
-        maxTokens: 24,
-      });
+      const activeSubscribers = await this.pubSub
+        .getSubscriberCount(`match:${ball.matchId}`)
+        .catch(() => 0);
+
+      const raw =
+        activeSubscribers > 0
+          ? await this.generateWithBudget({
+              systemPrompt: COMMENTARY_SYSTEM_PROMPT,
+              userPrompt: JSON.stringify(deliveryFacts),
+              temperature: 0.7,
+              maxTokens: 24,
+            })
+          : null;
 
       const latestSeq = this.latestSeqByMatch.get(ball.matchId) ?? 0;
       if (ball.seq < latestSeq) {

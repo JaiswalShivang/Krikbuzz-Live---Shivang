@@ -77,6 +77,19 @@ export class RedisPubSubBus implements IPubSubBus {
     await this.subscriber.unsubscribe(channel);
   }
 
+  async getSubscriberCount(channel: string): Promise<number> {
+    try {
+      const result = await this.publisher.pubsub("NUMSUB", channel);
+      if (Array.isArray(result) && result.length >= 2) {
+        const count = Number(result[1]);
+        return Number.isFinite(count) ? count : 0;
+      }
+      return 0;
+    } catch {
+      return 0;
+    }
+  }
+
   async disconnect(): Promise<void> {
     if (!this.connected) {
       return;

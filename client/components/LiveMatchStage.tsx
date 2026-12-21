@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import {
   BOWLER_STUMP_POS,
@@ -13,7 +14,6 @@ import {
   type PitchAnimationSpec,
   type PitchPhaseState,
 } from "@/lib/pitchAnimation";
-import { useMatchStore } from "@/store/useMatchStore";
 import type { BallRecord } from "@/types/krikbuzz";
 
 interface LiveMatchStageProps {
@@ -23,12 +23,22 @@ interface LiveMatchStageProps {
 
 type PreviewEventKind = "FOUR" | "SIX" | "WICKET";
 
+type BannerKind = PreviewEventKind | "OVER";
+
 interface BannerState {
   readonly key: number;
-  readonly kind: PreviewEventKind;
+  readonly kind: BannerKind;
   readonly headline: string;
   readonly subline: string;
 }
+
+const SPARK_OFFSETS: readonly { readonly dx: number; readonly dy: number }[] = [
+  { dx: -14, dy: -8 },
+  { dx: 12, dy: -12 },
+  { dx: -8, dy: 9 },
+  { dx: 16, dy: 4 },
+  { dx: 0, dy: -15 },
+];
 
 const OUTFIELDERS: readonly {
   readonly x: number;
@@ -50,6 +60,12 @@ function getTeamAccent(team: string): string {
   if (upper === "AUS") {
     return "#EAB308";
   }
+  if (upper === "MI") {
+    return "#0284C7";
+  }
+  if (upper === "CSK") {
+    return "#FACC15";
+  }
   return "#64748B";
 }
 
@@ -60,6 +76,12 @@ function getTeamSecondary(team: string): string {
   }
   if (upper === "AUS") {
     return "#166534";
+  }
+  if (upper === "MI") {
+    return "#0C4A6E";
+  }
+  if (upper === "CSK") {
+    return "#854D0E";
   }
   return "#334155";
 }
@@ -149,32 +171,66 @@ function buildPreviewBall(
   };
 }
 
-function buildBannerForBall(ball: BallRecord, key: number): BannerState | null {
+function buildBannerForBall(
+  ball: BallRecord,
+  allBalls: readonly BallRecord[],
+  battingTeam: string,
+  scoreLabel: string,
+  key: number,
+): BannerState | null {
   if (ball.isWicket) {
     const dismissal = ball.wicketType
       ? ball.wicketType.replace(/_/g, " ").toUpperCase()
-      : "OUT";
+      : "CAUGHT BEHIND";
+    let batterRuns = 0;
+    let batterBalls = 0;
+    for (const entry of allBalls) {
+      if (entry.innings === ball.innings && entry.batter === ball.batter) {
+        batterRuns += entry.runs;
+        if (entry.extraType !== "WD") {
+          batterBalls += 1;
+        }
+      }
+    }
     return {
       key,
       kind: "WICKET",
-      headline: `WICKET! · ${dismissal}`,
-      subline: `${ball.batter} b ${ball.bowler}`,
+      headline: `WICKET · ${dismissal}`,
+      subline: `${ball.batter} b ${ball.bowler} · ${batterRuns} (${batterBalls}b)`,
     };
   }
   if (ball.runs === 6) {
     return {
       key,
       kind: "SIX",
-      headline: "MAXIMUM! · SIX RUNS",
-      subline: `${ball.batter} launches ${ball.bowler} into the stands`,
+      headline: "MAXIMUM · SIX RUNS",
+      subline: `${ball.batter} launches ${ball.bowler} over the rope`,
     };
   }
   if (ball.runs === 4) {
     return {
       key,
       kind: "FOUR",
-      headline: "FOUR! · BOUNDARY",
-      subline: `${ball.batter} threads the gap off ${ball.bowler}`,
+      headline: "FOUR · BOUNDARY",
+      subline: `Cracked into the gap by ${ball.batter}`,
+    };
+  }
+  if (ball.isLegal && ball.ballInOver === 6) {
+    let overRuns = 0;
+    let overWkts = 0;
+    for (const entry of allBalls) {
+      if (entry.innings === ball.innings && entry.over === ball.over) {
+        overRuns += entry.runs + entry.extras;
+        if (entry.isWicket) {
+          overWkts += 1;
+        }
+      }
+    }
+    return {
+      key,
+      kind: "OVER",
+      headline: `OVER COMPLETE · ${overRuns} RUNS · ${overWkts} WKT`,
+      subline: `${battingTeam} ${scoreLabel}`,
     };
   }
   return null;
@@ -197,14 +253,23 @@ function renderTrailPath(
 }
 
 export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
-  const latestBall = useMatchStore((state) => state.balls.at(-1) ?? null);
-  const allBalls = useMatchStore((state) => state.balls);
-  const battingTeam = useMatchStore(
-    (state) => state.scorecard?.battingTeam ?? state.teamA,
-  );
-  const bowlingTeam = useMatchStore(
-    (state) => state.scorecard?.bowlingTeam ?? state.teamB,
-  );
+  const view = useActiveMatchView();
+  const latestBall = view.balls.at(-1) ?? null;
+  const allBalls = view.balls;
+  const battingTeam = view.scorecard?.battingTeam ?? view.teamA;
+  const bowlingTeam = view.scorecard?.bowlingTeam ?? view.teamB;
+  const scoreLabel = view.scorecard
+    ? `${view.scorecard.runs}/${view.scorecard.wickets}`
+    : "0/0";
+  const allBallsRef = useRef(allBalls);
+  const battingTeamRef = useRef(battingTeam);
+  const scoreLabelRef = useRef(scoreLabel);
+
+  useEffect(() => {
+    allBallsRef.current = allBalls;
+    battingTeamRef.current = battingTeam;
+    scoreLabelRef.current = scoreLabel;
+  }, [allBalls, battingTeam, scoreLabel]);
 
   const reducedMotion = usePrefersReducedMotion();
   const isDesktop = variant === "desktop";
@@ -286,9 +351,17 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
   }, []);
 
   const triggerEventEffects = (ball: BallRecord, effectKey: number) => {
-    const nextBanner = buildBannerForBall(ball, effectKey);
+    const nextBanner = buildBannerForBall(
+      ball,
+      allBallsRef.current,
+      battingTeamRef.current,
+      scoreLabelRef.current,
+      effectKey,
+    );
     if (nextBanner) {
-      setActiveChip(nextBanner.kind);
+      if (nextBanner.kind !== "OVER") {
+        setActiveChip(nextBanner.kind);
+      }
       setBanner(nextBanner);
       if (bannerTimerRef.current) {
         clearTimeout(bannerTimerRef.current);
@@ -480,15 +553,8 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
         ? displayBall
         : latestBall);
 
-  const spec = useMemo(
-    () => (effectiveBall ? mapBallToPitchAnimation(effectiveBall) : null),
-    [effectiveBall],
-  );
-
-  const latestSpec = useMemo(
-    () => (latestBall ? mapBallToPitchAnimation(latestBall) : null),
-    [latestBall],
-  );
+  const spec = effectiveBall ? mapBallToPitchAnimation(effectiveBall) : null;
+  const latestSpec = latestBall ? mapBallToPitchAnimation(latestBall) : null;
 
   const wagonWheelTrails = useMemo(() => {
     if (!effectiveBall) {
@@ -582,7 +648,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
 
   const stageBody = (
     <div className="relative">
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#080F17] lg:aspect-[16/9] lg:max-h-[348px]">
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#080F17] lg:aspect-auto lg:h-[318px] xl:h-[340px]">
         <svg
           viewBox="30 14 580 330"
           preserveAspectRatio="xMidYMid slice"
@@ -685,16 +751,44 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
             filter={isFourActive ? `url(#glow-gold-${variant})` : undefined}
           />
           {isFourActive && (
-            <ellipse
-              cx="320"
-              cy="210"
-              rx={262 + (phase.resolveProgress - 0.35) * 18}
-              ry={134 + (phase.resolveProgress - 0.35) * 10}
-              fill="none"
-              stroke="#FDE047"
-              strokeWidth="1.8"
-              opacity={Math.max(0, 1 - (phase.resolveProgress - 0.35) * 1.4)}
-            />
+            <g>
+              <ellipse
+                cx="320"
+                cy="210"
+                rx={262 + (phase.resolveProgress - 0.35) * 18}
+                ry={134 + (phase.resolveProgress - 0.35) * 10}
+                fill="none"
+                stroke="#FDE047"
+                strokeWidth="1.8"
+                opacity={Math.max(0, 1 - (phase.resolveProgress - 0.35) * 1.4)}
+              />
+              {SPARK_OFFSETS.map((offset, idx) => (
+                <circle
+                  key={`fspark-${idx}`}
+                  cx={spec!.endPoint.x + offset.dx * phase.resolveProgress}
+                  cy={spec!.endPoint.y + offset.dy * phase.resolveProgress}
+                  r={1.8}
+                  fill="#FEF08A"
+                  opacity={Math.max(0, 1 - phase.resolveProgress * 0.9)}
+                />
+              ))}
+            </g>
+          )}
+
+          {effectiveBall?.runs === 6 && !reducedMotion && phase.phase === "resolve" && (
+            <g>
+              {SPARK_OFFSETS.map((offset, idx) => (
+                <circle
+                  key={`sember-${idx}`}
+                  cx={phase.ballPosition.x + offset.dx * (0.4 + phase.resolveProgress)}
+                  cy={phase.ballPosition.y - phase.ballHeight + offset.dy * (0.6 + phase.resolveProgress)}
+                  r={idx % 2 === 0 ? 2.1 : 1.5}
+                  fill={idx % 2 === 0 ? "#FDE047" : "#F59E0B"}
+                  opacity={Math.max(0, 0.95 - phase.resolveProgress * 0.9)}
+                  filter={`url(#glow-gold-${variant})`}
+                />
+              ))}
+            </g>
           )}
 
           <ellipse
@@ -975,6 +1069,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
 
           {(["FOUR", "SIX", "WICKET"] as const).map((kind) => {
             const isActive = activeChip === kind;
+            const numLabel = kind === "FOUR" ? "4" : kind === "SIX" ? "6" : "W";
             const activeStyle =
               kind === "WICKET"
                 ? "border-[#FF3B4E]/75 bg-[#FF3B4E]/25 text-[#FFD5DA] shadow-[0_0_16px_-4px_rgba(255,59,78,0.85)]"
@@ -985,13 +1080,14 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
                 type="button"
                 onClick={() => handlePreview(kind)}
                 title={`Preview ${kind} animation`}
-                className={`inline-flex h-7 items-center rounded-full border px-2.5 text-[10px] font-bold tracking-wider uppercase backdrop-blur-md transition cursor-pointer active:scale-[0.96] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
+                className={`inline-flex h-7 items-center gap-1 rounded-full border px-2 text-[10px] font-bold tracking-wider uppercase backdrop-blur-md transition cursor-pointer active:scale-[0.96] sm:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
                   isActive
                     ? activeStyle
                     : "border-white/15 bg-[#090C10]/65 text-slate-200 hover:border-white/30 hover:bg-[#090C10]/85"
                 }`}
               >
-                {kind}
+                <span className="font-mono text-[9.5px] opacity-80">{numLabel}</span>
+                <span>{kind}</span>
               </button>
             );
           })}
@@ -1000,26 +1096,34 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
         {banner && (
           <div
             key={`banner-${banner.key}`}
-            className={`pointer-events-none absolute top-11 right-0 left-0 mx-auto w-[calc(100%-24px)] max-w-[340px] rounded-xl border px-3.5 py-2 text-center shadow-2xl backdrop-blur-md ${
+            className={`pointer-events-none absolute top-11 right-0 left-0 mx-auto w-[calc(100%-24px)] max-w-[350px] -skew-x-6 rounded-xl border px-3.5 py-2 text-center shadow-2xl backdrop-blur-md ${
               reducedMotion ? "" : "broadcast-banner-in"
             } ${
               banner.kind === "WICKET"
                 ? "border-[#FF3B4E]/65 bg-[#220B10]/92 text-[#FFE1E5] shadow-[0_0_32px_-8px_rgba(255,59,78,0.75)]"
-                : "border-[#FBBF24]/65 bg-[#221908]/92 text-[#FEF3C7] shadow-[0_0_32px_-8px_rgba(251,191,36,0.75)]"
+                : banner.kind === "OVER"
+                  ? "border-[#00E599]/55 bg-[#081F17]/92 text-[#D1FAE5] shadow-[0_0_28px_-8px_rgba(0,229,153,0.65)]"
+                  : "border-[#FBBF24]/65 bg-[#221908]/92 text-[#FEF3C7] shadow-[0_0_32px_-8px_rgba(251,191,36,0.75)]"
             }`}
             role="status"
             aria-live="polite"
           >
-            <div className="font-display text-base font-extrabold tracking-wider uppercase sm:text-xl">
-              {banner.headline}
-            </div>
-            <div className="truncate text-[11px] font-medium text-slate-200/90">
-              {banner.subline}
+            <div className="skew-x-6">
+              <div className="font-display text-base font-extrabold tracking-wider uppercase sm:text-xl">
+                {banner.headline}
+              </div>
+              <div className="truncate text-[11px] font-medium text-slate-200/90">
+                {banner.subline}
+              </div>
             </div>
             {!reducedMotion && (
               <div
                 className={`sting-progress mt-1.5 h-[2px] w-full rounded-full ${
-                  banner.kind === "WICKET" ? "bg-[#FF3B4E]" : "bg-[#FBBF24]"
+                  banner.kind === "WICKET"
+                    ? "bg-[#FF3B4E]"
+                    : banner.kind === "OVER"
+                      ? "bg-[#00E599]"
+                      : "bg-[#FBBF24]"
                 }`}
               />
             )}
@@ -1077,7 +1181,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
         }}
         aria-expanded={mobileOpen}
         aria-label="Toggle live pitch view"
-        className="flex h-10 w-full items-center justify-between px-3.5 text-left transition hover:bg-white/[0.02] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+        className="flex h-11 w-full items-center justify-between px-3.5 text-left transition hover:bg-white/[0.02] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
       >
         <div className="flex min-w-0 items-center gap-2">
           <span className="text-xs font-semibold text-[#F3F6FA]">

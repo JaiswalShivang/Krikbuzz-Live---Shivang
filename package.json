@@ -1,0 +1,14 @@
+{
+  "name": "krikbuzz-live",
+  "private": true,
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "build:server": "npm --prefix server run build",
+    "dev:client": "pnpm --dir client dev",
+    "build:client": "pnpm --dir client build",
+    "docker:up": "docker compose up --build -d",
+    "docker:down": "docker compose down",
+    "test": "npm --prefix server test",
+    "test:load": "npm --prefix server run test:load --"
+  }
+}

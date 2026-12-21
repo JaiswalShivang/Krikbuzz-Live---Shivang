@@ -1,0 +1,87 @@
+import type { IBallCache } from "../core/interfaces/IBallCache.js";
+import type { ILogger } from "../core/interfaces/ILogger.js";
+import type { IMatchRepository } from "../core/interfaces/IMatchRepository.js";
+import type { BallRecord, MatchScorecard } from "../core/types/domain.js";
+import type { ScorecardCalculator } from "./ScorecardCalculator.js";
+
+export type ReplaySource = "redis" | "postgres";
+
+export interface ReplayResult {
+  readonly balls: readonly BallRecord[];
+  readonly scorecard: MatchScorecard | null;
+  readonly source: ReplaySource;
+}
+
+export class BallReplayService {
+  constructor(
+    private readonly ballCache: IBallCache,
+    private readonly matches: IMatchRepository,
+    private readonly calculator: ScorecardCalculator,
+    private readonly logger: ILogger,
+  ) {}
+
+  async getMissedBalls(
+    matchId: string,
+    sinceSeq: number,
+  ): Promise<ReplayResult> {
+    try {
+      const cached = await this.ballCache.getBallsSince(matchId, sinceSeq);
+      const cacheCoversRange =
+        cached.minSeq !== null && cached.minSeq <= sinceSeq + 1;
+
+      if (cacheCoversRange) {
+        const scorecard = await this.ballCache.getLatestScorecard(matchId);
+        if (scorecard || cached.balls.length === 0) {
+          return {
+            balls: cached.balls,
+            scorecard,
+            source: "redis",
+          };
+        }
+        const computed = await this.computeScorecardFromDb(matchId);
+        return {
+          balls: cached.balls,
+          scorecard: computed,
+          source: "redis",
+        };
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      this.logger.warn("redis replay lookup failed, falling back to postgres", {
+        matchId,
+        sinceSeq,
+        error: message,
+      });
+    }
+
+    const match = await this.matches.findById(matchId);
+    if (!match) {
+      return {
+        balls: [],
+        scorecard: null,
+        source: "postgres",
+      };
+    }
+
+    const allBalls = await this.matches.getBallsByMatch(matchId);
+    const missedBalls = allBalls.filter((ball) => ball.seq > sinceSeq);
+    const scorecard = this.calculator.calculate(match, allBalls);
+
+    return {
+      balls: missedBalls,
+      scorecard,
+      source: "postgres",
+    };
+  }
+
+  private async computeScorecardFromDb(
+    matchId: string,
+  ): Promise<MatchScorecard | null> {
+    const match = await this.matches.findById(matchId);
+    if (!match) {
+      return null;
+    }
+    const allBalls = await this.matches.getBallsByMatch(matchId);
+    return this.calculator.calculate(match, allBalls);
+  }
+}

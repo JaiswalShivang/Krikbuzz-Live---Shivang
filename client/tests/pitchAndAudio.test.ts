@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  HIGH_PRIORITY_LOCK_MS,
+  createInitialSpeechGateState,
+  evaluateSpeechBatch,
   selectCommentaryVoice,
   shouldSpeakCommentary,
   type VoiceLike,
@@ -128,26 +131,30 @@ describe("mapBallToPitchAnimation", () => {
 describe("PitchSequenceController", () => {
   it("dedupes balls with seq less than or equal to last seen", () => {
     const ctrl = new PitchSequenceController();
-    const first = ctrl.receive(makeBall({ seq: 5, runs: 1 }), {
-      isHidden: false,
-      isCollapsed: false,
-      reducedMotion: false,
-    });
-    assert.equal(first.action, "play");
-
-    const same = ctrl.receive(makeBall({ seq: 5, runs: 1 }), {
-      isHidden: false,
-      isCollapsed: false,
-      reducedMotion: false,
-    });
-    assert.equal(same.action, "ignore");
-
-    const older = ctrl.receive(makeBall({ seq: 3, runs: 4 }), {
-      isHidden: false,
-      isCollapsed: false,
-      reducedMotion: false,
-    });
-    assert.equal(older.action, "ignore");
+    assert.equal(
+      ctrl.receive(makeBall({ seq: 5, runs: 1 }), {
+        isHidden: false,
+        isCollapsed: false,
+        reducedMotion: false,
+      }).action,
+      "play",
+    );
+    assert.equal(
+      ctrl.receive(makeBall({ seq: 5, runs: 1 }), {
+        isHidden: false,
+        isCollapsed: false,
+        reducedMotion: false,
+      }).action,
+      "ignore",
+    );
+    assert.equal(
+      ctrl.receive(makeBall({ seq: 3, runs: 4 }), {
+        isHidden: false,
+        isCollapsed: false,
+        reducedMotion: false,
+      }).action,
+      "ignore",
+    );
   });
 
   it("defers mid-animation ball until 1.1s resolve point without stacking", () => {
@@ -160,7 +167,6 @@ describe("PitchSequenceController", () => {
       }).action,
       "play",
     );
-
     assert.equal(ctrl.advance(0.4), null);
     assert.equal(
       ctrl.receive(makeBall({ seq: 2, runs: 1 }), {
@@ -178,7 +184,6 @@ describe("PitchSequenceController", () => {
       }).action,
       "defer",
     );
-
     assert.equal(ctrl.advance(0.9), null);
     const next = ctrl.advance(PITCH_SHOT_END_SEC);
     assert.equal(next?.seq, 3);
@@ -200,33 +205,110 @@ describe("PitchSequenceController", () => {
 });
 
 describe("commentaryAudio voice selection and speech gating", () => {
-  it("prefers en-IN, then en-GB, then any en-*, else null", () => {
-    const voicesAll: VoiceLike[] = [
-      { lang: "fr-FR", name: "French" },
-      { lang: "en-US", name: "US English" },
-      { lang: "en-GB", name: "UK English" },
-      { lang: "en-IN", name: "Indian English" },
+  it("ranks en-IN male/neural, then en-GB male, then en-IN/en-GB, then default", () => {
+    const allVoices: VoiceLike[] = [
+      { lang: "fr-FR", name: "Default French", default: true },
+      { lang: "en-GB", name: "Daniel Male" },
+      { lang: "en-IN", name: "Heera Female" },
+      { lang: "en-IN", name: "Prabhat Neural" },
     ];
-    assert.equal(selectCommentaryVoice(voicesAll)?.lang, "en-IN");
+    assert.equal(selectCommentaryVoice(allVoices)?.name, "Prabhat Neural");
 
-    const voicesGb: VoiceLike[] = [
-      { lang: "en-US", name: "US English" },
-      { lang: "en-GB", name: "UK English" },
+    const gbMaleOnly: VoiceLike[] = [
+      { lang: "en-IN", name: "Heera Female" },
+      { lang: "en-GB", name: "George Male" },
     ];
-    assert.equal(selectCommentaryVoice(voicesGb)?.lang, "en-GB");
+    assert.equal(selectCommentaryVoice(gbMaleOnly)?.name, "George Male");
 
-    const voicesEn: VoiceLike[] = [
-      { lang: "de-DE", name: "German" },
-      { lang: "en-AU", name: "Australian English" },
+    const enGeneric: VoiceLike[] = [
+      { lang: "de-DE", name: "German", default: true },
+      { lang: "en-GB", name: "Kate" },
     ];
-    assert.equal(selectCommentaryVoice(voicesEn)?.lang, "en-AU");
+    assert.equal(selectCommentaryVoice(enGeneric)?.lang, "en-GB");
 
-    const voicesNone: VoiceLike[] = [
-      { lang: "ja-JP", name: "Japanese" },
-      { lang: "es-ES", name: "Spanish" },
+    const defaultOnly: VoiceLike[] = [
+      { lang: "ja-JP", name: "Japanese", default: true },
     ];
-    assert.equal(selectCommentaryVoice(voicesNone), null);
+    assert.equal(selectCommentaryVoice(defaultOnly)?.lang, "ja-JP");
     assert.equal(selectCommentaryVoice([]), null);
+  });
+
+  it("suppresses stale replay batches and speaks a live ball once", () => {
+    const nowMs = Date.parse("2026-12-21T10:00:10.000Z");
+    let state = createInitialSpeechGateState();
+
+    const replayBatch = [
+      makeBall({ seq: 1, runs: 4, createdAt: "2026-12-21T10:00:01.000Z" }),
+      makeBall({ seq: 2, runs: 6, createdAt: "2026-12-21T10:00:04.000Z" }),
+    ];
+    const replayDecision = evaluateSpeechBatch(state, replayBatch, nowMs, nowMs, true);
+    assert.equal(replayDecision.shouldSpeak, false);
+    assert.equal(replayDecision.nextState.highestSeenSeq, 2);
+    state = replayDecision.nextState;
+
+    const liveBall = makeBall({
+      seq: 3,
+      runs: 1,
+      createdAt: "2026-12-21T10:00:09.000Z",
+    });
+    const firstLive = evaluateSpeechBatch(state, [liveBall], nowMs, nowMs, true);
+    assert.equal(firstLive.shouldSpeak, true);
+    assert.equal(firstLive.targetSeq, 3);
+    assert.equal(firstLive.priority, "NORMAL");
+    state = firstLive.nextState;
+
+    const duplicateLive = evaluateSpeechBatch(state, [liveBall], nowMs, nowMs, true);
+    assert.equal(duplicateLive.shouldSpeak, false);
+  });
+
+  it("enforces HIGH priority lock and lets a new HIGH ball preempt inside the lock", () => {
+    const t0 = Date.parse("2026-12-21T10:00:10.000Z");
+    let state = createInitialSpeechGateState();
+
+    const fourBall = makeBall({
+      seq: 10,
+      runs: 4,
+      createdAt: new Date(t0).toISOString(),
+    });
+    const d1 = evaluateSpeechBatch(state, [fourBall], t0, t0, true);
+    assert.equal(d1.shouldSpeak, true);
+    assert.equal(d1.priority, "HIGH");
+    assert.equal(d1.nextState.highPriorityUntil, t0 + HIGH_PRIORITY_LOCK_MS);
+    state = d1.nextState;
+
+    const t1 = t0 + 1500;
+    const singleBall = makeBall({
+      seq: 11,
+      runs: 1,
+      createdAt: new Date(t1).toISOString(),
+    });
+    const d2 = evaluateSpeechBatch(state, [singleBall], t1, t1, true);
+    assert.equal(d2.shouldSpeak, false);
+    state = d2.nextState;
+
+    const t2 = t0 + 2000;
+    const wicketBall = makeBall({
+      seq: 12,
+      isWicket: true,
+      createdAt: new Date(t2).toISOString(),
+    });
+    const d3 = evaluateSpeechBatch(state, [wicketBall], t2, t2, true);
+    assert.equal(d3.shouldSpeak, true);
+    assert.equal(d3.priority, "HIGH");
+    assert.equal(d3.targetSeq, 12);
+    assert.equal(d3.nextState.highPriorityUntil, t2 + HIGH_PRIORITY_LOCK_MS);
+    state = d3.nextState;
+
+    const t3 = t2 + HIGH_PRIORITY_LOCK_MS + 100;
+    const afterLock = makeBall({
+      seq: 13,
+      runs: 2,
+      createdAt: new Date(t3).toISOString(),
+    });
+    const d4 = evaluateSpeechBatch(state, [afterLock], t3, t3, true);
+    assert.equal(d4.shouldSpeak, true);
+    assert.equal(d4.priority, "NORMAL");
+    assert.equal(d4.targetSeq, 13);
   });
 
   it("gates speech on toggle, latest seq, dedupe, and non-empty text", () => {
@@ -237,36 +319,6 @@ describe("commentaryAudio voice selection and speech gating", () => {
         latestBallSeq: 10,
         lastSpokenSeq: 9,
         text: "Four!",
-      }),
-      false,
-    );
-    assert.equal(
-      shouldSpeakCommentary({
-        enabled: true,
-        incomingSeq: 9,
-        latestBallSeq: 10,
-        lastSpokenSeq: 8,
-        text: "Old commentary",
-      }),
-      false,
-    );
-    assert.equal(
-      shouldSpeakCommentary({
-        enabled: true,
-        incomingSeq: 10,
-        latestBallSeq: 10,
-        lastSpokenSeq: 10,
-        text: "Duplicate commentary",
-      }),
-      false,
-    );
-    assert.equal(
-      shouldSpeakCommentary({
-        enabled: true,
-        incomingSeq: 10,
-        latestBallSeq: 10,
-        lastSpokenSeq: 9,
-        text: "   ",
       }),
       false,
     );

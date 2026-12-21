@@ -1,0 +1,240 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { apiClient } from "@/lib/apiClient";
+import { MATCH_ID, WS_URL } from "@/lib/config";
+import { MatchWebSocketClient } from "@/lib/wsClient";
+import { useMatchStore } from "@/store/useMatchStore";
+import type {
+  BallRecord,
+  ChatMessage,
+  LeaderboardEntry,
+  MatchScorecard,
+} from "@/types/krikbuzz";
+
+export interface MatchRealtimeListeners {
+  readonly onLiveBall?: (ball: BallRecord) => void;
+  readonly onCommentaryPatch?: (seq: number, commentary: string) => void;
+  readonly onMatchReset?: () => void;
+}
+
+function triggerWicketNotification(ball: BallRecord, scorecard: MatchScorecard | null): void {
+  if (typeof window === "undefined" || !("Notification" in window)) {
+    return;
+  }
+  if (Notification.permission !== "granted") {
+    return;
+  }
+  const score = scorecard ? `${scorecard.battingTeam} ${scorecard.runs}/${scorecard.wickets}` : "";
+  new Notification("WICKET - Krikbuzz Live", {
+    body: `${ball.over}.${ball.ballInOver} ${ball.batter} (${ball.wicketType ?? "OUT"}) b ${ball.bowler}${score ? ` | ${score}` : ""}`,
+  });
+}
+
+export function useMatchRealtime(
+  listeners?: MatchRealtimeListeners,
+): { simulateOffline: () => void } {
+  const clientRef = useRef<MatchWebSocketClient | null>(null);
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const commentaryTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(
+    new Map(),
+  );
+  const listenersRef = useRef<MatchRealtimeListeners | undefined>(listeners);
+
+  useEffect(() => {
+    listenersRef.current = listeners;
+  }, [listeners]);
+
+  const eventFlashKey = useMatchStore((state) => state.eventFlashKey);
+  const syncToast = useMatchStore((state) => state.syncToast);
+
+  useEffect(() => {
+    if (!eventFlashKey) {
+      return;
+    }
+    if (flashTimerRef.current) {
+      clearTimeout(flashTimerRef.current);
+    }
+    flashTimerRef.current = setTimeout(() => {
+      useMatchStore.getState().clearEventFlash();
+    }, 700);
+    return () => {
+      if (flashTimerRef.current) {
+        clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, [eventFlashKey]);
+
+  useEffect(() => {
+    if (!syncToast) {
+      return;
+    }
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      useMatchStore.getState().dismissSyncToast();
+    }, 4500);
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, [syncToast]);
+
+  useEffect(() => {
+    const store = useMatchStore.getState();
+    store.hydrateFromStorage();
+
+    void Promise.allSettled([
+      apiClient.getMatches(),
+      apiClient.getLeaderboard(MATCH_ID),
+    ]).then(([matchesRes, lbRes]) => {
+      const current = useMatchStore.getState();
+      if (matchesRes.status === "fulfilled") {
+        const demo = matchesRes.value.matches.find((m) => m.id === MATCH_ID);
+        if (demo) {
+          current.setMatchMeta(demo);
+        }
+      }
+      if (lbRes.status === "fulfilled") {
+        current.setLeaderboard(lbRes.value.leaderboard);
+      }
+    });
+
+    const commentaryTimers = commentaryTimersRef.current;
+
+    const client = new MatchWebSocketClient(WS_URL, MATCH_ID, {
+      getSinceSeq: () => useMatchStore.getState().lastSeq,
+      onStatusChange: (status) => {
+        useMatchStore.getState().setConnectionStatus(status);
+      },
+      onLatency: (ms) => {
+        useMatchStore.getState().setWsLatencyMs(ms);
+      },
+      onOfflineCountdown: (seconds) => {
+        useMatchStore.getState().setOfflineCountdown(seconds);
+      },
+      onReplayComplete: ({ replayedCount, fromSeq, toSeq, isReconnect }) => {
+        useMatchStore
+          .getState()
+          .setReplaySummary(replayedCount, fromSeq, toSeq, isReconnect);
+      },
+      onEvent: (envelope, { isReplaying }) => {
+        const current = useMatchStore.getState();
+        if (envelope.instanceId) {
+          current.setServerInstanceId(envelope.instanceId);
+        }
+
+        if (envelope.type === "match_reset") {
+          current.handleMatchReset();
+          listenersRef.current?.onMatchReset?.();
+          return;
+        }
+
+        if (envelope.type === "ball") {
+          const payload = envelope.payload as
+            | { ball?: BallRecord; scorecard?: MatchScorecard | null }
+            | undefined;
+          if (!payload?.ball) {
+            return;
+          }
+          current.ingestBall(payload.ball, payload.scorecard ?? null, {
+            isLive: true,
+            replaying: isReplaying,
+          });
+
+          if (!isReplaying) {
+            listenersRef.current?.onLiveBall?.(payload.ball);
+
+            const seq = payload.ball.seq;
+            const existingTimer = commentaryTimers.get(seq);
+            if (existingTimer) {
+              clearTimeout(existingTimer);
+            }
+            const timer = setTimeout(() => {
+              useMatchStore.getState().clearPendingCommentary(seq);
+              commentaryTimers.delete(seq);
+            }, 4000);
+            commentaryTimers.set(seq, timer);
+
+            if (payload.ball.isWicket && current.wicketAlertsEnabled) {
+              triggerWicketNotification(payload.ball, payload.scorecard ?? null);
+            }
+          }
+          return;
+        }
+
+        if (envelope.type === "commentary") {
+          const payload = envelope.payload as
+            | { seq?: number; commentary?: string }
+            | undefined;
+          if (typeof payload?.seq === "number" && typeof payload.commentary === "string") {
+            const timer = commentaryTimers.get(payload.seq);
+            if (timer) {
+              clearTimeout(timer);
+              commentaryTimers.delete(payload.seq);
+            }
+            current.applyCommentaryPatch(payload.seq, payload.commentary);
+            listenersRef.current?.onCommentaryPatch?.(payload.seq, payload.commentary);
+          }
+          return;
+        }
+
+        if (envelope.type === "chat") {
+          const payload = envelope.payload as { message?: ChatMessage } | undefined;
+          if (payload?.message) {
+            current.addChatMessage(payload.message);
+          }
+          return;
+        }
+
+        if (envelope.type === "leaderboard") {
+          const payload = envelope.payload as
+            | { leaderboard?: LeaderboardEntry[] }
+            | undefined;
+          if (Array.isArray(payload?.leaderboard)) {
+            current.setLeaderboard(payload.leaderboard);
+          }
+          return;
+        }
+
+        if (envelope.type === "innings_summary") {
+          const payload = envelope.payload as
+            | { innings?: number; highlights?: string[] }
+            | undefined;
+          if (typeof payload?.innings === "number" && Array.isArray(payload.highlights)) {
+            const activeInnings = current.scorecard?.currentInnings ?? 1;
+            if (payload.innings > activeInnings) {
+              return;
+            }
+            current.addInningsSummary({
+              innings: payload.innings,
+              highlights: payload.highlights,
+              receivedAt: envelope.timestamp ?? new Date().toISOString(),
+            });
+          }
+        }
+      },
+    });
+
+    clientRef.current = client;
+    client.start();
+
+    return () => {
+      client.stop();
+      clientRef.current = null;
+      for (const timer of commentaryTimers.values()) {
+        clearTimeout(timer);
+      }
+      commentaryTimers.clear();
+    };
+  }, []);
+
+  return {
+    simulateOffline: () => {
+      clientRef.current?.simulateOffline(5000);
+    },
+  };
+}

@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: #090c10;
+  --color-surface: #11161f;
+  --color-foreground: #f3f6fa;
+  --color-muted: #8b98a9;
+  --color-emerald-live: #00e599;
+  --color-crimson-wicket: #f43f5e;
+  --color-amber-boundary: #f59e0b;
+  --font-display: var(--font-barlow-condensed), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+  --font-sans: var(--font-plus-jakarta-sans), sans-serif;
+}
+
+html,
+body {
+  background-color: #090c10;
+  color: #f3f6fa;
+  color-scheme: dark;
+}
+
+@keyframes flashWicketBorder {
+  0% {
+    background-color: #ff3b4e;
+    opacity: 1;
+  }
+  70% {
+    background-color: #ff3b4e;
+    opacity: 0.65;
+  }
+  100% {
+    background-color: #ff3b4e;
+    opacity: 0;
+  }
+}
+
+@keyframes flashBoundaryBorder {
+  0% {
+    background-color: #ffb020;
+    opacity: 1;
+  }
+  70% {
+    background-color: #ffb020;
+    opacity: 0.65;
+  }
+  100% {
+    background-color: #ffb020;
+    opacity: 0;
+  }
+}
+
+@keyframes voiceWave {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.flash-wicket {
+  animation: flashWicketBorder 700ms ease-out forwards;
+}
+
+.flash-boundary {
+  animation: flashBoundaryBorder 700ms ease-out forwards;
+}
+
+.voice-bar {
+  transform-origin: bottom;
+  animation: voiceWave 0.8s ease-in-out infinite;
+}
+
+.voice-bar-delay-1 {
+  animation-delay: 0.12s;
+}
+
+.voice-bar-delay-2 {
+  animation-delay: 0.24s;
+}
+
+.voice-bar-delay-3 {
+  animation-delay: 0.36s;
+}
+
+@keyframes eqPulse {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eq-bar {
+  transform-origin: bottom;
+  animation: eqPulse 0.65s ease-in-out infinite;
+}
+
+.eq-bar-2 {
+  animation-delay: 0.14s;
+}
+
+.eq-bar-3 {
+  animation-delay: 0.28s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eq-bar {
+    animation: none;
+    transform: scaleY(0.7);
+  }
+}

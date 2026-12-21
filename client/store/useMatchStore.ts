@@ -1,0 +1,415 @@
+"use client";
+
+import { create } from "zustand";
+import {
+  loadMatchSnapshot,
+  loadStoredAuth,
+  loadWicketAlertsPref,
+  saveMatchSnapshot,
+  saveStoredAuth,
+  saveWicketAlertsPref,
+} from "@/lib/storage";
+import type {
+  ActiveTab,
+  AskExchange,
+  BallRecord,
+  ChatMessage,
+  ConnectionStatus,
+  EventFlashKind,
+  InningsSummary,
+  LeaderboardEntry,
+  MatchScorecard,
+  MatchSummary,
+  PredictionRecord,
+  User,
+} from "@/types/krikbuzz";
+
+interface MatchState {
+  readonly matchTitle: string;
+  readonly teamA: string;
+  readonly teamB: string;
+  readonly totalOvers: number;
+  readonly balls: readonly BallRecord[];
+  readonly scorecard: MatchScorecard | null;
+  readonly lastSeq: number;
+  readonly connectionStatus: ConnectionStatus;
+  readonly wsLatencyMs: number | null;
+  readonly serverInstanceId: string | null;
+  readonly replayedCount: number;
+  readonly syncToast: string | null;
+  readonly chat: readonly ChatMessage[];
+  readonly leaderboard: readonly LeaderboardEntry[];
+  readonly inningsSummaries: readonly InningsSummary[];
+  readonly predictionsByKey: Readonly<Record<string, PredictionRecord>>;
+  readonly askHistory: readonly AskExchange[];
+  readonly activeTab: ActiveTab;
+  readonly eventFlash: EventFlashKind;
+  readonly eventFlashKey: number;
+  readonly user: User | null;
+  readonly token: string | null;
+  readonly authModalOpen: boolean;
+  readonly authModalReason: string | null;
+  readonly wicketAlertsEnabled: boolean;
+  readonly offlineCountdown: number;
+  readonly hydrated: boolean;
+
+  hydrateFromStorage: () => void;
+  setMatchMeta: (match: MatchSummary) => void;
+  ingestBall: (
+    ball: BallRecord,
+    scorecard: MatchScorecard | null,
+    options: { isLive: boolean; replaying: boolean },
+  ) => void;
+  mergeHistoryBalls: (balls: readonly BallRecord[]) => void;
+  applyCommentaryPatch: (seq: number, commentary: string) => void;
+  clearPendingCommentary: (seq: number) => void;
+  handleMatchReset: () => void;
+  setConnectionStatus: (status: ConnectionStatus) => void;
+  setWsLatencyMs: (ms: number | null) => void;
+  setServerInstanceId: (id: string | null) => void;
+  setReplaySummary: (
+    replayedCount: number,
+    fromSeq: number | null,
+    toSeq: number | null,
+    showToast: boolean,
+  ) => void;
+  dismissSyncToast: () => void;
+  addChatMessage: (message: ChatMessage) => void;
+  setLeaderboard: (entries: readonly LeaderboardEntry[]) => void;
+  addInningsSummary: (summary: InningsSummary) => void;
+  recordPrediction: (prediction: PredictionRecord) => void;
+  addAskExchange: (exchange: AskExchange) => void;
+  setActiveTab: (tab: ActiveTab) => void;
+  clearEventFlash: () => void;
+  setAuth: (token: string, user: User) => void;
+  clearAuth: () => void;
+  openAuthModal: (reason?: string) => void;
+  closeAuthModal: () => void;
+  setWicketAlertsEnabled: (enabled: boolean) => void;
+  setOfflineCountdown: (seconds: number) => void;
+}
+
+function predictionKey(innings: number, over: number): string {
+  return `${innings}:${over}`;
+}
+
+export const useMatchStore = create<MatchState>((set) => ({
+  matchTitle: "IND vs AUS - Live T5",
+  teamA: "IND",
+  teamB: "AUS",
+  totalOvers: 5,
+  balls: [],
+  scorecard: null,
+  lastSeq: 0,
+  connectionStatus: "RECONNECTING",
+  wsLatencyMs: null,
+  serverInstanceId: null,
+  replayedCount: 0,
+  syncToast: null,
+  chat: [],
+  leaderboard: [],
+  inningsSummaries: [],
+  predictionsByKey: {},
+  askHistory: [],
+  activeTab: "LIVE FEED",
+  eventFlash: null,
+  eventFlashKey: 0,
+  user: null,
+  token: null,
+  authModalOpen: false,
+  authModalReason: null,
+  wicketAlertsEnabled: false,
+  offlineCountdown: 0,
+  hydrated: false,
+
+  hydrateFromStorage: () => {
+    const snapshot = loadMatchSnapshot();
+    const auth = loadStoredAuth();
+    const wicketAlertsEnabled = loadWicketAlertsPref();
+
+    set({
+      balls: snapshot?.balls ?? [],
+      scorecard: snapshot?.scorecard ?? null,
+      lastSeq: snapshot?.lastSeq ?? 0,
+      user: auth?.user ?? null,
+      token: auth?.token ?? null,
+      wicketAlertsEnabled,
+      hydrated: true,
+    });
+  },
+
+  setMatchMeta: (match) => {
+    set((state) => {
+      const nextLastSeq = Math.max(state.lastSeq, match.scorecard.lastSeq);
+      const nextScorecard =
+        !state.scorecard || match.scorecard.lastSeq >= state.scorecard.lastSeq
+          ? match.scorecard
+          : state.scorecard;
+
+      saveMatchSnapshot({
+        scorecard: nextScorecard,
+        balls: state.balls,
+        lastSeq: nextLastSeq,
+      });
+
+      return {
+        matchTitle: match.title,
+        teamA: match.teamA,
+        teamB: match.teamB,
+        totalOvers: match.totalOvers,
+        scorecard: nextScorecard,
+      };
+    });
+  },
+
+  ingestBall: (ball, scorecard, options) => {
+    set((state) => {
+      const exists = state.balls.some((entry) => entry.seq === ball.seq);
+      const nextBall: BallRecord = {
+        ...ball,
+        commentaryPending: options.isLive && !options.replaying,
+      };
+
+      const nextBalls = exists
+        ? state.balls.map((entry) =>
+            entry.seq === ball.seq ? { ...entry, ...ball } : entry,
+          )
+        : [...state.balls, nextBall].sort((a, b) => a.seq - b.seq).slice(-120);
+
+      const nextLastSeq = Math.max(state.lastSeq, ball.seq);
+      const nextScorecard = scorecard ?? state.scorecard;
+
+      saveMatchSnapshot({
+        scorecard: nextScorecard,
+        balls: nextBalls,
+        lastSeq: nextLastSeq,
+      });
+
+      let eventFlash = state.eventFlash;
+      let eventFlashKey = state.eventFlashKey;
+      if (options.isLive && !options.replaying) {
+        if (ball.isWicket) {
+          eventFlash = "WICKET";
+          eventFlashKey = state.eventFlashKey + 1;
+        } else if (ball.runs === 4 || ball.runs === 6) {
+          eventFlash = "BOUNDARY";
+          eventFlashKey = state.eventFlashKey + 1;
+        }
+      }
+
+      return {
+        balls: nextBalls,
+        scorecard: nextScorecard,
+        lastSeq: nextLastSeq,
+        eventFlash,
+        eventFlashKey,
+      };
+    });
+  },
+
+  mergeHistoryBalls: (incoming) => {
+    if (incoming.length === 0) {
+      return;
+    }
+    set((state) => {
+      const bySeq = new Map<number, BallRecord>();
+      for (const existing of state.balls) {
+        bySeq.set(existing.seq, existing);
+      }
+      for (const ball of incoming) {
+        if (!bySeq.has(ball.seq)) {
+          bySeq.set(ball.seq, { ...ball, commentaryPending: false });
+        }
+      }
+      const nextBalls = Array.from(bySeq.values())
+        .sort((a, b) => a.seq - b.seq)
+        .slice(-120);
+      const nextLastSeq = Math.max(
+        state.lastSeq,
+        nextBalls.at(-1)?.seq ?? 0,
+      );
+      saveMatchSnapshot({
+        scorecard: state.scorecard,
+        balls: nextBalls,
+        lastSeq: nextLastSeq,
+      });
+      return {
+        balls: nextBalls,
+        lastSeq: nextLastSeq,
+      };
+    });
+  },
+
+  applyCommentaryPatch: (seq, commentary) => {
+    set((state) => ({
+      balls: state.balls.map((ball) =>
+        ball.seq === seq
+          ? { ...ball, commentary, commentaryPending: false }
+          : ball,
+      ),
+    }));
+  },
+
+  clearPendingCommentary: (seq) => {
+    set((state) => ({
+      balls: state.balls.map((ball) =>
+        ball.seq === seq && ball.commentaryPending
+          ? { ...ball, commentaryPending: false }
+          : ball,
+      ),
+    }));
+  },
+
+  handleMatchReset: () => {
+    saveMatchSnapshot({
+      scorecard: null,
+      balls: [],
+      lastSeq: 0,
+    });
+    set({
+      balls: [],
+      scorecard: null,
+      lastSeq: 0,
+      chat: [],
+      inningsSummaries: [],
+      predictionsByKey: {},
+      eventFlash: null,
+      syncToast: "NEW DEMO MATCH STARTED",
+    });
+  },
+
+  setConnectionStatus: (status) => {
+    set({ connectionStatus: status });
+  },
+
+  setWsLatencyMs: (ms) => {
+    set({ wsLatencyMs: ms });
+  },
+
+  setServerInstanceId: (id) => {
+    set({ serverInstanceId: id });
+  },
+
+  setReplaySummary: (replayedCount, fromSeq, toSeq, showToast) => {
+    if (!showToast || replayedCount <= 0 || fromSeq === null || toSeq === null) {
+      set({ replayedCount });
+      return;
+    }
+
+    const rangeLabel =
+      fromSeq === toSeq ? `SEQ #${fromSeq}` : `SEQ #${fromSeq}–#${toSeq}`;
+    const toast = `SYNCED ${replayedCount} MISSED BALL${replayedCount === 1 ? "" : "S"} (${rangeLabel})`;
+    set({
+      replayedCount,
+      syncToast: toast,
+    });
+  },
+
+  dismissSyncToast: () => {
+    set({ syncToast: null });
+  },
+
+  addChatMessage: (message) => {
+    set((state) => {
+      if (state.chat.some((item) => item.id === message.id)) {
+        return state;
+      }
+      return {
+        chat: [...state.chat, message].slice(-120),
+      };
+    });
+  },
+
+  setLeaderboard: (entries) => {
+    set({ leaderboard: entries });
+  },
+
+  addInningsSummary: (summary) => {
+    set((state) => {
+      const filtered = state.inningsSummaries.filter(
+        (item) => item.innings !== summary.innings,
+      );
+      return {
+        inningsSummaries: [...filtered, summary].sort(
+          (a, b) => a.innings - b.innings,
+        ),
+      };
+    });
+  },
+
+  recordPrediction: (prediction) => {
+    set((state) => ({
+      predictionsByKey: {
+        ...state.predictionsByKey,
+        [predictionKey(prediction.innings, prediction.over)]: prediction,
+      },
+    }));
+  },
+
+  addAskExchange: (exchange) => {
+    set((state) => ({
+      askHistory: [exchange, ...state.askHistory].slice(0, 20),
+    }));
+  },
+
+  setActiveTab: (tab) => {
+    set({ activeTab: tab });
+  },
+
+  clearEventFlash: () => {
+    set({ eventFlash: null });
+  },
+
+  setAuth: (token, user) => {
+    saveStoredAuth({ token, user });
+    set({
+      token,
+      user,
+      authModalOpen: false,
+      authModalReason: null,
+    });
+  },
+
+  clearAuth: () => {
+    saveStoredAuth(null);
+    set({
+      token: null,
+      user: null,
+    });
+  },
+
+  openAuthModal: (reason) => {
+    set({
+      authModalOpen: true,
+      authModalReason: reason ?? null,
+    });
+  },
+
+  closeAuthModal: () => {
+    set({
+      authModalOpen: false,
+      authModalReason: null,
+    });
+  },
+
+  setWicketAlertsEnabled: (enabled) => {
+    saveWicketAlertsPref(enabled);
+    set({ wicketAlertsEnabled: enabled });
+  },
+
+  setOfflineCountdown: (seconds) => {
+    set({ offlineCountdown: seconds });
+  },
+}));
+
+export function hasPredictedOver(
+  predictionsByKey: Readonly<Record<string, PredictionRecord>>,
+  innings: number,
+  over: number,
+): PredictionRecord | undefined {
+  return predictionsByKey[predictionKey(innings, over)];
+}
+
+export function getLatestLastSeq(): number {
+  return useMatchStore.getState().lastSeq;
+}

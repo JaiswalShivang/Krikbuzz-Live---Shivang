@@ -9,15 +9,27 @@ import type {
   InningsGroundingContext,
   MatchGroundingContext,
   MatchRecord,
-  MatchScorecard,
 } from "../core/types/domain.js";
+import { sanitizeCommentary } from "./commentary/commentarySanitizer.js";
+import { FallbackCommentarySelector } from "./commentary/fallbackCommentaryPool.js";
 import type { MatchContextBuilder } from "./MatchContextBuilder.js";
+
+const COMMENTARY_BUDGET_MS = 900;
+
+const COMMENTARY_SYSTEM_PROMPT = [
+  "You are a dramatic Indian TV cricket broadcaster.",
+  "Output 6 to 9 words of plain text describing only the provided delivery fields.",
+  "Style examples for tone only: cracked through covers, into the stands, tracer bullet, shattered the stumps, right on the money.",
+  "Forbidden: over numbers such as 4.1:, quotation marks, markdown, emojis, and any fact not present in the provided fields.",
+].join(" ");
 
 function pluralize(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
 export class AiMatchService {
+  private readonly latestSeqByMatch = new Map<string, number>();
+
   constructor(
     private readonly matches: IMatchRepository,
     private readonly summaries: IInningsSummaryRepository,
@@ -26,57 +38,104 @@ export class AiMatchService {
     private readonly pubSub: IPubSubBus,
     private readonly instanceId: string,
     private readonly logger: ILogger,
+    private readonly fallbackSelector: FallbackCommentarySelector = new FallbackCommentarySelector(),
+    private readonly commentaryBudgetMs: number = COMMENTARY_BUDGET_MS,
   ) {}
 
-  async enrichBallCommentary(
-    ball: BallRecord,
-    scorecard: MatchScorecard,
-  ): Promise<void> {
-    const ballData = {
-      seq: ball.seq,
-      innings: ball.innings,
-      overNumber: ball.over + 1,
-      ballInOver: ball.ballInOver,
-      label: `${ball.over}.${ball.ballInOver}`,
-      isLegal: ball.isLegal,
-      runs: ball.runs,
-      extras: ball.extras,
-      extraType: ball.extraType,
-      isWicket: ball.isWicket,
-      wicketType: ball.wicketType,
-      batter: ball.batter,
-      bowler: ball.bowler,
-      score: `${scorecard.runs}/${scorecard.wickets}`,
-      overs: scorecard.overs,
-      battingTeam: scorecard.battingTeam,
-    };
+  markBallBroadcast(
+    matchId: string,
+    seq: number,
+    wasReset = false,
+  ): void {
+    if (wasReset) {
+      this.latestSeqByMatch.set(matchId, seq);
+      this.fallbackSelector.resetMatch(matchId);
+      return;
+    }
+    const current = this.latestSeqByMatch.get(matchId) ?? 0;
+    if (seq > current) {
+      this.latestSeqByMatch.set(matchId, seq);
+    }
+  }
 
-    const generated = await this.llm.generate({
-      systemPrompt:
-        "You are a crisp cricket commentator. Write exactly ONE punchy sentence (max 20 words) strictly describing the provided ball JSON. Use label as the exact over.ball notation and never invent facts or alter numbers.",
-      userPrompt: JSON.stringify(ballData),
-      temperature: 0.3,
-      maxTokens: 60,
-    });
+  async enrichBallCommentary(ball: BallRecord): Promise<void> {
+    this.markBallBroadcast(ball.matchId, ball.seq);
 
-    const commentary =
-      generated?.replace(/^["']|["']$/g, "").trim() ||
-      this.buildFallbackCommentary(ball, scorecard);
+    try {
+      const deliveryFacts = {
+        batter: ball.batter,
+        bowler: ball.bowler,
+        runs: ball.runs,
+        isWicket: ball.isWicket,
+        wicketType: ball.wicketType,
+        extraType: ball.extraType,
+      };
 
-    await this.matches.updateBallCommentary(ball.id, commentary);
+      const raw = await this.generateWithBudget({
+        systemPrompt: COMMENTARY_SYSTEM_PROMPT,
+        userPrompt: JSON.stringify(deliveryFacts),
+        temperature: 0.7,
+        maxTokens: 24,
+      });
 
-    const event = JSON.stringify({
-      type: "commentary",
-      matchId: ball.matchId,
-      seq: ball.seq,
-      instanceId: this.instanceId,
-      timestamp: new Date().toISOString(),
-      payload: {
+      const latestSeq = this.latestSeqByMatch.get(ball.matchId) ?? 0;
+      if (ball.seq < latestSeq) {
+        return;
+      }
+
+      const sanitized = raw ? sanitizeCommentary(raw) : null;
+      const commentary =
+        sanitized ?? this.fallbackSelector.pick(ball.matchId, ball);
+
+      await this.matches.updateBallCommentary(ball.id, commentary);
+
+      const finalLatestSeq = this.latestSeqByMatch.get(ball.matchId) ?? 0;
+      if (ball.seq < finalLatestSeq) {
+        return;
+      }
+
+      const event = JSON.stringify({
+        type: "commentary",
+        matchId: ball.matchId,
         seq: ball.seq,
-        commentary,
-      },
-    });
-    await this.pubSub.publish(`match:${ball.matchId}`, event);
+        instanceId: this.instanceId,
+        timestamp: new Date().toISOString(),
+        payload: {
+          seq: ball.seq,
+          commentary,
+        },
+      });
+      await this.pubSub.publish(`match:${ball.matchId}`, event);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      this.logger.warn("ball commentary enrichment failed", {
+        matchId: ball.matchId,
+        seq: ball.seq,
+        error: message,
+      });
+    }
+  }
+
+  private async generateWithBudget(request: {
+    readonly systemPrompt: string;
+    readonly userPrompt: string;
+    readonly temperature: number;
+    readonly maxTokens: number;
+  }): Promise<string | null> {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const timeoutPromise = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), this.commentaryBudgetMs);
+      });
+      return await Promise.race([
+        this.llm.generate(request).catch(() => null),
+        timeoutPromise,
+      ]);
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    }
   }
 
   async generateInningsSummary(
@@ -166,123 +225,6 @@ export class AiMatchService {
     }
 
     return this.buildFallbackAnswer(context, question);
-  }
-
-  private buildFallbackCommentary(
-    ball: BallRecord,
-    scorecard: MatchScorecard,
-  ): string {
-    const score = `${scorecard.battingTeam} ${scorecard.runs}/${scorecard.wickets}`;
-    const pick = (lines: readonly string[]): string => {
-      const index = Math.floor(Math.random() * lines.length);
-      return lines[index] ?? lines[0]!;
-    };
-
-    if (ball.isWicket) {
-      const mode = (ball.wicketType ?? "OUT").toLowerCase();
-      return pick([
-        `${ball.bowler} breaks through! ${ball.batter} is ${mode} and ${score}.`,
-        `Big moment — ${ball.batter} walks back (${mode}) as ${ball.bowler} strikes.`,
-        `Timber shaken! ${ball.bowler} gets the key scalp of ${ball.batter} (${mode}).`,
-        `Out! ${ball.batter} departs (${mode}) and the fielding side erupts.`,
-        `Massive breakthrough for ${ball.bowler} as ${ball.batter} goes (${mode}).`,
-        `Sharp bowling from ${ball.bowler}, removing ${ball.batter} (${mode}) with the score ${score}.`,
-        `Wicket falls! ${ball.batter} couldn't survive ${ball.bowler} (${mode}).`,
-      ]);
-    }
-
-    if (ball.extraType === "WD") {
-      return pick([
-        `${ball.bowler} drifts too wide outside off, gifting ${ball.extras} extra.`,
-        `Loose line from ${ball.bowler} and the umpire signals a wide.`,
-        `Dragged down leg by ${ball.bowler}, extra run added (${score}).`,
-        `Too far outside off stump from ${ball.bowler}, wide called immediately.`,
-        `Strays off the tramlines — bonus run from ${ball.bowler}.`,
-        `Costly extra from ${ball.bowler}, pushing the total to ${score}.`,
-      ]);
-    }
-
-    if (ball.extraType === "NB") {
-      return pick([
-        `Overstepped by ${ball.bowler}! No ball plus ${ball.runs} off the bat.`,
-        `Costly front-foot mistake from ${ball.bowler}, ${ball.runs} scored off it.`,
-        `No ball called against ${ball.bowler}; ${ball.batter} adds ${ball.runs} to the tally.`,
-        `Siren sounds for a no ball from ${ball.bowler}, pushing ${score}.`,
-        `Extra delivery coming up after ${ball.bowler} oversteps with ${ball.runs} taken.`,
-        `Free run and another ball after ${ball.bowler} misses the popping crease.`,
-      ]);
-    }
-
-    if (ball.runs === 6) {
-      return pick([
-        `${ball.batter} clears the ropes cleanly off ${ball.bowler} for six.`,
-        `High, handsome, and gone — ${ball.batter} sends ${ball.bowler} into the stands.`,
-        `Full swing of the arc from ${ball.batter}, sailing over long-on for six.`,
-        `Picked up effortlessly by ${ball.batter} and deposited beyond the boundary.`,
-        `Launched deep into the night sky by ${ball.batter} off ${ball.bowler}.`,
-        `Pure timing from ${ball.batter}, maximum added as ${score}.`,
-        `Right out of the screws — ${ball.batter} punishes ${ball.bowler} for six.`,
-      ]);
-    }
-
-    if (ball.runs === 4) {
-      return pick([
-        `Cracked through extra cover by ${ball.batter} for a crisp boundary.`,
-        `${ball.batter} leans into the drive and finds the gap off ${ball.bowler} for four.`,
-        `Races across the outfield — effortless timing from ${ball.batter} for four.`,
-        `Too full from ${ball.bowler}, pierced straight past mid-off for four.`,
-        `Pure placement by ${ball.batter}, beating the diving ring fielder to the rope.`,
-        `Slashed behind square by ${ball.batter} and it rattles the boards for four.`,
-        `Glorious stroke from ${ball.batter}, moving ${score} along nicely.`,
-      ]);
-    }
-
-    if (ball.runs === 3) {
-      return pick([
-        `Driven deep into the pocket by ${ball.batter} — brilliant running for three.`,
-        `Threaded past cover by ${ball.batter}, chased down at the rope for three.`,
-        `Punched in front of square and they sprint back for a hard-earned three.`,
-        `Great awareness between the wickets as ${ball.batter} collects three off ${ball.bowler}.`,
-        `Timed cleanly into the outfield, cut off just inside the cushion for three.`,
-        `Three crucial runs pushed through the gap by ${ball.batter} (${score}).`,
-      ]);
-    }
-
-    if (ball.runs === 2) {
-      return pick([
-        `Tucked neatly into mid-wicket by ${ball.batter}, coming back cleanly for two.`,
-        `Soft hands into the gap allow ${ball.batter} to turn one into two.`,
-        `Placed wide of long-on off ${ball.bowler}, an easy brace taken.`,
-        `Quick calling from ${ball.batter} secures a brisk pair of runs.`,
-        `Worked behind square with nimble footwork for two more (${score}).`,
-        `Comfortable couple into deep cover as ${ball.batter} keeps the tempo up.`,
-        `Alert running from ${ball.batter} turns a tidy drive off ${ball.bowler} into two.`,
-      ]);
-    }
-
-    if (ball.runs === 1) {
-      return pick([
-        `${ball.batter} nudges it off the hips to rotate strike.`,
-        `Tapped gently to mid-on for a sharp single off ${ball.bowler}.`,
-        `Angled into the off-side pocket, easy one taken by ${ball.batter}.`,
-        `Smart strike rotation from ${ball.batter} as ${score}.`,
-        `Worked through square leg, keeping the scoreboard ticking with a single.`,
-        `Guided softly toward third man for one quick run.`,
-        `Dropped at the feet and dashed through for a brisk single.`,
-        `Clean push into cover off ${ball.bowler}, one added to the total.`,
-      ]);
-    }
-
-    return pick([
-      `Tight line from ${ball.bowler}, defended solidly back down the pitch.`,
-      `${ball.batter} plays and misses past a sharp delivery from ${ball.bowler}.`,
-      `No run there — crisp fielding cuts off ${ball.batter}'s punch.`,
-      `Good length and straight, forcing a watchful block from ${ball.batter}.`,
-      `Beaten for pace outside off by ${ball.bowler}, dot ball builds pressure.`,
-      `Pushed straight to point, no single on offer for ${ball.batter}.`,
-      `Tidy channel bowling from ${ball.bowler}, keeping ${score} right where it is.`,
-      `Leaves it calmly outside off as ${ball.bowler} completes another dot.`,
-    ]);
   }
 
   private parseThreeBullets(raw: string): readonly string[] {
@@ -388,7 +330,11 @@ export class AiMatchService {
       return `Fall of wickets: ${wickets.map((w) => `${w.score} (${w.batter}, ${w.overs})`).join(", ")}.`;
     }
 
-    if (q.includes("best bowler") || q.includes("leading bowler") || /\bbowler\b/.test(q)) {
+    if (
+      q.includes("best bowler") ||
+      q.includes("leading bowler") ||
+      /\bbowler\b/.test(q)
+    ) {
       const bowlers = context.innings.flatMap((inn) => inn.bowlingStats);
       const best = [...bowlers].sort(
         (a, b) => b.wickets - a.wickets || a.economy - b.economy,

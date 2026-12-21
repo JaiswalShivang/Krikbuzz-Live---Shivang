@@ -10,8 +10,14 @@ export class AiCommentaryObserver implements IBallLifecycleObserver {
   ) {}
 
   onBallPersisted(event: BallPersistedEvent): void {
+    this.aiService.markBallBroadcast(
+      event.match.id,
+      event.ball.seq,
+      event.wasReset,
+    );
+
     void this.aiService
-      .enrichBallCommentary(event.ball, event.scorecard)
+      .enrichBallCommentary(event.ball)
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : "Unknown error";
         this.logger.error("ai commentary observer failed", {

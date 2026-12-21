@@ -492,7 +492,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
             <line x1="-5.5" y1="-13.5" x2="5.5" y2="-13.5" stroke="#D1C7B2" strokeWidth="1.4" />
           </g>
 
-          <g transform={`translate(309, ${bowlerY}) scale(0.92)`}>
+          <g transform={`translate(298, ${bowlerY}) scale(0.92)`}>
             <ellipse cx="5" cy="14" rx="12" ry="4" fill="rgba(0,0,0,0.42)" />
             <line x1="-3" y1="2" x2={-6 - bowlerStride * 0.45} y2="13" stroke="#D7DEE4" strokeWidth="3.2" strokeLinecap="round" />
             <line x1="3" y1="2" x2={5 + bowlerStride * 0.45} y2="13" stroke="#E8ECEF" strokeWidth="3.2" strokeLinecap="round" />
@@ -511,7 +511,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
             </text>
           </g>
 
-          <g transform={`translate(356, ${nonStrikerY}) scale(0.9)`}>
+          <g transform={`translate(370, ${nonStrikerY}) scale(0.9)`}>
             <ellipse cx="4" cy="14" rx="11" ry="3.8" fill="rgba(0,0,0,0.4)" />
             <line x1="-3.5" y1="2" x2="-4.5" y2="13" stroke="#E8ECEF" strokeWidth="3.3" strokeLinecap="round" />
             <line x1="3.5" y1="2" x2="4.5" y2="13" stroke="#D5DCE2" strokeWidth="3.3" strokeLinecap="round" />

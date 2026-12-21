@@ -164,19 +164,25 @@ export const useMatchStore = create<MatchState>((set) => ({
 
   ingestBall: (ball, scorecard, options) => {
     set((state) => {
-      const exists = state.balls.some((entry) => entry.seq === ball.seq);
+      const existing = state.balls.find((entry) => entry.seq === ball.seq);
+      const isNewMatchLoop = existing !== undefined && existing.id !== ball.id;
+      const baseBalls = isNewMatchLoop ? [] : state.balls;
+
       const nextBall: BallRecord = {
         ...ball,
         commentaryPending: options.isLive && !options.replaying,
       };
 
-      const nextBalls = exists
-        ? state.balls.map((entry) =>
-            entry.seq === ball.seq ? { ...entry, ...ball } : entry,
-          )
-        : [...state.balls, nextBall].sort((a, b) => a.seq - b.seq).slice(-120);
+      const nextBalls =
+        !isNewMatchLoop && existing
+          ? baseBalls.map((entry) =>
+              entry.seq === ball.seq ? { ...entry, ...ball } : entry,
+            )
+          : [...baseBalls, nextBall].sort((a, b) => a.seq - b.seq).slice(-120);
 
-      const nextLastSeq = Math.max(state.lastSeq, ball.seq);
+      const nextLastSeq = isNewMatchLoop
+        ? ball.seq
+        : Math.max(state.lastSeq, ball.seq);
       const nextScorecard = scorecard ?? state.scorecard;
 
       saveMatchSnapshot({
@@ -201,6 +207,7 @@ export const useMatchStore = create<MatchState>((set) => ({
         balls: nextBalls,
         scorecard: nextScorecard,
         lastSeq: nextLastSeq,
+        inningsSummaries: isNewMatchLoop ? [] : state.inningsSummaries,
         eventFlash,
         eventFlashKey,
       };

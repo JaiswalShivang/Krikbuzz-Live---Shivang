@@ -6,7 +6,6 @@ import {
   Check,
   ChevronDown,
   Clock,
-  Flame,
   Globe,
   Trophy,
 } from "lucide-react";
@@ -24,8 +23,6 @@ function FormatIcon({ id }: { readonly id: MatchFormatId }) {
       return <Activity className="h-3.5 w-3.5 shrink-0 text-amber-400" />;
     case "t20-ind-aus":
       return <Trophy className="h-3.5 w-3.5 shrink-0 text-[#00E599]" />;
-    case "ipl-super-over":
-      return <Flame className="h-3.5 w-3.5 shrink-0 text-[#FF3B4E]" />;
     case "odi-ind-aus":
       return <Globe className="h-3.5 w-3.5 shrink-0 text-sky-400" />;
     case "test-ind-aus":

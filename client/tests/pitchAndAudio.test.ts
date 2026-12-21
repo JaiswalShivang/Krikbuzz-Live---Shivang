@@ -356,11 +356,15 @@ describe("commentaryAudio voice selection and speech gating", () => {
 });
 
 describe("matchFormats catalog and format summaries", () => {
-  it("exposes all 5 match formats with unique ids and badges", () => {
-    assert.equal(MATCH_FORMAT_CATALOG.length, 5);
+  it("exposes only IND vs AUS match formats with unique ids and badges", () => {
+    assert.equal(MATCH_FORMAT_CATALOG.length, 4);
     const ids = new Set(MATCH_FORMAT_CATALOG.map((item) => item.id));
-    assert.equal(ids.size, 5);
+    assert.equal(ids.size, 4);
     assert.equal(MATCH_FORMAT_CATALOG[0]?.isLiveDemo, true);
+    for (const item of MATCH_FORMAT_CATALOG) {
+      assert.equal(item.teamA, "IND");
+      assert.equal(item.teamB, "AUS");
+    }
     for (const item of MATCH_FORMAT_CATALOG.slice(1)) {
       const fixture = getStaticFixture(
         item.id as Exclude<typeof item.id, "demo-5ov">,

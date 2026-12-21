@@ -7,7 +7,6 @@ import type {
 export type MatchFormatId =
   | "demo-5ov"
   | "t20-ind-aus"
-  | "ipl-super-over"
   | "odi-ind-aus"
   | "test-ind-aus";
 
@@ -63,18 +62,6 @@ export const MATCH_FORMAT_CATALOG: readonly MatchFormatMeta[] = [
     teamA: "IND",
     teamB: "AUS",
     totalOvers: 20,
-  },
-  {
-    id: "ipl-super-over",
-    shortLabel: "MI vs CSK · SO",
-    title: "MI vs CSK (IPL Super Over)",
-    subtitle: "Super Over · 1 Over",
-    badgeText: "SUPER OVER",
-    badgeTone: "crimson",
-    isLiveDemo: false,
-    teamA: "MI",
-    teamB: "CSK",
-    totalOvers: 1,
   },
   {
     id: "odi-ind-aus",
@@ -226,82 +213,6 @@ const STATIC_FIXTURES: Record<Exclude<MatchFormatId, "demo-5ov">, FixtureSnapsho
     progressTotal: 224,
     progressTone: "emerald",
     extraBadge: "PP1 ACTIVE",
-  },
-  "ipl-super-over": {
-    meta: getMatchFormatMeta("ipl-super-over"),
-    scorecard: {
-      matchId: "ipl-super-over",
-      status: "LIVE",
-      currentInnings: 2,
-      totalOvers: 1,
-      lastSeq: 10,
-      battingTeam: "MI",
-      bowlingTeam: "CSK",
-      runs: 11,
-      wickets: 1,
-      legalBalls: 4,
-      overs: "0.4",
-      runRate: 16.5,
-      target: 18,
-      requiredRuns: 7,
-      ballsRemaining: 2,
-      lastBallLabel: "0.4",
-      currentBatter: "S. Yadav",
-      currentBowler: "M. Pathirana",
-      resultText: null,
-      innings: [
-        {
-          innings: 1,
-          battingTeam: "CSK",
-          bowlingTeam: "MI",
-          runs: 17,
-          wickets: 1,
-          legalBalls: 6,
-          overs: "1.0",
-          oversDecimal: 1,
-          runRate: 17.0,
-          isCompleted: true,
-        },
-        {
-          innings: 2,
-          battingTeam: "MI",
-          bowlingTeam: "CSK",
-          runs: 11,
-          wickets: 1,
-          legalBalls: 4,
-          overs: "0.4",
-          oversDecimal: 0.67,
-          runRate: 16.5,
-          isCompleted: false,
-        },
-      ],
-    },
-    balls: [
-      makeBall("ipl-super-over", 7, 2, 0, 1, 4, "S. Yadav", "M. Pathirana", "Scooped fine over short leg to open the chase"),
-      makeBall("ipl-super-over", 8, 2, 0, 2, 6, "S. Yadav", "M. Pathirana", "Wristy whip sails high over deep square leg"),
-      makeBall("ipl-super-over", 9, 2, 0, 3, 0, "R. Sharma", "M. Pathirana", "Shattered the off stump with a searing yorker", {
-        isWicket: true,
-        wicketType: "bowled",
-      }),
-      makeBall("ipl-super-over", 10, 2, 0, 4, 1, "S. Yadav", "M. Pathirana", "Drilled to long-on for a desperate single"),
-    ],
-    inningsSummaries: [
-      {
-        innings: 1,
-        highlights: [
-          "CSK posted 17/1 in the sudden-death over off J. Bumrah.",
-          "MI down to their final wicket (1/2) with two legal balls left.",
-          "Sudden death thriller: 7 required from 2 deliveries.",
-        ],
-        receivedAt: "2026-12-21T13:00:00.000Z",
-      },
-    ],
-    primaryStatusLabel: "SUDDEN DEATH · NEED 7 OFF 2",
-    secondaryMetricLabel: "WKTS 1/2 · 2 BALLS LEFT",
-    progressCurrent: 11,
-    progressTotal: 18,
-    progressTone: "crimson",
-    extraBadge: "FINAL WICKET",
   },
   "odi-ind-aus": {
     meta: getMatchFormatMeta("odi-ind-aus"),

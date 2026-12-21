@@ -11,10 +11,6 @@ function getTeamRing(team: string): string {
       return "border-[#3B82F6]/70 bg-[#0B234A]";
     case "AUS":
       return "border-[#FBBF24]/70 bg-[#0B2A1A]";
-    case "MI":
-      return "border-[#38BDF8]/70 bg-[#0A2540]";
-    case "CSK":
-      return "border-[#FACC15]/75 bg-[#2B2408]";
     default:
       return "border-white/20 bg-slate-800";
   }
@@ -48,38 +44,6 @@ export function TeamCrest({ team, size = "md" }: TeamCrestProps) {
           <circle cx="29" cy="20" r="1.5" fill="#FDE047" />
           <circle cx="22" cy="25" r="1.8" fill="#FDE047" />
           <circle cx="11" cy="26" r="2.1" fill="#FDE047" />
-        </svg>
-      ) : code === "MI" ? (
-        <svg viewBox="0 0 36 36" className="h-full w-full" aria-hidden="true">
-          <rect width="36" height="36" fill="#004BA0" />
-          <path d="M6,26 L18,8 L30,26 Z" fill="none" stroke="#D1AB3E" strokeWidth="2.4" />
-          <text
-            x="18"
-            y="22.5"
-            textAnchor="middle"
-            fill="#F8FAFC"
-            fontSize="10.5"
-            fontWeight="800"
-            fontFamily="var(--font-barlow-condensed), sans-serif"
-          >
-            MI
-          </text>
-        </svg>
-      ) : code === "CSK" ? (
-        <svg viewBox="0 0 36 36" className="h-full w-full" aria-hidden="true">
-          <rect width="36" height="36" fill="#F9CD05" />
-          <circle cx="18" cy="18" r="13" fill="none" stroke="#0081E9" strokeWidth="2" />
-          <text
-            x="18"
-            y="22"
-            textAnchor="middle"
-            fill="#0F172A"
-            fontSize="10"
-            fontWeight="800"
-            fontFamily="var(--font-barlow-condensed), sans-serif"
-          >
-            CSK
-          </text>
         </svg>
       ) : (
         <span className="font-display text-xs font-extrabold tracking-wide text-slate-100">

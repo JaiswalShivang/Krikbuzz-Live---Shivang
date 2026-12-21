@@ -11,6 +11,7 @@ import {
   VolumeX,
   WifiOff,
 } from "lucide-react";
+import { MatchSwitcher } from "@/components/MatchSwitcher";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { MATCH_ID } from "@/lib/config";
 import { useMatchStore } from "@/store/useMatchStore";
@@ -100,14 +101,16 @@ export function TopBar({
   return (
     <header className="sticky top-0 z-30 h-12 w-full border-b border-white/[0.07] bg-[#0A0E14]/95 backdrop-blur-md sm:h-14">
       <div className="mx-auto flex h-full w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
-        <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
-          <div className="flex shrink-0 items-baseline gap-1 font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+        <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-baseline gap-1 font-display text-lg font-extrabold tracking-tight sm:text-2xl">
             <span className="text-[#F3F6FA]">KRIKBUZZ</span>
             <span className="text-[#FF3B4E]">LIVE</span>
           </div>
 
+          <MatchSwitcher />
+
           <div
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium"
+            className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium md:inline-flex"
             role="status"
             aria-live="polite"
             title={`SEQ #${lastSeq}`}
@@ -120,8 +123,8 @@ export function TopBar({
             <span className="font-mono text-[11px] tabular-nums text-slate-300">
               {wsLatencyMs !== null ? `${wsLatencyMs}ms` : "--ms"}
             </span>
-            <span className="hidden text-white/20 sm:inline">·</span>
-            <span className="hidden font-mono text-[11px] tabular-nums text-slate-400 sm:inline">
+            <span className="hidden text-white/20 lg:inline">·</span>
+            <span className="hidden font-mono text-[11px] tabular-nums text-slate-400 lg:inline">
               SEQ #{lastSeq}
             </span>
           </div>
@@ -134,16 +137,16 @@ export function TopBar({
             aria-pressed={audioEnabled}
             aria-label="Audio Commentary"
             title="Audio Commentary"
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] xl:h-8 xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
               audioEnabled
                 ? "border-[#00E599]/45 bg-[#00E599]/12 text-[#00E599] shadow-[0_0_16px_-6px_rgba(0,229,153,0.65)]"
                 : "border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white"
             }`}
           >
             {audioEnabled ? (
-              <Volume2 className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />
+              <Volume2 className="h-3.5 w-3.5 shrink-0" />
             ) : (
-              <VolumeX className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />
+              <VolumeX className="h-3.5 w-3.5 shrink-0" />
             )}
             <span className="hidden whitespace-nowrap xl:inline">
               {audioEnabled ? "Audio Commentary" : "Audio"}
@@ -172,16 +175,16 @@ export function TopBar({
             aria-pressed={wicketAlertsEnabled}
             aria-label="Wicket Alerts"
             title="Wicket Alerts"
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] xl:h-8 xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
               wicketAlertsEnabled
                 ? "border-[#00E599]/35 bg-[#00E599]/12 text-[#00E599]"
                 : "border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white"
             }`}
           >
             {wicketAlertsEnabled ? (
-              <Bell className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />
+              <Bell className="h-3.5 w-3.5 shrink-0" />
             ) : (
-              <BellOff className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />
+              <BellOff className="h-3.5 w-3.5 shrink-0" />
             )}
             <span className="hidden whitespace-nowrap xl:inline">
               Wicket Alerts
@@ -194,13 +197,13 @@ export function TopBar({
             disabled={offlineCountdown > 0}
             aria-label="Simulate 5s Offline"
             title="Simulate 5s Offline"
-            className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed xl:h-8 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+            className={`hidden h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed sm:inline-flex focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
               offlineCountdown > 0
                 ? "border-rose-500/40 bg-rose-500/15 px-2.5 text-rose-300"
-                : "w-9 border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white xl:w-auto xl:px-2.5"
+                : "w-8 border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white xl:w-auto xl:px-2.5"
             }`}
           >
-            <WifiOff className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />
+            <WifiOff className="h-3.5 w-3.5 shrink-0" />
             {offlineCountdown > 0 ? (
               <span className="font-mono text-[11px] tabular-nums">
                 {offlineCountdown}s
@@ -219,7 +222,7 @@ export function TopBar({
               disabled={simLoading}
               aria-label="Admin Controls"
               title="Admin: Simulate next ball"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/12 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/22 disabled:opacity-50 cursor-pointer active:scale-[0.98] xl:h-8 xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/12 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/22 disabled:opacity-50 cursor-pointer active:scale-[0.98] xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50"
             >
               <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
               <span className="hidden whitespace-nowrap xl:inline">
@@ -234,12 +237,12 @@ export function TopBar({
               onClick={clearAuth}
               aria-label="Account"
               title={`Account: ${user.name} (click to sign out)`}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.05] px-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.1] cursor-pointer active:scale-[0.98] xl:h-8 xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.05] px-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.1] cursor-pointer active:scale-[0.98] xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
             >
               <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#00E599]/20 text-[10px] font-bold text-[#00E599]">
                 {userInitial}
               </span>
-              <span className="hidden max-w-[84px] truncate xl:inline">
+              <span className="hidden max-w-[80px] truncate xl:inline">
                 {user.name}
               </span>
               <LogOut className="h-3 w-3 shrink-0 text-slate-400" />
@@ -250,7 +253,7 @@ export function TopBar({
               onClick={() => openAuthModal()}
               aria-label="Sign In"
               title="Sign In"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.07] px-2.5 text-xs font-semibold text-[#F3F6FA] transition hover:bg-white/[0.12] cursor-pointer active:scale-[0.98] xl:h-8 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.07] px-2 text-xs font-semibold text-[#F3F6FA] transition hover:bg-white/[0.12] cursor-pointer active:scale-[0.98] sm:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
             >
               <UserIcon className="h-3.5 w-3.5 shrink-0 text-slate-300" />
               <span className="hidden whitespace-nowrap sm:inline">

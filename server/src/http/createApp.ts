@@ -55,7 +55,7 @@ export function createApp(deps: AppDependencies): Express {
 
   app.use(express.json({ limit: "1mb" }));
 
-  const healthController = new HealthController();
+  const healthController = new HealthController(deps.config.instanceId);
   const authController = new AuthController(deps.authService);
   const matchController = new MatchController(
     deps.matchService,

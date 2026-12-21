@@ -22,6 +22,9 @@ import type { WsMessageRouter } from "./WsMessageRouter.js";
 
 const GLOBAL_CHANNEL = "krikbuzz:ws:broadcast";
 const MATCH_CHANNEL_PREFIX = "match:";
+const BACKPRESSURE_HIGH_WATER_MARK = 64 * 1024;
+
+type SendPriority = "critical" | "normal";
 
 interface ParsedConnectionQuery {
   readonly matchId: string | null;
@@ -145,6 +148,11 @@ export class WebSocketGateway implements IRealtimeGateway {
   }
 
   private handleConnection(socket: WebSocket, request: IncomingMessage): void {
+    if (this.registry.getConnectedCount() >= this.config.maxWsConnections) {
+      socket.close(1013, "Server at capacity");
+      return;
+    }
+
     const clientId = randomUUID();
     const record = this.registry.register(clientId, socket);
     const context = this.createConnectionContext(clientId, record);
@@ -232,7 +240,10 @@ export class WebSocketGateway implements IRealtimeGateway {
     return {
       clientId,
       send: (event) => {
-        this.sendRaw(record.socket, JSON.stringify(event));
+        const priority: SendPriority = this.isCriticalEventType(event.type)
+          ? "critical"
+          : "normal";
+        this.safeSend(record.socket, JSON.stringify(event), priority);
       },
       subscribe: async (matchId: string, sinceSeq = 0) => {
         await this.attachMatchWithReplay(record, matchId, sinceSeq);
@@ -292,7 +303,7 @@ export class WebSocketGateway implements IRealtimeGateway {
       }
       state.lastSentSeq = ball.seq;
       replayedCount += 1;
-      this.sendRaw(
+      this.safeSend(
         record.socket,
         JSON.stringify({
           type: "ball",
@@ -305,12 +316,13 @@ export class WebSocketGateway implements IRealtimeGateway {
             scorecard: replay.scorecard,
           },
         }),
+        "critical",
       );
     }
 
     this.flushBufferAndGoLive(record, state);
 
-    this.sendRaw(
+    this.safeSend(
       record.socket,
       JSON.stringify({
         type: "replay_complete",
@@ -324,6 +336,7 @@ export class WebSocketGateway implements IRealtimeGateway {
           lastSeq: state.lastSentSeq,
         },
       }),
+      "critical",
     );
   }
 
@@ -382,7 +395,7 @@ export class WebSocketGateway implements IRealtimeGateway {
   ): void {
     if (meta.type === "match_reset") {
       state.lastSentSeq = 0;
-      this.sendRaw(record.socket, rawPayload);
+      this.safeSend(record.socket, rawPayload, "critical");
       return;
     }
 
@@ -391,11 +404,14 @@ export class WebSocketGateway implements IRealtimeGateway {
         return;
       }
       state.lastSentSeq = meta.seq;
-      this.sendRaw(record.socket, rawPayload);
+      this.safeSend(record.socket, rawPayload, "critical");
       return;
     }
 
-    this.sendRaw(record.socket, rawPayload);
+    const priority: SendPriority = this.isCriticalEventType(meta.type)
+      ? "critical"
+      : "normal";
+    this.safeSend(record.socket, rawPayload, priority);
   }
 
   private async handleIncomingMessage(
@@ -451,8 +467,12 @@ export class WebSocketGateway implements IRealtimeGateway {
   }
 
   private deliverToAllLocal(payload: string): void {
+    const meta = this.parseEnvelopeMeta(payload);
+    const priority: SendPriority = this.isCriticalEventType(meta.type)
+      ? "critical"
+      : "normal";
     for (const client of this.registry.getAllClients()) {
-      this.sendRaw(client.socket, payload);
+      this.safeSend(client.socket, payload, priority);
     }
   }
 
@@ -471,10 +491,34 @@ export class WebSocketGateway implements IRealtimeGateway {
     }
   }
 
-  private sendRaw(socket: WebSocket, payload: string): void {
-    if (socket.readyState === WebSocket.OPEN) {
-      socket.send(payload);
+  private isCriticalEventType(type: string | null): boolean {
+    return (
+      type === "ball" ||
+      type === "match_reset" ||
+      type === "connected" ||
+      type === "replay_complete" ||
+      type === "error" ||
+      type === "pong" ||
+      type === "subscribed" ||
+      type === "unsubscribed"
+    );
+  }
+
+  private safeSend(
+    socket: WebSocket,
+    payload: string,
+    priority: SendPriority,
+  ): void {
+    if (socket.readyState !== WebSocket.OPEN) {
+      return;
     }
+    if (
+      priority === "normal" &&
+      socket.bufferedAmount > BACKPRESSURE_HIGH_WATER_MARK
+    ) {
+      return;
+    }
+    socket.send(payload);
   }
 
   private parseEnvelopeMeta(rawPayload: string): EnvelopeMeta {

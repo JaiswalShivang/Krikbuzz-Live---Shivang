@@ -1,3 +1,5 @@
+import { hostname } from "node:os";
+
 export type LlmProviderType = "auto" | "gemini" | "groq";
 
 export interface AppConfig {
@@ -16,6 +18,7 @@ export interface AppConfig {
   readonly runSeed: boolean;
   readonly simulatorIntervalMs: number;
   readonly ballCacheLimit: number;
+  readonly maxWsConnections: number;
   readonly wsPath: string;
   readonly wsHeartbeatIntervalMs: number;
   readonly wsMaxPayloadBytes: number;
@@ -74,7 +77,7 @@ export function loadConfig(): AppConfig {
   return {
     port: parsePositiveInt(process.env["PORT"], 4000),
     nodeEnv: process.env["NODE_ENV"] ?? "development",
-    instanceId: process.env["INSTANCE_ID"] ?? "api-local",
+    instanceId: process.env["INSTANCE_ID"] ?? hostname(),
     databaseUrl,
     redisUrl: process.env["REDIS_URL"] ?? "redis://localhost:6379",
     frontendUrls: parseFrontendUrls(process.env["FRONTEND_URL"]),
@@ -91,7 +94,8 @@ export function loadConfig(): AppConfig {
       process.env["SIMULATOR_INTERVAL_MS"],
       2500,
     ),
-    ballCacheLimit: parsePositiveInt(process.env["BALL_CACHE_LIMIT"], 200),
+    ballCacheLimit: parsePositiveInt(process.env["BALL_CACHE_LIMIT"], 250),
+    maxWsConnections: parsePositiveInt(process.env["MAX_WS_CONNECTIONS"], 5000),
     wsPath: "/ws",
     wsHeartbeatIntervalMs: parsePositiveInt(
       process.env["WS_HEARTBEAT_INTERVAL_MS"],

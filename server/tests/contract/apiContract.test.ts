@@ -8,6 +8,7 @@ describe("Krikbuzz Live API contract", () => {
     const res = await request(app).get("/api/health");
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: "ok" });
+    expect(res.headers["x-instance-id"]).toBe("test-api");
   });
 
   it("handles signup, login, JWT protection, and strict admin role enforcement", async () => {

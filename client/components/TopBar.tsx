@@ -18,12 +18,14 @@ import { useMatchStore } from "@/store/useMatchStore";
 interface TopBarProps {
   readonly onSimulateOffline: () => void;
   readonly audioEnabled: boolean;
+  readonly audioSpeaking: boolean;
   readonly onToggleAudio: () => void;
 }
 
 export function TopBar({
   onSimulateOffline,
   audioEnabled,
+  audioSpeaking,
   onToggleAudio,
 }: TopBarProps) {
   const [simLoading, setSimLoading] = useState(false);
@@ -96,15 +98,16 @@ export function TopBar({
   const userInitial = user?.name.trim().charAt(0).toUpperCase() ?? "";
 
   return (
-    <header className="sticky top-0 z-30 h-12 w-full border-b border-white/[0.07] bg-[#0B0F17]/95 backdrop-blur-md">
-      <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
-        <div className="flex min-w-0 shrink-0 items-center gap-2.5">
-          <span className="shrink-0 font-sans text-[15px] font-extrabold tracking-tight text-[#F3F6FA]">
-            KRIKBUZZ
-          </span>
+    <header className="sticky top-0 z-30 h-12 w-full border-b border-white/[0.07] bg-[#0A0E14]/95 backdrop-blur-md sm:h-14">
+      <div className="mx-auto flex h-full w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
+        <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-baseline gap-1 font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+            <span className="text-[#F3F6FA]">KRIKBUZZ</span>
+            <span className="text-[#FF3B4E]">LIVE</span>
+          </div>
 
           <div
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium"
             role="status"
             aria-live="polite"
             title={`SEQ #${lastSeq}`}
@@ -114,29 +117,52 @@ export function TopBar({
               {connectionStatus}
             </span>
             <span className="text-white/20">·</span>
-            <span className="font-mono text-[11px] tabular-nums text-slate-400">
+            <span className="font-mono text-[11px] tabular-nums text-slate-300">
               {wsLatencyMs !== null ? `${wsLatencyMs}ms` : "--ms"}
+            </span>
+            <span className="hidden text-white/20 sm:inline">·</span>
+            <span className="hidden font-mono text-[11px] tabular-nums text-slate-400 sm:inline">
+              SEQ #{lastSeq}
             </span>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={onToggleAudio}
             aria-pressed={audioEnabled}
             aria-label="Audio Commentary"
             title="Audio Commentary"
-            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] xl:h-8 xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
               audioEnabled
-                ? "bg-[#00E599]/15 text-[#00E599]"
-                : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
+                ? "border-[#00E599]/45 bg-[#00E599]/12 text-[#00E599] shadow-[0_0_16px_-6px_rgba(0,229,153,0.65)]"
+                : "border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white"
             }`}
           >
             {audioEnabled ? (
-              <Volume2 className="h-4 w-4" />
+              <Volume2 className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />
             ) : (
-              <VolumeX className="h-4 w-4" />
+              <VolumeX className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />
+            )}
+            <span className="hidden whitespace-nowrap xl:inline">
+              {audioEnabled ? "Audio Commentary" : "Audio"}
+            </span>
+            {audioEnabled && (
+              <span className="hidden items-center gap-1 rounded bg-[#00E599]/18 px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase text-[#00E599] xl:inline-flex">
+                <span className="flex h-2.5 items-end gap-[1.5px]" aria-hidden="true">
+                  <span
+                    className={`h-2 w-[1.5px] rounded-full bg-[#00E599] ${audioSpeaking ? "eq-bar" : ""}`}
+                  />
+                  <span
+                    className={`h-2.5 w-[1.5px] rounded-full bg-[#00E599] ${audioSpeaking ? "eq-bar eq-bar-2" : ""}`}
+                  />
+                  <span
+                    className={`h-1.5 w-[1.5px] rounded-full bg-[#00E599] ${audioSpeaking ? "eq-bar eq-bar-3" : ""}`}
+                  />
+                </span>
+                <span>ON AIR</span>
+              </span>
             )}
           </button>
 
@@ -146,17 +172,20 @@ export function TopBar({
             aria-pressed={wicketAlertsEnabled}
             aria-label="Wicket Alerts"
             title="Wicket Alerts"
-            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] xl:h-8 xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
               wicketAlertsEnabled
-                ? "bg-[#00E599]/15 text-[#00E599]"
-                : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
+                ? "border-[#00E599]/35 bg-[#00E599]/12 text-[#00E599]"
+                : "border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white"
             }`}
           >
             {wicketAlertsEnabled ? (
-              <Bell className="h-4 w-4" />
+              <Bell className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />
             ) : (
-              <BellOff className="h-4 w-4" />
+              <BellOff className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />
             )}
+            <span className="hidden whitespace-nowrap xl:inline">
+              Wicket Alerts
+            </span>
           </button>
 
           <button
@@ -165,19 +194,19 @@ export function TopBar({
             disabled={offlineCountdown > 0}
             aria-label="Simulate 5s Offline"
             title="Simulate 5s Offline"
-            className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg transition cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+            className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed xl:h-8 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
               offlineCountdown > 0
-                ? "bg-rose-500/15 px-2 text-rose-300"
-                : "w-8 text-slate-400 hover:bg-white/[0.06] hover:text-slate-100 sm:w-auto sm:rounded-full sm:bg-white/[0.05] sm:px-2.5 sm:text-xs sm:font-medium sm:text-slate-300"
+                ? "border-rose-500/40 bg-rose-500/15 px-2.5 text-rose-300"
+                : "w-9 border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white xl:w-auto xl:px-2.5"
             }`}
           >
-            <WifiOff className="h-3.5 w-3.5 shrink-0" />
+            <WifiOff className="h-4 w-4 shrink-0 xl:h-3.5 xl:w-3.5" />
             {offlineCountdown > 0 ? (
               <span className="font-mono text-[11px] tabular-nums">
                 {offlineCountdown}s
               </span>
             ) : (
-              <span className="hidden whitespace-nowrap sm:inline">
+              <span className="hidden whitespace-nowrap xl:inline">
                 5s Offline
               </span>
             )}
@@ -188,13 +217,13 @@ export function TopBar({
               type="button"
               onClick={() => void handleAdminSim()}
               disabled={simLoading}
-              aria-label="Admin Simulate"
-              title="Admin Simulate"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1 rounded-lg bg-amber-500/15 text-amber-300 transition hover:bg-amber-500/25 disabled:opacity-50 cursor-pointer sm:w-auto sm:rounded-full sm:px-2.5 sm:text-xs sm:font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50"
+              aria-label="Admin Controls"
+              title="Admin: Simulate next ball"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/12 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/22 disabled:opacity-50 cursor-pointer active:scale-[0.98] xl:h-8 xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50"
             >
               <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
-              <span className="hidden whitespace-nowrap sm:inline">
-                {simLoading ? "Bowling" : "Simulate"}
+              <span className="hidden whitespace-nowrap xl:inline">
+                {simLoading ? "Bowling..." : "Admin Sim"}
               </span>
             </button>
           )}
@@ -205,12 +234,12 @@ export function TopBar({
               onClick={clearAuth}
               aria-label="Account"
               title={`Account: ${user.name} (click to sign out)`}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-white/[0.06] pl-1.5 pr-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.12] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.05] px-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.1] cursor-pointer active:scale-[0.98] xl:h-8 xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
             >
               <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#00E599]/20 text-[10px] font-bold text-[#00E599]">
                 {userInitial}
               </span>
-              <span className="hidden max-w-[88px] truncate md:inline">
+              <span className="hidden max-w-[84px] truncate xl:inline">
                 {user.name}
               </span>
               <LogOut className="h-3 w-3 shrink-0 text-slate-400" />
@@ -219,13 +248,13 @@ export function TopBar({
             <button
               type="button"
               onClick={() => openAuthModal()}
-              aria-label="Account"
-              title="Account"
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-white/[0.08] px-3 text-xs font-semibold text-[#F3F6FA] transition hover:bg-white/[0.14] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+              aria-label="Sign In"
+              title="Sign In"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.07] px-2.5 text-xs font-semibold text-[#F3F6FA] transition hover:bg-white/[0.12] cursor-pointer active:scale-[0.98] xl:h-8 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
             >
               <UserIcon className="h-3.5 w-3.5 shrink-0 text-slate-300" />
               <span className="hidden whitespace-nowrap sm:inline">
-                Sign in
+                Sign In
               </span>
             </button>
           )}

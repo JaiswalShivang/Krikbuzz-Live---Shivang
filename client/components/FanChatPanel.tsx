@@ -27,6 +27,7 @@ export function FanChatPanel() {
   const [sending, setSending] = useState(false);
   const [moderationError, setModerationError] = useState<string | null>(null);
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
+  const [recentSendTimes, setRecentSendTimes] = useState<readonly number[]>([]);
   const [genericError, setGenericError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -69,6 +70,11 @@ export function FanChatPanel() {
     try {
       const response = await apiClient.sendChatMessage(MATCH_ID, trimmed, token);
       addChatMessage(response.message);
+      const now = Date.now();
+      setRecentSendTimes((prev) => [
+        ...prev.filter((ts) => now - ts < 10000),
+        now,
+      ]);
       setDraft("");
     } catch (err) {
       if (err instanceof ApiError) {
@@ -88,8 +94,8 @@ export function FanChatPanel() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-310px)] min-h-[340px] max-h-[520px] flex-col overflow-hidden rounded-xl border border-white/[0.07] bg-[#11161F] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] lg:h-[520px] lg:max-h-none">
-      <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+    <div className="flex h-[calc(100dvh-260px)] min-h-[320px] max-h-[600px] flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] lg:h-full lg:min-h-0 lg:max-h-none">
+      <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
         <h3 className="text-sm font-semibold text-[#F3F6FA]">Fan Chat</h3>
         <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-slate-400">
           Moderated
@@ -190,32 +196,40 @@ export function FanChatPanel() {
         </div>
       )}
 
-      <form
-        onSubmit={(e) => void handleSubmit(e)}
-        className="flex gap-2 border-t border-white/[0.06] p-3"
-      >
-        <input
-          id="fan-chat-input"
-          name="message"
-          type="text"
-          autoComplete="off"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder={
-            user ? "Write a message..." : "Sign in to chat with fans..."
-          }
-          maxLength={500}
-          className="min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-sm text-[#F3F6FA] placeholder-slate-500 transition focus:border-white/25 focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={sending || rateLimitSeconds > 0}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#00E599] px-3.5 py-2 text-xs font-semibold text-[#052016] transition hover:bg-[#19EB9F] disabled:bg-white/[0.05] disabled:text-slate-500 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E599]/60"
+      <div className="border-t border-white/[0.06] p-3">
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          className="flex gap-2"
         >
-          <Send className="h-3.5 w-3.5" />
-          <span>Send</span>
-        </button>
-      </form>
+          <input
+            id="fan-chat-input"
+            name="message"
+            type="text"
+            autoComplete="off"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={
+              user ? "Write a message..." : "Sign in to chat with fans..."
+            }
+            maxLength={500}
+            className="min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-sm text-[#F3F6FA] placeholder-slate-500 transition focus:border-white/25 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={sending || rateLimitSeconds > 0}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#00E599] px-3.5 text-xs font-semibold text-[#052016] transition hover:bg-[#19EB9F] disabled:bg-white/[0.05] disabled:text-slate-500 cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E599]/60"
+          >
+            <Send className="h-3.5 w-3.5" />
+            <span>Send</span>
+          </button>
+        </form>
+        <div className="mt-2 flex items-center justify-between text-[10px] text-slate-500">
+          <span className="rounded-full bg-white/[0.04] px-2 py-0.5 font-mono tabular-nums text-slate-400">
+            {Math.min(5, recentSendTimes.length)}/5 Messages · 10s limit
+          </span>
+          <span>AI moderated</span>
+        </div>
+      </div>
     </div>
   );
 }

@@ -250,3 +250,104 @@ export function getEndOfOverMap(
 
   return result;
 }
+
+export interface LiveBowlerFigures {
+  readonly overs: string;
+  readonly maidens: number;
+  readonly runs: number;
+  readonly wickets: number;
+  readonly label: string;
+}
+
+export function deriveBowlerFigures(
+  balls: readonly BallRecord[],
+  innings: number,
+  bowlerName: string | null,
+): LiveBowlerFigures | null {
+  if (!bowlerName) {
+    return null;
+  }
+
+  let legalBalls = 0;
+  let runs = 0;
+  let wickets = 0;
+  const overStats = new Map<number, { legal: number; conceded: number }>();
+
+  for (const ball of balls) {
+    if (ball.innings !== innings || ball.bowler !== bowlerName) {
+      continue;
+    }
+    const conceded = ball.runs + ball.extras;
+    runs += conceded;
+    if (ball.isLegal) {
+      legalBalls += 1;
+    }
+    if (ball.isWicket) {
+      wickets += 1;
+    }
+    const ov = overStats.get(ball.over) ?? { legal: 0, conceded: 0 };
+    if (ball.isLegal) {
+      ov.legal += 1;
+    }
+    ov.conceded += conceded;
+    overStats.set(ball.over, ov);
+  }
+
+  let maidens = 0;
+  for (const ov of overStats.values()) {
+    if (ov.legal >= 6 && ov.conceded === 0) {
+      maidens += 1;
+    }
+  }
+
+  const overs = formatOvers(legalBalls);
+  return {
+    overs,
+    maidens,
+    runs,
+    wickets,
+    label: `${overs}-${maidens}-${runs}-${wickets}`,
+  };
+}
+
+export function computeRequiredRunRate(
+  requiredRuns: number | null,
+  ballsRemaining: number,
+): number | null {
+  if (requiredRuns === null || requiredRuns <= 0 || ballsRemaining <= 0) {
+    return null;
+  }
+  return (requiredRuns / ballsRemaining) * 6;
+}
+
+export interface StrikerFigure {
+  readonly runs: number;
+  readonly balls: number;
+  readonly label: string;
+}
+
+export function deriveStrikerFigure(
+  balls: readonly BallRecord[],
+  innings: number,
+  batterName: string | null,
+): StrikerFigure | null {
+  if (!batterName) {
+    return null;
+  }
+  let runs = 0;
+  let ballsFaced = 0;
+  for (const ball of balls) {
+    if (ball.innings !== innings || ball.batter !== batterName) {
+      continue;
+    }
+    runs += ball.runs;
+    if (ball.extraType !== "WD") {
+      ballsFaced += 1;
+    }
+  }
+  return {
+    runs,
+    balls: ballsFaced,
+    label: `${runs} (${ballsFaced}b)*`,
+  };
+}

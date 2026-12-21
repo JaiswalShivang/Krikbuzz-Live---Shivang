@@ -13,9 +13,15 @@ import { useMatchStore } from "@/store/useMatchStore";
 
 interface LiveFeedPanelProps {
   readonly speakingSeq: number | null;
+  readonly showSummaries?: boolean;
+  readonly compactDesktop?: boolean;
 }
 
-export function LiveFeedPanel({ speakingSeq }: LiveFeedPanelProps) {
+export function LiveFeedPanel({
+  speakingSeq,
+  showSummaries = true,
+  compactDesktop = false,
+}: LiveFeedPanelProps) {
   const balls = useMatchStore((state) => state.balls);
   const lastSeq = useMatchStore((state) => state.lastSeq);
   const totalOvers = useMatchStore((state) => state.totalOvers);
@@ -52,10 +58,11 @@ export function LiveFeedPanel({ speakingSeq }: LiveFeedPanelProps) {
       className="flex min-w-0 flex-col gap-3"
       aria-label="Live ball-by-ball feed"
     >
-      {orderedSummaries.map((summary) => (
+      {showSummaries &&
+        orderedSummaries.map((summary) => (
         <article
           key={`summary-${summary.innings}`}
-          className="card-rise rounded-xl border border-amber-500/20 bg-[#11161F] p-4 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]"
+          className="card-rise rounded-2xl border border-amber-500/20 bg-[#111722] p-4 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]"
         >
           <div className="mb-3 flex items-center justify-between border-b border-white/[0.06] pb-2.5">
             <div className="flex items-center gap-2">
@@ -83,9 +90,9 @@ export function LiveFeedPanel({ speakingSeq }: LiveFeedPanelProps) {
         </article>
       ))}
 
-      <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#11161F] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
-          <h2 className="text-sm font-semibold text-[#F3F6FA]">
+      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
+        <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
+          <h2 className="text-xs font-semibold tracking-wide text-[#F3F6FA]">
             Ball-by-Ball Feed
           </h2>
           <div className="flex items-center gap-2 text-xs text-slate-500">
@@ -110,7 +117,13 @@ export function LiveFeedPanel({ speakingSeq }: LiveFeedPanelProps) {
             </p>
           </div>
         ) : (
-          <div className="slim-scroll divide-y divide-white/[0.05] lg:max-h-[420px] lg:overflow-y-auto">
+          <div
+            className={`slim-scroll divide-y divide-white/[0.05] ${
+              compactDesktop
+                ? "lg:h-[224px] lg:overflow-y-auto xl:h-[236px]"
+                : "lg:max-h-[420px] lg:overflow-y-auto"
+            }`}
+          >
             {orderedBalls.map((ball) => {
               const tone = getBallTone(ball);
               const cleanCommentary = stripOverPrefix(

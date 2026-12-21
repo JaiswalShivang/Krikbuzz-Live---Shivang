@@ -124,8 +124,8 @@ export function AskAiPanel() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-310px)] min-h-[340px] max-h-[520px] flex-col overflow-hidden rounded-xl border border-white/[0.07] bg-[#11161F] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] lg:h-[520px] lg:max-h-none">
-      <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+    <div className="flex h-[calc(100dvh-260px)] min-h-[320px] max-h-[600px] flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] lg:h-full lg:min-h-0 lg:max-h-none">
+      <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[#00E599]" />
           <h3 className="text-sm font-semibold text-[#F3F6FA]">Ask AI</h3>

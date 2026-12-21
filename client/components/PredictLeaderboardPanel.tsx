@@ -169,7 +169,7 @@ export function PredictLeaderboardPanel() {
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="slim-scroll flex flex-col gap-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
       {scoreToast && (
         <div
           className="toast-pop fixed top-16 right-4 z-40 flex items-center gap-2 rounded-full border border-[#00E599]/35 bg-[#0C1C17]/95 px-4 py-2 text-xs font-semibold tracking-wide text-[#00E599] shadow-[0_0_24px_-6px_rgba(0,229,153,0.45)] backdrop-blur-md"
@@ -189,7 +189,7 @@ export function PredictLeaderboardPanel() {
         </div>
       )}
 
-      <div className="rounded-xl border border-white/[0.07] bg-[#11161F] p-4 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#111722] p-4 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
         <div className="mb-3.5 flex items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-[#F3F6FA]">
@@ -366,7 +366,7 @@ export function PredictLeaderboardPanel() {
         )}
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#11161F] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
+      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
         <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
           <div className="flex items-center gap-2">
             <Trophy className="h-4 w-4 text-amber-400" />

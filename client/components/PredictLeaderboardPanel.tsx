@@ -93,7 +93,7 @@ export function PredictLeaderboardPanel() {
         : delta >= 3
           ? "ADJACENT HIT"
           : "POINTS EARNED";
-    const completedOver = Math.max(0, currentOver);
+    const completedOver = Math.max(1, currentOver);
     setScoreToast(`+${delta} PTS · ${hitLabel} · OVER ${completedOver}`);
     setFlashUserId(user.id);
     if (toastTimerRef.current) {
@@ -157,7 +157,7 @@ export function PredictLeaderboardPanel() {
       recordPrediction(response.prediction);
       setFeedback({
         kind: "success",
-        text: `Locked ${response.prediction.bucket} runs for Over ${targetOver}.`,
+        text: `Locked ${response.prediction.bucket} runs for Over ${targetOver + 1}.`,
       });
     } catch (err) {
       const message =
@@ -198,7 +198,8 @@ export function PredictLeaderboardPanel() {
             <p className="mt-0.5 text-xs text-slate-400">
               Innings{" "}
               <span className="font-mono tabular-nums">{targetInnings}</span> ·
-              Over <span className="font-mono tabular-nums">{targetOver}</span>
+              Over{" "}
+              <span className="font-mono tabular-nums">{targetOver + 1}</span>
             </p>
           </div>
 
@@ -265,7 +266,7 @@ export function PredictLeaderboardPanel() {
               >
                 <span className="font-medium">
                   Ov{" "}
-                  <span className="font-mono tabular-nums">{overIdx}</span>
+                  <span className="font-mono tabular-nums">{overIdx + 1}</span>
                 </span>
                 <span
                   className={`mt-0.5 text-[10px] ${
@@ -329,7 +330,8 @@ export function PredictLeaderboardPanel() {
             <>
               <Check className="h-4 w-4" />
               <span>
-                Picked {existingPrediction.bucket} runs for Over {targetOver}
+                Picked {existingPrediction.bucket} runs for Over{" "}
+                {targetOver + 1}
               </span>
             </>
           ) : targetLocked ? (
@@ -340,7 +342,9 @@ export function PredictLeaderboardPanel() {
           ) : submitting ? (
             <span>Locking pick...</span>
           ) : (
-            <span>Lock Pick ({selectedBucket.replace("-", "–")} runs)</span>
+            <span>
+              Lock Pick (Over {targetOver + 1})
+            </span>
           )}
         </button>
 

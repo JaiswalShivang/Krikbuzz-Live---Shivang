@@ -172,6 +172,9 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
       engine.resetSequence();
     }
     if (latestBall.seq === lastSeqRef.current) {
+      if (latestBall.commentary) {
+        engine.updateBallCommentary(latestBall.seq, latestBall.commentary);
+      }
       return;
     }
     lastSeqRef.current = latestBall.seq;
@@ -295,7 +298,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
           {lowerThird && bannerStyles && (
             <div
               key={`${lowerThird.kind}-${lowerThird.headline}`}
-              className={`pointer-events-none absolute right-0 bottom-2 left-0 mx-auto w-[calc(100%-16px)] max-w-[430px] overflow-hidden -skew-x-6 rounded-xl border px-3 py-1.5 backdrop-blur-md sm:bottom-2.5 sm:px-4 sm:py-2 ${
+              className={`pointer-events-none absolute right-0 bottom-3 left-0 mx-auto w-[88%] max-w-[460px] overflow-hidden -skew-x-6 rounded-xl border px-3 py-1.5 backdrop-blur-md sm:px-4 sm:py-2 ${
                 reducedMotion ? "" : "card-rise"
               } ${bannerStyles.container}`}
               role="status"

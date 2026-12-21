@@ -8,6 +8,11 @@ import {
   shouldSpeakCommentary,
   type VoiceLike,
 } from "../lib/commentaryAudio.ts";
+import {
+  MATCH_FORMAT_CATALOG,
+  buildDemoFormatSummary,
+  getStaticFixture,
+} from "../lib/matchFormats.ts";
 import { stripOverPrefix } from "../lib/ballFormat.ts";
 import {
   PITCH_DURATION_SEC,
@@ -347,5 +352,51 @@ describe("commentaryAudio voice selection and speech gating", () => {
       stripOverPrefix("Cracked through cover for four."),
       "Cracked through cover for four.",
     );
+  });
+});
+
+describe("matchFormats catalog and format summaries", () => {
+  it("exposes all 5 match formats with unique ids and badges", () => {
+    assert.equal(MATCH_FORMAT_CATALOG.length, 5);
+    const ids = new Set(MATCH_FORMAT_CATALOG.map((item) => item.id));
+    assert.equal(ids.size, 5);
+    assert.equal(MATCH_FORMAT_CATALOG[0]?.isLiveDemo, true);
+    for (const item of MATCH_FORMAT_CATALOG.slice(1)) {
+      const fixture = getStaticFixture(
+        item.id as Exclude<typeof item.id, "demo-5ov">,
+      );
+      assert.ok(fixture.balls.length >= 4);
+      assert.ok(fixture.inningsSummaries.length >= 1);
+      assert.ok(fixture.primaryStatusLabel.length > 0);
+    }
+  });
+
+  it("builds chase telemetry and RRR for demo innings 2", () => {
+    const summary = buildDemoFormatSummary({
+      matchId: "demo",
+      status: "LIVE",
+      currentInnings: 2,
+      totalOvers: 5,
+      lastSeq: 48,
+      battingTeam: "AUS",
+      bowlingTeam: "IND",
+      runs: 30,
+      wickets: 2,
+      legalBalls: 18,
+      overs: "3.0",
+      runRate: 10,
+      target: 77,
+      requiredRuns: 47,
+      ballsRemaining: 12,
+      lastBallLabel: "3.0",
+      currentBatter: "S. Smith",
+      currentBowler: "K. Yadav",
+      resultText: null,
+      innings: [],
+    });
+    assert.equal(summary.primaryStatusLabel, "NEED 47 RUNS OFF 12 BALLS");
+    assert.equal(summary.secondaryMetricLabel, "RRR 23.50 · CRR 10.00");
+    assert.equal(summary.progressCurrent, 30);
+    assert.equal(summary.progressTotal, 77);
   });
 });

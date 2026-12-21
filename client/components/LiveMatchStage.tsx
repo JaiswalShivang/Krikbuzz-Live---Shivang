@@ -99,6 +99,50 @@ function lowerThirdStyle(accent: PitchAnimationSpec["lowerThirdAccent"]): string
   return "border-white/20 bg-white/10 text-slate-200";
 }
 
+interface StingState {
+  readonly key: number;
+  readonly label: string;
+  readonly accent: "amber" | "crimson" | "emerald";
+}
+
+function stingAccentClasses(accent: StingState["accent"]): {
+  readonly wrapper: string;
+  readonly bar: string;
+} {
+  if (accent === "crimson") {
+    return {
+      wrapper: "border-[#FF3B4E]/50 bg-[#1B0D11]/95 text-[#FFD5DA]",
+      bar: "bg-[#FF3B4E]",
+    };
+  }
+  if (accent === "amber") {
+    return {
+      wrapper: "border-[#FFB020]/50 bg-[#1C1609]/95 text-[#FFE7B3]",
+      bar: "bg-[#FFB020]",
+    };
+  }
+  return {
+    wrapper: "border-[#00E599]/45 bg-[#081A14]/95 text-[#C8FCE9]",
+    bar: "bg-[#00E599]",
+  };
+}
+
+function buildStingForBall(ball: BallRecord): Omit<StingState, "key"> | null {
+  if (ball.isWicket) {
+    return { label: "WICKET!", accent: "crimson" };
+  }
+  if (ball.runs === 6) {
+    return { label: "MAXIMUM · 6", accent: "amber" };
+  }
+  if (ball.runs === 4) {
+    return { label: "FOUR · 4", accent: "amber" };
+  }
+  if (ball.isLegal && ball.ballInOver === 6) {
+    return { label: "OVER COMPLETE", accent: "emerald" };
+  }
+  return null;
+}
+
 function renderTrailPath(
   spec: PitchAnimationSpec,
   phase: PitchPhaseState,
@@ -151,8 +195,11 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
   const reducedMotionRef = useRef<boolean>(reducedMotion);
 
   const [displayBall, setDisplayBall] = useState<BallRecord | null>(null);
-  const [wicketFlash, setWicketFlash] = useState(false);
+  const [impactClass, setImpactClass] = useState<string>("");
+  const [impactKey, setImpactKey] = useState(0);
+  const [sting, setSting] = useState<StingState | null>(null);
   const [elapsedSec, setElapsedSec] = useState(PITCH_DURATION_SEC);
+  const stingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     isExpandedRef.current = isExpanded;
@@ -181,6 +228,9 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
       stopLoop();
       if (flashTimerRef.current) {
         clearTimeout(flashTimerRef.current);
+      }
+      if (stingTimerRef.current) {
+        clearTimeout(stingTimerRef.current);
       }
     };
   }, []);
@@ -216,16 +266,48 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
     }
 
     const triggerFlash = (ball: BallRecord) => {
-      if (!ball.isWicket || reducedMotionRef.current) {
+      if (reducedMotionRef.current) {
         return;
       }
-      if (flashTimerRef.current) {
-        clearTimeout(flashTimerRef.current);
+      const nextSting = buildStingForBall(ball);
+      if (nextSting) {
+        if (stingTimerRef.current) {
+          clearTimeout(stingTimerRef.current);
+        }
+        setSting({ ...nextSting, key: ball.seq });
+        stingTimerRef.current = setTimeout(() => {
+          setSting(null);
+        }, 1900);
       }
-      setWicketFlash(true);
-      flashTimerRef.current = setTimeout(() => {
-        setWicketFlash(false);
-      }, 180);
+
+      if (ball.isWicket) {
+        if (flashTimerRef.current) {
+          clearTimeout(flashTimerRef.current);
+        }
+        setImpactKey((prev) => prev + 1);
+        setImpactClass("perimeter-flash-crimson micro-shake");
+        flashTimerRef.current = setTimeout(() => {
+          setImpactClass("");
+        }, 620);
+      } else if (ball.runs === 6) {
+        if (flashTimerRef.current) {
+          clearTimeout(flashTimerRef.current);
+        }
+        setImpactKey((prev) => prev + 1);
+        setImpactClass("perimeter-flash-amber micro-shake");
+        flashTimerRef.current = setTimeout(() => {
+          setImpactClass("");
+        }, 620);
+      } else if (ball.runs === 4) {
+        if (flashTimerRef.current) {
+          clearTimeout(flashTimerRef.current);
+        }
+        setImpactKey((prev) => prev + 1);
+        setImpactClass("perimeter-flash-amber");
+        flashTimerRef.current = setTimeout(() => {
+          setImpactClass("");
+        }, 620);
+      }
     };
 
     const startPlayback = (ball: BallRecord) => {
@@ -310,6 +392,25 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
     () => (latestBall ? mapBallToPitchAnimation(latestBall) : null),
     [latestBall],
   );
+
+  const wagonWheelTrails = useMemo(() => {
+    if (!effectiveBall) {
+      return [];
+    }
+    const previousLegal = allBalls
+      .filter(
+        (ball) =>
+          ball.innings === effectiveBall.innings &&
+          ball.isLegal &&
+          ball.seq < effectiveBall.seq,
+      )
+      .slice(-5);
+    return previousLegal.map((ball, idx) => ({
+      seq: ball.seq,
+      spec: mapBallToPitchAnimation(ball),
+      opacity: 0.16 + ((idx + 1) / Math.max(previousLegal.length, 1)) * 0.28,
+    }));
+  }, [allBalls, effectiveBall]);
 
   const phase = useMemo(
     () =>
@@ -399,6 +500,16 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
               <stop offset="48%" stopColor="#FFF7E6" stopOpacity="0.02" />
               <stop offset="100%" stopColor="#000000" stopOpacity="0.18" />
             </linearGradient>
+            <radialGradient id={`beam-left-${variant}`} cx="0%" cy="0%" r="72%">
+              <stop offset="0%" stopColor="#E6F2FF" stopOpacity="0.11" />
+              <stop offset="55%" stopColor="#E6F2FF" stopOpacity="0.02" />
+              <stop offset="100%" stopColor="#E6F2FF" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id={`beam-right-${variant}`} cx="100%" cy="0%" r="72%">
+              <stop offset="0%" stopColor="#FFF3D6" stopOpacity="0.09" />
+              <stop offset="55%" stopColor="#FFF3D6" stopOpacity="0.02" />
+              <stop offset="100%" stopColor="#FFF3D6" stopOpacity="0" />
+            </radialGradient>
             <linearGradient id={`amber-trail-${variant}`} x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.1" />
               <stop offset="100%" stopColor="#FBBF24" stopOpacity="0.9" />
@@ -419,6 +530,9 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
 
           <rect width="640" height="360" fill="#091016" />
           <ellipse cx="320" cy="196" rx="286" ry="152" fill={`url(#floodlight-${variant})`} />
+
+          <rect width="640" height="360" fill={`url(#beam-left-${variant})`} pointerEvents="none" />
+          <rect width="640" height="360" fill={`url(#beam-right-${variant})`} pointerEvents="none" />
 
           <g clipPath={`url(#outfield-clip-${variant})`} opacity="0.22">
             {Array.from({ length: 14 }, (_, idx) => (
@@ -527,6 +641,38 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
               {nonStrikerLabel}
             </text>
           </g>
+
+          {wagonWheelTrails.map((trail) => {
+            const stroke = trail.spec.isWicket
+              ? "#FF3B4E"
+              : trail.spec.isBoundary
+                ? "#FFB020"
+                : "#00E599";
+            const midX =
+              (trail.spec.impactPoint.x + trail.spec.endPoint.x) / 2 +
+              trail.spec.fieldDirection * 10;
+            const midY =
+              (trail.spec.impactPoint.y + trail.spec.endPoint.y) / 2 -
+              (trail.spec.aerialPeakHeight > 0 ? 18 : 4);
+            return (
+              <g key={`wheel-${trail.seq}`} opacity={trail.opacity}>
+                <path
+                  d={`M ${trail.spec.impactPoint.x} ${trail.spec.impactPoint.y} Q ${midX} ${midY} ${trail.spec.endPoint.x} ${trail.spec.endPoint.y}`}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={trail.spec.isBoundary ? 1.8 : 1.2}
+                  strokeDasharray={trail.spec.isWicket ? "3 3" : undefined}
+                  strokeLinecap="round"
+                />
+                <circle
+                  cx={trail.spec.endPoint.x}
+                  cy={trail.spec.endPoint.y}
+                  r={trail.spec.isWicket ? 3.2 : 2.3}
+                  fill={stroke}
+                />
+              </g>
+            );
+          })}
 
           {spec && spec.trailStyle !== "none" && !reducedMotion && phase.trailOpacity > 0.02 && (
             <path
@@ -700,7 +846,22 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
           </div>
         )}
 
-        {spec && spec.lowerThirdText && (reducedMotion || phase.showLowerThird) && (
+        {sting && !reducedMotion && (
+          <div
+            key={`sting-${sting.key}`}
+            className={`sting-slide-in pointer-events-none absolute bottom-3 left-3 overflow-hidden rounded-md border px-3.5 py-1.5 shadow-lg backdrop-blur-sm ${stingAccentClasses(sting.accent).wrapper}`}
+            aria-hidden="true"
+          >
+            <div className="skew-x-6 font-display text-sm font-bold tracking-wider uppercase">
+              {sting.label}
+            </div>
+            <div
+              className={`sting-progress mt-1 h-[2px] w-full ${stingAccentClasses(sting.accent).bar}`}
+            />
+          </div>
+        )}
+
+        {spec && spec.lowerThirdText && !sting && (reducedMotion || phase.showLowerThird) && (
           <div
             style={{ opacity: reducedMotion ? 1 : phase.lowerThirdOpacity }}
             className={`absolute bottom-2.5 left-2.5 rounded-full border px-3 py-1 text-[11px] font-semibold tracking-wider uppercase transition-opacity ${lowerThirdStyle(spec.lowerThirdAccent)}`}
@@ -728,10 +889,9 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
   if (isDesktop) {
     return (
       <section
+        key={impactClass ? `stage-d-${impactKey}` : "stage-d"}
         aria-label="Live pitch stage"
-        className={`overflow-hidden rounded-xl border bg-[#11161F] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] transition-colors duration-150 ${
-          wicketFlash ? "border-rose-500/80" : "border-white/[0.07]"
-        }`}
+        className={`overflow-hidden rounded-xl border border-white/[0.07] bg-[#11161F] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] ${impactClass}`}
       >
         <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
           <h2 className="text-xs font-semibold text-slate-200">Pitch View</h2>
@@ -746,10 +906,9 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
 
   return (
     <section
+      key={impactClass ? `stage-m-${impactKey}` : "stage-m"}
       aria-label="Live pitch stage"
-      className={`overflow-hidden rounded-xl border bg-[#11161F] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] transition-colors duration-150 ${
-        wicketFlash ? "border-rose-500/80" : "border-white/[0.07]"
-      }`}
+      className={`overflow-hidden rounded-xl border border-white/[0.07] bg-[#11161F] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] ${impactClass}`}
     >
       <button
         type="button"

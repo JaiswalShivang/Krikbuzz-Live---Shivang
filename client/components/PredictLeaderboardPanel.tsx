@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Lock, Trophy } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Lock, Trophy, X } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { MATCH_ID } from "@/lib/config";
 import { hasPredictedOver, useMatchStore } from "@/store/useMatchStore";
@@ -66,6 +66,56 @@ export function PredictLeaderboardPanel() {
     kind: "success" | "error";
     text: string;
   } | null>(null);
+  const [scoreToast, setScoreToast] = useState<string | null>(null);
+  const [flashUserId, setFlashUserId] = useState<string | null>(null);
+  const prevPointsRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const myEntry = user
+    ? leaderboard.find((entry) => entry.userId === user.id) ?? null
+    : null;
+  const myPoints = myEntry?.points ?? null;
+
+  useEffect(() => {
+    if (!user || myPoints === null) {
+      prevPointsRef.current = null;
+      return;
+    }
+    const previous = prevPointsRef.current;
+    prevPointsRef.current = myPoints;
+    if (previous === null || myPoints <= previous) {
+      return;
+    }
+    const delta = myPoints - previous;
+    const hitLabel =
+      delta >= 10
+        ? "EXACT HIT"
+        : delta >= 3
+          ? "ADJACENT HIT"
+          : "POINTS EARNED";
+    const completedOver = Math.max(0, currentOver);
+    setScoreToast(`+${delta} PTS · ${hitLabel} · OVER ${completedOver}`);
+    setFlashUserId(user.id);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setScoreToast(null);
+      setFlashUserId(null);
+    }, 3200);
+  }, [myPoints, user, currentOver]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const legalInCurrentOver = currentLegalBalls % 6;
+  const ballsLeftBeforeLock =
+    scorecard?.status === "COMPLETED" ? 0 : 6 - legalInCurrentOver;
 
   const hasValidSelection =
     selectedTarget !== null && selectedTarget.innings === activeInnings;
@@ -120,6 +170,25 @@ export function PredictLeaderboardPanel() {
 
   return (
     <div className="flex flex-col gap-3">
+      {scoreToast && (
+        <div
+          className="toast-pop fixed top-16 right-4 z-40 flex items-center gap-2 rounded-full border border-[#00E599]/35 bg-[#0C1C17]/95 px-4 py-2 text-xs font-semibold tracking-wide text-[#00E599] shadow-[0_0_24px_-6px_rgba(0,229,153,0.45)] backdrop-blur-md"
+          role="status"
+          aria-live="polite"
+        >
+          <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+          <span>{scoreToast}</span>
+          <button
+            type="button"
+            onClick={() => setScoreToast(null)}
+            aria-label="Dismiss score alert"
+            className="text-slate-400 transition hover:text-white cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       <div className="rounded-xl border border-white/[0.07] bg-[#11161F] p-4 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
         <div className="mb-3.5 flex items-center justify-between gap-2">
           <div>
@@ -133,16 +202,35 @@ export function PredictLeaderboardPanel() {
             </p>
           </div>
 
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ${
-              targetLocked
-                ? "bg-rose-500/15 text-rose-400"
-                : "bg-[#00E599]/12 text-[#00E599]"
-            }`}
-          >
-            {targetLocked && <Lock className="h-3 w-3" />}
-            {targetLocked ? "Locked" : "Open"}
-          </span>
+          <div className="flex items-center gap-1.5">
+            {!targetLocked &&
+              ballsLeftBeforeLock > 0 &&
+              targetOver === currentOver + 1 && (
+                <span
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
+                    ballsLeftBeforeLock === 1
+                      ? "countdown-pulse border-[#FFB020]/60 bg-amber-500/12 text-amber-300"
+                      : "border-white/[0.08] bg-white/[0.04] text-slate-300"
+                  }`}
+                >
+                  <span className="font-mono">{ballsLeftBeforeLock}</span>
+                  <span className="ml-1">
+                    {ballsLeftBeforeLock === 1 ? "ball left" : "balls left"}
+                  </span>
+                </span>
+              )}
+
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                targetLocked
+                  ? "bg-rose-500/15 text-rose-400"
+                  : "bg-[#00E599]/12 text-[#00E599]"
+              }`}
+            >
+              {targetLocked && <Lock className="h-3 w-3" />}
+              {targetLocked ? "Locked" : "Open"}
+            </span>
+          </div>
         </div>
 
         <div
@@ -308,13 +396,16 @@ export function PredictLeaderboardPanel() {
               <tbody className="divide-y divide-white/[0.05]">
                 {leaderboard.map((entry) => {
                   const isMe = user?.id === entry.userId;
+                  const isFlashing = flashUserId === entry.userId;
                   return (
                     <tr
                       key={entry.userId}
                       className={
-                        isMe
-                          ? "bg-[#00E599]/[0.08] text-[#F3F6FA]"
-                          : "text-slate-200"
+                        isFlashing
+                          ? "row-flash text-[#F3F6FA]"
+                          : isMe
+                            ? "bg-[#00E599]/[0.08] text-[#F3F6FA]"
+                            : "text-slate-200"
                       }
                     >
                       <td className="px-4 py-2.5 font-mono font-semibold tabular-nums text-slate-400">

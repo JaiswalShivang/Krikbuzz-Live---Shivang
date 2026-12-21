@@ -6,8 +6,8 @@
   --color-foreground: #f3f6fa;
   --color-muted: #8b98a9;
   --color-emerald-live: #00e599;
-  --color-crimson-wicket: #f43f5e;
-  --color-amber-boundary: #f59e0b;
+  --color-crimson-wicket: #ff3b4e;
+  --color-amber-boundary: #ffb020;
   --font-display: var(--font-barlow-condensed), sans-serif;
   --font-mono: var(--font-jetbrains-mono), monospace;
   --font-sans: var(--font-plus-jakarta-sans), sans-serif;
@@ -18,6 +18,44 @@ body {
   background-color: #090c10;
   color: #f3f6fa;
   color-scheme: dark;
+}
+
+.studio-canvas {
+  position: relative;
+  background-color: #090c10;
+  background-image:
+    radial-gradient(ellipse 90% 42% at 50% -6%, rgba(30, 48, 68, 0.24) 0%, rgba(9, 12, 16, 0) 68%),
+    radial-gradient(circle at 12% 28%, rgba(0, 229, 153, 0.03) 0%, rgba(9, 12, 16, 0) 42%),
+    radial-gradient(circle at 88% 18%, rgba(255, 176, 32, 0.025) 0%, rgba(9, 12, 16, 0) 40%);
+}
+
+.studio-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  opacity: 0.025;
+  pointer-events: none;
+}
+
+.slim-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #1e2530 transparent;
+}
+
+.slim-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.slim-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.slim-scroll::-webkit-scrollbar-thumb {
+  background-color: #1e2530;
+  border-radius: 9999px;
+}
+
+.slim-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #2c3646;
 }
 
 @keyframes flashWicketBorder {
@@ -60,6 +98,152 @@ body {
   }
 }
 
+@keyframes eqPulse {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes scoreRoll {
+  0% {
+    transform: translateY(65%);
+    opacity: 0.25;
+  }
+  100% {
+    transform: translateY(0%);
+    opacity: 1;
+  }
+}
+
+@keyframes ballPopIn {
+  0% {
+    transform: translateX(12px) scale(0.8);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes stingSlideIn {
+  0% {
+    transform: translateX(-110%) skewX(-6deg);
+    opacity: 0;
+  }
+  12% {
+    transform: translateX(0) skewX(-6deg);
+    opacity: 1;
+  }
+  88% {
+    transform: translateX(0) skewX(-6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-16px) skewX(-6deg);
+    opacity: 0;
+  }
+}
+
+@keyframes stingProgress {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes perimeterFlashAmber {
+  0% {
+    box-shadow: inset 0 0 0 1px rgba(255, 176, 32, 0.72), 0 0 26px -6px rgba(255, 176, 32, 0.48);
+  }
+  100% {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 0 0 0 rgba(255, 176, 32, 0);
+  }
+}
+
+@keyframes perimeterFlashCrimson {
+  0% {
+    box-shadow: inset 0 0 0 1px rgba(255, 59, 78, 0.8), 0 0 28px -6px rgba(255, 59, 78, 0.55);
+  }
+  100% {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 0 0 0 rgba(255, 59, 78, 0);
+  }
+}
+
+@keyframes microShake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-2px, 1px, 0);
+  }
+  45% {
+    transform: translate3d(2px, -1px, 0);
+  }
+  70% {
+    transform: translate3d(-1px, -1px, 0);
+  }
+}
+
+@keyframes toastPop {
+  0% {
+    transform: translate3d(0, -10px, 0) scale(0.96);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes cardRise {
+  0% {
+    transform: translate3d(0, 6px, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes rowFlash {
+  0% {
+    background-color: rgba(0, 229, 153, 0.24);
+  }
+  100% {
+    background-color: rgba(0, 229, 153, 0.08);
+  }
+}
+
+@keyframes micRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes countdownPulse {
+  0%,
+  100% {
+    border-color: rgba(255, 176, 32, 0.32);
+  }
+  50% {
+    border-color: rgba(255, 176, 32, 0.85);
+  }
+}
+
 .flash-wicket {
   animation: flashWicketBorder 700ms ease-out forwards;
 }
@@ -85,16 +269,6 @@ body {
   animation-delay: 0.36s;
 }
 
-@keyframes eqPulse {
-  0%,
-  100% {
-    transform: scaleY(0.35);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-
 .eq-bar {
   transform-origin: bottom;
   animation: eqPulse 0.65s ease-in-out infinite;
@@ -108,9 +282,74 @@ body {
   animation-delay: 0.28s;
 }
 
+.score-roll {
+  animation: scoreRoll 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ball-pop-in {
+  animation: ballPopIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sting-slide-in {
+  animation: stingSlideIn 1900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sting-progress {
+  transform-origin: left center;
+  animation: stingProgress 1800ms linear forwards;
+}
+
+.perimeter-flash-amber {
+  animation: perimeterFlashAmber 600ms ease-out forwards;
+}
+
+.perimeter-flash-crimson {
+  animation: perimeterFlashCrimson 600ms ease-out forwards;
+}
+
+.micro-shake {
+  animation: microShake 220ms cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards;
+}
+
+.toast-pop {
+  animation: toastPop 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.card-rise {
+  animation: cardRise 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.row-flash {
+  animation: rowFlash 1400ms ease-out forwards;
+}
+
+.mic-ring {
+  animation: micRing 1200ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.countdown-pulse {
+  animation: countdownPulse 1100ms ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .eq-bar {
+  .eq-bar,
+  .voice-bar {
     animation: none;
     transform: scaleY(0.7);
+  }
+
+  .score-roll,
+  .ball-pop-in,
+  .sting-slide-in,
+  .sting-progress,
+  .perimeter-flash-amber,
+  .perimeter-flash-crimson,
+  .micro-shake,
+  .toast-pop,
+  .card-rise,
+  .row-flash,
+  .mic-ring,
+  .countdown-pulse {
+    animation: none !important;
   }
 }

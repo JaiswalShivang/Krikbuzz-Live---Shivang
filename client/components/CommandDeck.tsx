@@ -64,9 +64,20 @@ export function CommandDeck() {
   const desktopRightTab: ActiveTab =
     activeTab === "LIVE FEED" ? "PREDICT" : activeTab;
 
+  const desktopTabIndex = Math.max(
+    0,
+    DESKTOP_RIGHT_TABS.findIndex((tab) => tab.id === desktopRightTab),
+  );
+  const mobileTabIndex = Math.max(
+    0,
+    MOBILE_TABS.findIndex((tab) => tab.id === activeTab),
+  );
+
   return (
-    <div className="min-h-screen w-full bg-[#090C10] text-[#F3F6FA]">
-      <PwaRegistrar />
+    <div className="studio-canvas min-h-screen w-full text-[#F3F6FA]">
+      <div className="studio-grain fixed inset-0 z-0" aria-hidden="true" />
+      <div className="relative z-10">
+        <PwaRegistrar />
       <TopBar
         onSimulateOffline={simulateOffline}
         audioEnabled={audio.enabled}
@@ -75,7 +86,7 @@ export function CommandDeck() {
 
       {syncToast && (
         <div
-          className="fixed right-4 bottom-20 z-40 flex items-center gap-2 rounded-full border border-[#00E599]/25 bg-[#11161F]/95 px-3.5 py-2 text-xs font-medium text-[#00E599] shadow-lg backdrop-blur-md lg:bottom-5"
+          className="toast-pop fixed right-4 bottom-20 z-40 flex items-center gap-2 rounded-full border border-[#00E599]/25 bg-[#11161F]/95 px-3.5 py-2 text-xs font-medium text-[#00E599] shadow-lg backdrop-blur-md lg:bottom-5"
           role="status"
           aria-live="polite"
         >
@@ -113,10 +124,17 @@ export function CommandDeck() {
 
           <aside className="sticky top-16 min-w-0 flex flex-col gap-3 lg:col-span-5">
             <div
-              className="grid grid-cols-3 gap-1 rounded-xl border border-white/[0.07] bg-[#11161F] p-1"
+              className="relative grid grid-cols-3 rounded-xl border border-white/[0.07] bg-[#11161F] p-1"
               role="tablist"
               aria-label="Match tools"
             >
+              <span
+                className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-lg bg-white/[0.09] shadow-sm transition-transform duration-200 ease-out"
+                style={{
+                  transform: `translateX(${desktopTabIndex * 100}%)`,
+                }}
+                aria-hidden="true"
+              />
               {DESKTOP_RIGHT_TABS.map(({ id, label, Icon }) => {
                 const isActive = desktopRightTab === id;
                 return (
@@ -126,14 +144,14 @@ export function CommandDeck() {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setActiveTab(id)}
-                    className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                    className={`relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                       isActive
-                        ? "bg-white/[0.09] text-[#F3F6FA]"
-                        : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+                        ? "text-[#F3F6FA]"
+                        : "text-slate-400 hover:text-slate-200"
                     }`}
                   >
                     <Icon
-                      className={`h-3.5 w-3.5 shrink-0 ${
+                      className={`h-3.5 w-3.5 shrink-0 transition-colors ${
                         isActive ? "text-[#00E599]" : "text-slate-400"
                       }`}
                     />
@@ -154,7 +172,14 @@ export function CommandDeck() {
         className="fixed right-0 bottom-0 left-0 z-30 border-t border-white/[0.07] bg-[#0B0F17]/90 backdrop-blur-md lg:hidden"
         aria-label="Primary navigation"
       >
-        <div className="mx-auto grid max-w-md grid-cols-4 gap-1 px-2 py-2">
+        <div className="relative mx-auto grid max-w-md grid-cols-4 px-2 py-2">
+          <span
+            className="pointer-events-none absolute top-2 bottom-2 left-2 w-[calc((100%-16px)/4)] rounded-xl bg-[#00E599]/12 transition-transform duration-200 ease-out"
+            style={{
+              transform: `translateX(${mobileTabIndex * 100}%)`,
+            }}
+            aria-hidden="true"
+          />
           {MOBILE_TABS.map(({ id, label, Icon }) => {
             const isActive = activeTab === id;
             return (
@@ -163,9 +188,9 @@ export function CommandDeck() {
                 type="button"
                 onClick={() => setActiveTab(id)}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex flex-col items-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                className={`relative z-10 flex flex-col items-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                   isActive
-                    ? "bg-[#00E599]/12 text-[#00E599]"
+                    ? "text-[#00E599]"
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
@@ -178,6 +203,7 @@ export function CommandDeck() {
       </nav>
 
       <AuthModal />
+      </div>
     </div>
   );
 }

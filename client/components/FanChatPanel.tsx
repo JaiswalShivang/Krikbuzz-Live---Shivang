@@ -6,6 +6,22 @@ import { apiClient, ApiError } from "@/lib/apiClient";
 import { MATCH_ID } from "@/lib/config";
 import { useMatchStore } from "@/store/useMatchStore";
 
+const AVATAR_TONES = [
+  "bg-emerald-500/15 text-emerald-300",
+  "bg-sky-500/15 text-sky-300",
+  "bg-amber-500/15 text-amber-300",
+  "bg-teal-500/15 text-teal-300",
+  "bg-slate-500/20 text-slate-200",
+] as const;
+
+function getAvatarTone(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length]!;
+}
+
 export function FanChatPanel() {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -80,7 +96,7 @@ export function FanChatPanel() {
         </span>
       </div>
 
-      <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3.5">
+      <div className="slim-scroll flex-1 space-y-2.5 overflow-y-auto px-4 py-3.5">
         {chat.length === 0 ? (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
             No messages yet. Say hello to fellow fans.
@@ -88,33 +104,53 @@ export function FanChatPanel() {
         ) : (
           chat.map((msg) => {
             const isSelf = user?.id === msg.userId;
+            const isAdmin =
+              (isSelf && user?.role === "ADMIN") ||
+              msg.userName.toLowerCase().includes("admin");
+            const initial = msg.userName.trim().charAt(0).toUpperCase() || "F";
             return (
               <div
                 key={msg.id}
-                className={`rounded-xl px-3 py-2 ${
+                className={`flex gap-2.5 rounded-xl px-3 py-2.5 transition-colors ${
                   isSelf
-                    ? "bg-[#00E599]/[0.09] border border-[#00E599]/20"
-                    : "bg-white/[0.035] border border-white/[0.05]"
+                    ? "border border-[#00E599]/22 bg-[#00E599]/[0.08]"
+                    : "border border-white/[0.05] bg-white/[0.03]"
                 }`}
               >
-                <div className="mb-0.5 flex items-center justify-between gap-2">
-                  <span
-                    className={`text-xs font-semibold ${
-                      isSelf ? "text-[#00E599]" : "text-slate-200"
-                    }`}
-                  >
-                    {msg.userName}
-                  </span>
-                  <span className="font-mono text-[10px] tabular-nums text-slate-500">
-                    {new Date(msg.createdAt).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </span>
+                <span
+                  className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${getAvatarTone(msg.userId || msg.userName)}`}
+                  aria-hidden="true"
+                >
+                  {initial}
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <div className="mb-0.5 flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className={`truncate text-xs font-semibold ${
+                          isSelf ? "text-[#00E599]" : "text-slate-200"
+                        }`}
+                      >
+                        {msg.userName}
+                      </span>
+                      {isAdmin && (
+                        <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase text-amber-300">
+                          Admin
+                        </span>
+                      )}
+                    </div>
+                    <span className="shrink-0 font-mono text-[10px] tabular-nums text-slate-500">
+                      {new Date(msg.createdAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </div>
+                  <p className="break-words text-[13px] leading-snug text-slate-200">
+                    {msg.text}
+                  </p>
                 </div>
-                <p className="break-words text-[13px] leading-snug text-slate-200">
-                  {msg.text}
-                </p>
               </div>
             );
           })

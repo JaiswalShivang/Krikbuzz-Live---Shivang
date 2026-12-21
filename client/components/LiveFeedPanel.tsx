@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment, useMemo } from "react";
 import { Activity, Sparkles } from "lucide-react";
 import {
   getBallChipClasses,
@@ -7,6 +8,7 @@ import {
   getBallTone,
   stripOverPrefix,
 } from "@/lib/ballFormat";
+import { getEndOfOverMap } from "@/lib/scorecardStats";
 import { useMatchStore } from "@/store/useMatchStore";
 
 interface LiveFeedPanelProps {
@@ -16,13 +18,34 @@ interface LiveFeedPanelProps {
 export function LiveFeedPanel({ speakingSeq }: LiveFeedPanelProps) {
   const balls = useMatchStore((state) => state.balls);
   const lastSeq = useMatchStore((state) => state.lastSeq);
+  const totalOvers = useMatchStore((state) => state.totalOvers);
+  const scorecard = useMatchStore((state) => state.scorecard);
+  const teamA = useMatchStore((state) => state.teamA);
+  const teamB = useMatchStore((state) => state.teamB);
   const inningsSummaries = useMatchStore((state) => state.inningsSummaries);
   const connectionStatus = useMatchStore((state) => state.connectionStatus);
 
-  const orderedBalls = [...balls].sort((a, b) => b.seq - a.seq);
-  const orderedSummaries = [...inningsSummaries].sort(
-    (a, b) => b.innings - a.innings,
+  const maxOvers = scorecard?.totalOvers ?? totalOvers;
+  const orderedBalls = useMemo(
+    () => [...balls].sort((a, b) => b.seq - a.seq),
+    [balls],
   );
+  const orderedSummaries = useMemo(
+    () => [...inningsSummaries].sort((a, b) => b.innings - a.innings),
+    [inningsSummaries],
+  );
+  const endOfOverMap = useMemo(
+    () => getEndOfOverMap(balls, maxOvers),
+    [balls, maxOvers],
+  );
+
+  const getInningsTeam = (innings: number): string => {
+    const found = scorecard?.innings.find((item) => item.innings === innings);
+    if (found) {
+      return found.battingTeam;
+    }
+    return innings === 1 ? teamA : teamB;
+  };
 
   return (
     <section
@@ -32,7 +55,7 @@ export function LiveFeedPanel({ speakingSeq }: LiveFeedPanelProps) {
       {orderedSummaries.map((summary) => (
         <article
           key={`summary-${summary.innings}`}
-          className="rounded-xl border border-amber-500/20 bg-[#11161F] p-4 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]"
+          className="card-rise rounded-xl border border-amber-500/20 bg-[#11161F] p-4 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]"
         >
           <div className="mb-3 flex items-center justify-between border-b border-white/[0.06] pb-2.5">
             <div className="flex items-center gap-2">
@@ -87,7 +110,7 @@ export function LiveFeedPanel({ speakingSeq }: LiveFeedPanelProps) {
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-white/[0.05] lg:max-h-[420px] lg:overflow-y-auto">
+          <div className="slim-scroll divide-y divide-white/[0.05] lg:max-h-[420px] lg:overflow-y-auto">
             {orderedBalls.map((ball) => {
               const tone = getBallTone(ball);
               const cleanCommentary = stripOverPrefix(
@@ -95,68 +118,98 @@ export function LiveFeedPanel({ speakingSeq }: LiveFeedPanelProps) {
                   `${ball.runs + ball.extras} run${ball.runs + ball.extras === 1 ? "" : "s"} scored.`,
               );
               const isSpokenRow = speakingSeq === ball.seq;
-              return (
-                <div
-                  key={ball.seq}
-                  className={`grid grid-cols-[56px_1fr] gap-3.5 px-4 py-3.5 transition-colors ${
-                    isSpokenRow
-                      ? "bg-[#00E599]/[0.06]"
-                      : "hover:bg-white/[0.02]"
-                  }`}
-                >
-                  <div className="flex flex-col items-center gap-1.5 pt-0.5">
-                    <span className="font-mono text-xs font-medium tabular-nums text-slate-400">
-                      {ball.over}.{ball.ballInOver}
-                    </span>
-                    <span
-                      className={`inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-1.5 font-mono text-xs font-semibold tabular-nums ${getBallChipClasses(tone)}`}
-                    >
-                      {getBallChipLabel(ball)}
-                    </span>
-                  </div>
+              const overEnd = endOfOverMap.get(ball.seq);
 
-                  <div className="min-w-0">
-                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-medium text-slate-400">
-                        <span className="text-slate-200">{ball.bowler}</span> to{" "}
-                        <span className="text-slate-200">{ball.batter}</span>
-                      </p>
-                      <span className="text-xs text-slate-500">
-                        INN{" "}
+              const rowAccentClass = isSpokenRow
+                ? "border-l-2 border-l-[#00E599] bg-[#00E599]/[0.06]"
+                : tone === "wicket"
+                  ? "border-l-2 border-l-[#FF3B4E] bg-rose-500/[0.04]"
+                  : tone === "boundary"
+                    ? "border-l-2 border-l-[#FFB020] bg-amber-500/[0.03]"
+                    : "border-l-2 border-l-transparent hover:bg-white/[0.02]";
+
+              return (
+                <Fragment key={ball.seq}>
+                  {overEnd && (
+                    <div
+                      className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-[11px] font-semibold tracking-wider uppercase ${
+                        overEnd.runs >= 11
+                          ? "border-l-2 border-l-[#FFB020] bg-amber-500/[0.07] text-amber-300"
+                          : "bg-white/[0.03] text-slate-300"
+                      }`}
+                    >
+                      <span>
+                        END OF OVER{" "}
                         <span className="font-mono tabular-nums">
-                          {ball.innings}
-                        </span>{" "}
-                        ·{" "}
-                        <span className="font-mono tabular-nums">
-                          SEQ #{ball.seq}
+                          {overEnd.over + 1}
                         </span>
+                      </span>
+                      <span className="font-mono tabular-nums text-slate-200">
+                        {overEnd.runs} RUNS · {overEnd.wickets} WKT ·{" "}
+                        {getInningsTeam(overEnd.innings)}{" "}
+                        {overEnd.totalRunsAfter}/{overEnd.totalWicketsAfter}
+                      </span>
+                    </div>
+                  )}
+
+                  <div
+                    className={`grid grid-cols-[56px_1fr] gap-3.5 px-4 py-3.5 transition-colors ${rowAccentClass}`}
+                  >
+                    <div className="flex flex-col items-center gap-1.5 pt-0.5">
+                      <span className="font-mono text-xs font-medium tabular-nums text-slate-400">
+                        {ball.over}.{ball.ballInOver}
+                      </span>
+                      <span
+                        className={`inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-1.5 font-mono text-xs font-semibold tabular-nums ${getBallChipClasses(tone)}`}
+                      >
+                        {getBallChipLabel(ball)}
                       </span>
                     </div>
 
-                    {ball.commentaryPending ? (
-                      <div
-                        className="mt-1.5 h-4 w-4/5 rounded-md bg-white/[0.06] animate-pulse"
-                        aria-label="Updating commentary"
-                      />
-                    ) : (
-                      <div className="flex items-start gap-2">
-                        <p className="min-w-0 flex-1 text-[14px] leading-relaxed text-slate-200 transition-opacity duration-300">
-                          {cleanCommentary}
+                    <div className="min-w-0">
+                      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-medium text-slate-400">
+                          <span className="text-slate-200">{ball.bowler}</span>{" "}
+                          to{" "}
+                          <span className="text-slate-200">{ball.batter}</span>
                         </p>
-                        {speakingSeq === ball.seq && (
-                          <span
-                            className="mt-1 inline-flex h-3.5 shrink-0 items-end gap-[2px]"
-                            aria-label="Speaking commentary"
-                          >
-                            <span className="eq-bar h-2.5 w-[2px] rounded-full bg-[#00E599]" />
-                            <span className="eq-bar eq-bar-2 h-3.5 w-[2px] rounded-full bg-[#00E599]" />
-                            <span className="eq-bar eq-bar-3 h-2 w-[2px] rounded-full bg-[#00E599]" />
+                        <span className="text-xs text-slate-500">
+                          INN{" "}
+                          <span className="font-mono tabular-nums">
+                            {ball.innings}
+                          </span>{" "}
+                          ·{" "}
+                          <span className="font-mono tabular-nums">
+                            SEQ #{ball.seq}
                           </span>
-                        )}
+                        </span>
                       </div>
-                    )}
+
+                      {ball.commentaryPending ? (
+                        <div
+                          className="mt-1.5 h-4 w-4/5 rounded-md bg-white/[0.06] animate-pulse"
+                          aria-label="Updating commentary"
+                        />
+                      ) : (
+                        <div className="flex items-start gap-2">
+                          <p className="min-w-0 flex-1 text-[14px] leading-relaxed text-slate-200 transition-opacity duration-300">
+                            {cleanCommentary}
+                          </p>
+                          {isSpokenRow && (
+                            <span
+                              className="mt-1 inline-flex h-3.5 shrink-0 items-end gap-[2px]"
+                              aria-label="Speaking commentary"
+                            >
+                              <span className="eq-bar h-2.5 w-[2px] rounded-full bg-[#00E599]" />
+                              <span className="eq-bar eq-bar-2 h-3.5 w-[2px] rounded-full bg-[#00E599]" />
+                              <span className="eq-bar eq-bar-3 h-2 w-[2px] rounded-full bg-[#00E599]" />
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
+                </Fragment>
               );
             })}
           </div>

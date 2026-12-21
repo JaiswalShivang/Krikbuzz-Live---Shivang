@@ -135,7 +135,7 @@ export function AskAiPanel() {
         </span>
       </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+      <div className="slim-scroll flex-1 space-y-3 overflow-y-auto px-4 py-4">
         {askHistory.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2.5 px-4 text-center">
             <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.05] text-slate-300">
@@ -152,15 +152,15 @@ export function AskAiPanel() {
                 {item.question}
               </div>
               <div
-                className={`rounded-xl border px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                className={`card-rise rounded-xl border px-3.5 py-2.5 text-[13px] leading-relaxed ${
                   item.isRefusal
-                    ? "border-amber-500/20 bg-amber-500/10 text-amber-200"
-                    : "border-white/[0.08] bg-white/[0.05] text-slate-100"
+                    ? "border-white/[0.08] bg-white/[0.025] text-slate-300"
+                    : "border-white/[0.07] border-l-2 border-l-[#00E599] bg-white/[0.045] text-slate-100"
                 }`}
               >
                 <div
                   className={`mb-1 text-[11px] font-medium ${
-                    item.isRefusal ? "text-amber-400" : "text-[#00E599]"
+                    item.isRefusal ? "text-slate-400" : "text-[#00E599]"
                   }`}
                 >
                   {item.isRefusal ? "Outside match data" : "Verified Match Data"}
@@ -226,12 +226,18 @@ export function AskAiPanel() {
             onClick={handleToggleVoice}
             aria-pressed={listening}
             aria-label="Toggle voice input"
-            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+            className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
               listening
-                ? "bg-[#00E599]/15 text-[#00E599]"
+                ? "bg-[#00E599]/18 text-[#00E599]"
                 : "bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] hover:text-white"
             }`}
           >
+            {listening && (
+              <span
+                className="mic-ring pointer-events-none absolute inset-0 rounded-lg border border-[#00E599]/60"
+                aria-hidden="true"
+              />
+            )}
             {listening ? (
               <MicOff className="h-4 w-4" />
             ) : (

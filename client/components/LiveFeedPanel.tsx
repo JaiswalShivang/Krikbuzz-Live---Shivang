@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo } from "react";
 import { Activity, Sparkles } from "lucide-react";
+import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import {
   getBallChipClasses,
   getBallChipLabel,
@@ -22,13 +23,8 @@ export function LiveFeedPanel({
   showSummaries = true,
   compactDesktop = false,
 }: LiveFeedPanelProps) {
-  const balls = useMatchStore((state) => state.balls);
-  const lastSeq = useMatchStore((state) => state.lastSeq);
-  const totalOvers = useMatchStore((state) => state.totalOvers);
-  const scorecard = useMatchStore((state) => state.scorecard);
-  const teamA = useMatchStore((state) => state.teamA);
-  const teamB = useMatchStore((state) => state.teamB);
-  const inningsSummaries = useMatchStore((state) => state.inningsSummaries);
+  const view = useActiveMatchView();
+  const { balls, lastSeq, totalOvers, scorecard, teamA, teamB, inningsSummaries } = view;
   const connectionStatus = useMatchStore((state) => state.connectionStatus);
 
   const maxOvers = scorecard?.totalOvers ?? totalOvers;

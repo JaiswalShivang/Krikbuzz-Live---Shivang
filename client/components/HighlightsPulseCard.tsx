@@ -2,14 +2,12 @@
 
 import { useMemo } from "react";
 import { Activity, Sparkles } from "lucide-react";
+import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import { deriveOverSummaries } from "@/lib/scorecardStats";
-import { useMatchStore } from "@/store/useMatchStore";
 
 export function HighlightsPulseCard() {
-  const inningsSummaries = useMatchStore((state) => state.inningsSummaries);
-  const balls = useMatchStore((state) => state.balls);
-  const scorecard = useMatchStore((state) => state.scorecard);
-  const totalOvers = useMatchStore((state) => state.totalOvers);
+  const view = useActiveMatchView();
+  const { inningsSummaries, balls, scorecard, totalOvers } = view;
 
   const activeInnings = scorecard?.currentInnings ?? 1;
   const maxOvers = scorecard?.totalOvers ?? totalOvers;

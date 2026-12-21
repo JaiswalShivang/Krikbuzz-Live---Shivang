@@ -4,67 +4,62 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { RollingNumber } from "@/components/RollingNumber";
 import { ScorecardDrawer } from "@/components/ScorecardDrawer";
+import { TeamCrest } from "@/components/TeamCrest";
+import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import {
   getBallChipClasses,
   getBallChipLabel,
   getBallTone,
 } from "@/lib/ballFormat";
+import { getFormatBadgeClasses } from "@/lib/matchFormats";
 import {
-  computeRequiredRunRate,
   deriveBowlerFigures,
   deriveStrikerFigure,
 } from "@/lib/scorecardStats";
-import { useMatchStore } from "@/store/useMatchStore";
 
 function getChipBorderClass(tone: ReturnType<typeof getBallTone>): string {
   if (tone === "wicket") {
-    return "border border-[#FF3B4E]/45";
+    return "border border-[#FF3B4E]/60 ring-1 ring-[#FF3B4E]/35 animate-pulse";
   }
   if (tone === "boundary") {
-    return "border border-[#FFB020]/45";
+    return "border border-[#FFB020]/50";
   }
   return "border border-white/[0.08]";
 }
 
-function getTeamRingClasses(team: string): string {
-  const upper = team.toUpperCase();
-  if (upper === "IND") {
-    return "border-[#3B82F6]/60 bg-[#1D4ED8]/20 text-[#93C5FD]";
+function getProgressBarGradient(
+  tone: "gold" | "emerald" | "crimson" | "azure",
+): string {
+  switch (tone) {
+    case "emerald":
+      return "from-emerald-500 to-[#00E599]";
+    case "crimson":
+      return "from-[#FF3B4E] to-amber-400";
+    case "azure":
+      return "from-sky-500 to-cyan-300";
+    default:
+      return "from-amber-500 to-yellow-300";
   }
-  if (upper === "AUS") {
-    return "border-[#FBBF24]/60 bg-amber-500/18 text-[#FDE68A]";
-  }
-  return "border-white/20 bg-white/10 text-slate-200";
 }
 
 export function BroadcastScorebug() {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const view = useActiveMatchView();
 
-  const teamA = useMatchStore((state) => state.teamA);
-  const teamB = useMatchStore((state) => state.teamB);
-  const totalOvers = useMatchStore((state) => state.totalOvers);
-  const scorecard = useMatchStore((state) => state.scorecard);
-  const balls = useMatchStore((state) => state.balls);
-  const eventFlash = useMatchStore((state) => state.eventFlash);
-  const eventFlashKey = useMatchStore((state) => state.eventFlashKey);
-
+  const { scorecard, balls, meta } = view;
   const activeInnings = scorecard?.currentInnings ?? 1;
-  const battingTeam = scorecard?.battingTeam ?? teamA;
-  const bowlingTeam = scorecard?.bowlingTeam ?? teamB;
+  const battingTeam = scorecard?.battingTeam ?? view.teamA;
+  const bowlingTeam = scorecard?.bowlingTeam ?? view.teamB;
   const lastSixBalls = balls.slice(-6);
   const firstInnings = scorecard?.innings.find((inn) => inn.innings === 1);
 
   const runs = scorecard?.runs ?? 0;
   const wickets = scorecard?.wickets ?? 0;
   const target = scorecard?.target ?? null;
-  const requiredRuns = scorecard?.requiredRuns ?? null;
-  const ballsRemaining = scorecard?.ballsRemaining ?? 0;
-  const runRate = scorecard?.runRate ?? 0;
-  const showChaseBar = activeInnings === 2 && target !== null && target > 0;
-  const chasePercent = showChaseBar
-    ? Math.min(100, Math.max(0, (runs / target) * 100))
-    : 0;
-  const requiredRunRate = computeRequiredRunRate(requiredRuns, ballsRemaining);
+  const progressPercent =
+    view.progressTotal > 0
+      ? Math.min(100, Math.max(0, (view.progressCurrent / view.progressTotal) * 100))
+      : 0;
 
   const strikerFigure = useMemo(
     () =>
@@ -86,61 +81,43 @@ export function BroadcastScorebug() {
     [balls, activeInnings, scorecard?.currentBowler],
   );
 
-  const flashClass =
-    eventFlash === "WICKET"
-      ? "flash-wicket"
-      : eventFlash === "BOUNDARY"
-        ? "flash-boundary"
-        : "";
-
   return (
     <section
       aria-label="Match scorecard"
       className="relative w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] p-3 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] sm:p-4"
     >
-      {eventFlash && (
-        <div
-          key={eventFlashKey}
-          className={`pointer-events-none absolute top-0 right-0 left-0 h-[2px] ${flashClass}`}
-          aria-hidden="true"
-        />
-      )}
-
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div
-          className="flex min-w-0 items-center gap-2.5 sm:gap-3.5"
+          className="flex min-w-0 items-center gap-2.5 sm:gap-3"
           aria-live="polite"
           aria-atomic="true"
         >
           <div className="flex shrink-0 items-center gap-1.5">
-            <span
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-full border-2 font-display text-xs font-extrabold tracking-wide sm:h-11 sm:w-11 sm:text-sm ${getTeamRingClasses(battingTeam)}`}
-            >
-              {battingTeam.slice(0, 3)}
-            </span>
+            <TeamCrest team={battingTeam} size="md" />
             <span className="text-[10px] font-semibold uppercase text-slate-500">
               vs
             </span>
-            <span
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-full border font-display text-[11px] font-bold tracking-wide opacity-80 sm:h-9 sm:w-9 sm:text-xs ${getTeamRingClasses(bowlingTeam)}`}
-            >
-              {bowlingTeam.slice(0, 3)}
-            </span>
+            <TeamCrest team={bowlingTeam} size="sm" />
           </div>
 
           <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="font-display text-2xl font-extrabold leading-none tracking-tight text-[#F3F6FA] sm:text-3xl">
                 {battingTeam}
               </span>
-              <span className="inline-flex items-baseline font-display text-3xl font-extrabold leading-none tracking-tight text-[#FBBF24] tabular-nums sm:text-[42px]">
+              <span className="inline-flex items-baseline font-display text-3xl font-extrabold leading-none tracking-tight text-[#FBBF24] tabular-nums sm:text-[40px]">
                 <RollingNumber value={runs} />
                 <span className="mx-0.5 text-amber-500/50">/</span>
                 <RollingNumber value={wickets} />
               </span>
               <span className="whitespace-nowrap font-mono text-xs tabular-nums text-slate-400 sm:text-sm">
                 ({scorecard?.overs ?? "0.0"} /{" "}
-                {(scorecard?.totalOvers ?? totalOvers).toFixed(1)} ov)
+                {(scorecard?.totalOvers ?? view.totalOvers).toFixed(1)} ov)
+              </span>
+              <span
+                className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[9.5px] font-bold tracking-wider uppercase ${getFormatBadgeClasses(meta.badgeTone)}`}
+              >
+                {meta.badgeText}
               </span>
             </div>
 
@@ -169,74 +146,42 @@ export function BroadcastScorebug() {
                   )}
                 </>
               ) : (
-                <span>
-                  1st Innings ·{" "}
-                  <span className="font-mono tabular-nums text-slate-300">
-                    {scorecard?.totalOvers ?? totalOvers}
-                  </span>{" "}
-                  over contest
-                </span>
+                <span>{meta.subtitle}</span>
+              )}
+              {view.extraBadge && (
+                <>
+                  <span className="text-white/15">·</span>
+                  <span className="rounded bg-white/[0.06] px-1.5 py-0.2 text-[10px] font-semibold tracking-wide text-slate-200">
+                    {view.extraBadge}
+                  </span>
+                </>
               )}
             </div>
           </div>
         </div>
 
-        <div className="flex w-full flex-col gap-1.5 lg:w-auto lg:min-w-[340px] lg:items-end">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold tracking-wide uppercase lg:justify-end sm:text-xs">
-            {scorecard?.resultText ? (
-              <span className="rounded-full bg-[#00E599]/14 px-2.5 py-0.5 text-[#00E599]">
-                {scorecard.resultText}
-              </span>
-            ) : showChaseBar && requiredRuns !== null ? (
-              <span className="text-amber-300">
-                NEED{" "}
-                <span className="font-mono tabular-nums">{requiredRuns}</span>{" "}
-                RUNS OFF{" "}
-                <span className="font-mono tabular-nums">{ballsRemaining}</span>{" "}
-                BALLS
-              </span>
-            ) : (
-              <span className="text-slate-400">
-                INNINGS <span className="font-mono tabular-nums">{activeInnings}</span> LIVE
-              </span>
-            )}
-
-            {requiredRunRate !== null && !scorecard?.resultText && (
-              <>
-                <span className="text-white/20">·</span>
-                <span className="text-slate-400">
-                  RRR{" "}
-                  <span className="font-mono tabular-nums text-[#F3F6FA]">
-                    {requiredRunRate.toFixed(2)}
-                  </span>
-                </span>
-              </>
-            )}
-
+        <div className="flex w-full flex-col gap-1.5 lg:w-auto lg:min-w-[290px] lg:items-end">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold tracking-wide uppercase lg:justify-end">
+            <span className="text-amber-300">{view.primaryStatusLabel}</span>
             <span className="text-white/20">·</span>
-            <span className="text-slate-400">
-              CRR{" "}
-              <span className="font-mono tabular-nums text-[#00E599]">
-                {runRate.toFixed(2)}
-              </span>
+            <span className="font-mono tabular-nums text-slate-300">
+              {view.secondaryMetricLabel}
             </span>
           </div>
 
-          {showChaseBar && (
+          <div
+            className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08] lg:max-w-[320px]"
+            role="progressbar"
+            aria-valuenow={view.progressCurrent}
+            aria-valuemin={0}
+            aria-valuemax={view.progressTotal}
+            aria-label="Match progress"
+          >
             <div
-              className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08] lg:max-w-[360px]"
-              role="progressbar"
-              aria-valuenow={runs}
-              aria-valuemin={0}
-              aria-valuemax={target}
-              aria-label="Run chase progress"
-            >
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-[width] duration-500 ease-out"
-                style={{ width: `${chasePercent}%` }}
-              />
-            </div>
-          )}
+              className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-500 ease-out ${getProgressBarGradient(view.progressTone)}`}
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
         </div>
       </div>
 
@@ -276,7 +221,7 @@ export function BroadcastScorebug() {
                 const tone = getBallTone(ball);
                 return (
                   <span
-                    key={ball.seq}
+                    key={`${meta.id}-${ball.seq}`}
                     title={`Over ${ball.over}.${ball.ballInOver} · SEQ #${ball.seq}`}
                     className={`ball-pop-in inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-md px-1 font-mono text-[11px] font-bold tabular-nums ${getBallChipClasses(tone)} ${getChipBorderClass(tone)}`}
                   >

@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { BarChart3, ListOrdered } from "lucide-react";
+import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import {
   deriveInningsBattingStats,
   deriveInningsBowlingStats,
   deriveOverSummaries,
 } from "@/lib/scorecardStats";
-import { useMatchStore } from "@/store/useMatchStore";
 
 type DrawerTab = "SCORECARD" | "OVER_CHART";
 
@@ -19,10 +19,8 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("SCORECARD");
   const [selectedOver, setSelectedOver] = useState<number | null>(null);
 
-  const balls = useMatchStore((state) => state.balls);
-  const scorecard = useMatchStore((state) => state.scorecard);
-  const totalOvers = useMatchStore((state) => state.totalOvers);
-  const teamA = useMatchStore((state) => state.teamA);
+  const view = useActiveMatchView();
+  const { balls, scorecard, totalOvers, teamA } = view;
 
   const activeInnings = scorecard?.currentInnings ?? 1;
   const maxOvers = scorecard?.totalOvers ?? totalOvers;

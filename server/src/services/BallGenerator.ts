@@ -169,7 +169,7 @@ export class BallGenerator {
     const legalBalls = inningsBalls.filter((b) => b.isLegal).length;
     const wickets = inningsBalls.filter((b) => b.isWicket).length;
     const over = Math.floor(legalBalls / BALLS_PER_OVER);
-    const batter = this.pickBatter(battingTeam, wickets, legalBalls);
+    const batter = this.pickBatter(battingTeam, inningsBalls);
     const bowler = this.pickBowler(bowlingTeam, over);
     const outcome = this.pickOutcome(batter, bowler, wickets);
     const ballInOver = outcome.isLegal
@@ -194,9 +194,35 @@ export class BallGenerator {
     };
   }
 
-  private pickBatter(team: string, wickets: number, legalBalls: number): string {
+  private pickBatter(team: string, inningsBalls: readonly BallRecord[]): string {
     const roster = this.getRoster(team, "Batter");
-    const strikerIdx = Math.min(roster.length - 1, wickets + (legalBalls % 2));
+    let strikerIdx = 0;
+    let nonStrikerIdx = 1;
+    let nextBatterIdx = 2;
+    let legalCount = 0;
+
+    for (const ball of inningsBalls) {
+      if (ball.isWicket) {
+        if (nextBatterIdx < roster.length) {
+          strikerIdx = nextBatterIdx;
+          nextBatterIdx += 1;
+        }
+      } else if (ball.runs % 2 === 1) {
+        const temp = strikerIdx;
+        strikerIdx = nonStrikerIdx;
+        nonStrikerIdx = temp;
+      }
+
+      if (ball.isLegal) {
+        legalCount += 1;
+        if (legalCount % BALLS_PER_OVER === 0) {
+          const temp = strikerIdx;
+          strikerIdx = nonStrikerIdx;
+          nonStrikerIdx = temp;
+        }
+      }
+    }
+
     return roster[strikerIdx] ?? `${team} Batter`;
   }
 

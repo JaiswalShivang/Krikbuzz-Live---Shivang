@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BallRecord, MatchRecord } from "../../src/core/types/domain.js";
+import { BallGenerator } from "../../src/services/BallGenerator.js";
 import { ScorecardCalculator } from "../../src/services/ScorecardCalculator.js";
 import { createTestHarness } from "../helpers/inMemoryFakes.js";
 
@@ -227,5 +228,68 @@ describe("Prediction scoring engine", () => {
     expect(byUser.get(fanHigh.id)).toBe(10);
     expect(byUser.get(fanMid.id)).toBe(3);
     expect(byUser.get(fanLow.id)).toBe(0);
+  });
+});
+
+describe("BallGenerator strike rotation", () => {
+  const calculator = new ScorecardCalculator();
+  const generator = new BallGenerator(calculator);
+  const match: MatchRecord = {
+    id: "demo",
+    title: "IND vs AUS - Live T5",
+    teamA: "IND",
+    teamB: "AUS",
+    status: "LIVE",
+    currentInnings: 1,
+    totalOvers: 5,
+  };
+
+  it("keeps striker on 0, 2, 4, 6 and non-run extras, rotates on 1/3 and end of over, replaces on wicket", () => {
+    const balls: BallRecord[] = [
+      makeBall({ seq: 1, over: 0, ballInOver: 1, runs: 4, batter: "R. Sharma" }),
+    ];
+    expect(generator.planNextBall(match, balls, 2).ball.batter).toBe("R. Sharma");
+
+    balls.push(
+      makeBall({ seq: 2, over: 0, ballInOver: 2, runs: 4, batter: "R. Sharma" }),
+    );
+    expect(generator.planNextBall(match, balls, 3).ball.batter).toBe("R. Sharma");
+
+    balls.push(
+      makeBall({ seq: 3, over: 0, ballInOver: 2, isLegal: false, extras: 1, extraType: "WD", runs: 0, batter: "R. Sharma" }),
+    );
+    expect(generator.planNextBall(match, balls, 4).ball.batter).toBe("R. Sharma");
+
+    balls.push(
+      makeBall({ seq: 4, over: 0, ballInOver: 3, runs: 1, batter: "R. Sharma" }),
+    );
+    expect(generator.planNextBall(match, balls, 5).ball.batter).toBe("Y. Jaiswal");
+
+    balls.push(
+      makeBall({ seq: 5, over: 0, ballInOver: 4, runs: 2, batter: "Y. Jaiswal" }),
+    );
+    expect(generator.planNextBall(match, balls, 6).ball.batter).toBe("Y. Jaiswal");
+
+    balls.push(
+      makeBall({ seq: 6, over: 0, ballInOver: 5, isWicket: true, wicketType: "BOWLED", batter: "Y. Jaiswal" }),
+    );
+    expect(generator.planNextBall(match, balls, 7).ball.batter).toBe("V. Kohli");
+
+    balls.push(
+      makeBall({ seq: 7, over: 0, ballInOver: 6, runs: 1, batter: "V. Kohli" }),
+    );
+    expect(generator.planNextBall(match, balls, 8).ball.batter).toBe("V. Kohli");
+  });
+
+  it("swaps strike at end of over when 6th legal ball is a dot", () => {
+    const balls: BallRecord[] = [
+      makeBall({ seq: 1, over: 0, ballInOver: 1, runs: 0, batter: "R. Sharma" }),
+      makeBall({ seq: 2, over: 0, ballInOver: 2, runs: 0, batter: "R. Sharma" }),
+      makeBall({ seq: 3, over: 0, ballInOver: 3, runs: 0, batter: "R. Sharma" }),
+      makeBall({ seq: 4, over: 0, ballInOver: 4, runs: 0, batter: "R. Sharma" }),
+      makeBall({ seq: 5, over: 0, ballInOver: 5, runs: 0, batter: "R. Sharma" }),
+      makeBall({ seq: 6, over: 0, ballInOver: 6, runs: 0, batter: "R. Sharma" }),
+    ];
+    expect(generator.planNextBall(match, balls, 7).ball.batter).toBe("Y. Jaiswal");
   });
 });

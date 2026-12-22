@@ -120,12 +120,19 @@ export const apiClient = {
     );
   },
 
-  sendChatMessage(matchId: string, text: string, token: string) {
+  sendChatMessage(
+    matchId: string,
+    text: string,
+    token: string,
+    clientMsgId?: string,
+  ) {
     return requestJson<{ message: ChatMessage }>(
       `/api/matches/${encodeURIComponent(matchId)}/chat`,
       {
         method: "POST",
-        body: JSON.stringify({ text }),
+        body: JSON.stringify(
+          clientMsgId ? { text, clientMsgId } : { text },
+        ),
       },
       token,
     );

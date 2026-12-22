@@ -83,7 +83,7 @@ export function HighlightsPulseCard() {
 
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-2.5 py-2">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
             Boundaries
           </div>
           <div className="mt-0.5 font-mono text-lg font-bold leading-none tabular-nums text-[#FBBF24]">
@@ -95,7 +95,7 @@ export function HighlightsPulseCard() {
         </div>
 
         <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-2.5 py-2">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
             Dot Balls
           </div>
           <div className="mt-0.5 font-mono text-lg font-bold leading-none tabular-nums text-[#F3F6FA]">
@@ -105,7 +105,7 @@ export function HighlightsPulseCard() {
         </div>
 
         <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-2.5 py-2">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
             Run Rate
           </div>
           <div className="mt-0.5 font-mono text-lg font-bold leading-none tabular-nums text-[#00E599]">
@@ -118,7 +118,7 @@ export function HighlightsPulseCard() {
       </div>
 
       <div className="mt-3 space-y-1.5">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
           Last 2 Overs
         </div>
         {pulseMetrics.recentOvers.length === 0 ? (

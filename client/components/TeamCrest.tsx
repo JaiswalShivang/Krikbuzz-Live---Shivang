@@ -22,6 +22,7 @@ export function TeamCrest({ team, size = "md" }: TeamCrestProps) {
 
   return (
     <span
+      role="img"
       className={`relative inline-flex shrink-0 flex-col items-center justify-center overflow-hidden rounded-full border-2 ${dim} ${getTeamRing(code)}`}
       title={code}
       aria-label={code}

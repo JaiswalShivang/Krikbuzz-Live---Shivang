@@ -260,7 +260,7 @@ export function PredictLeaderboardPanel() {
                   isSelected
                     ? "border-white/25 bg-white/[0.09] text-[#F3F6FA]"
                     : locked
-                      ? "border-transparent bg-white/[0.02] text-slate-500"
+                      ? "border-transparent bg-white/[0.02] text-slate-400"
                       : "border-white/[0.05] bg-white/[0.03] text-slate-300 hover:bg-white/[0.06]"
                 }`}
               >
@@ -273,7 +273,7 @@ export function PredictLeaderboardPanel() {
                     picked
                       ? "font-medium text-[#00E599]"
                       : locked
-                        ? "text-slate-600"
+                        ? "text-slate-400"
                         : "text-slate-400"
                   }`}
                 >
@@ -324,7 +324,7 @@ export function PredictLeaderboardPanel() {
           type="button"
           onClick={() => void handleSubmit()}
           disabled={targetLocked || Boolean(existingPrediction) || submitting}
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#00E599] py-2.5 text-sm font-semibold text-[#052016] transition hover:bg-[#19EB9F] disabled:bg-white/[0.05] disabled:text-slate-500 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E599]/60"
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#00E599] py-2.5 text-sm font-semibold text-[#052016] transition hover:bg-[#19EB9F] disabled:bg-white/[0.05] disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E599]/60"
         >
           {existingPrediction ? (
             <>
@@ -348,7 +348,7 @@ export function PredictLeaderboardPanel() {
           )}
         </button>
 
-        <p className="mt-2.5 text-center text-xs text-slate-500">
+        <p className="mt-2.5 text-center text-xs text-slate-400">
           Exact match{" "}
           <span className="font-mono tabular-nums text-slate-400">10</span> pts
           · Adjacent{" "}
@@ -376,7 +376,7 @@ export function PredictLeaderboardPanel() {
             <Trophy className="h-4 w-4 text-amber-400" />
             <h3 className="text-sm font-semibold text-[#F3F6FA]">Leaderboard</h3>
           </div>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-slate-400">
             <span className="font-mono tabular-nums">{leaderboard.length}</span>{" "}
             ranked
           </span>
@@ -389,7 +389,7 @@ export function PredictLeaderboardPanel() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.05] text-[11px] font-medium text-slate-500">
+              <thead className="border-b border-white/[0.05] text-[11px] font-medium text-slate-400">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">#</th>
                   <th className="px-4 py-2.5 font-medium">Fan</th>

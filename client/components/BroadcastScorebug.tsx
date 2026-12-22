@@ -94,7 +94,7 @@ export function BroadcastScorebug() {
         >
           <div className="flex shrink-0 items-center gap-1.5">
             <TeamCrest team={battingTeam} size="md" />
-            <span className="text-[10px] font-semibold uppercase text-slate-500">
+            <span className="text-[10px] font-semibold uppercase text-slate-400">
               vs
             </span>
             <TeamCrest team={bowlingTeam} size="sm" />
@@ -129,7 +129,7 @@ export function BroadcastScorebug() {
                     <span className="font-mono tabular-nums text-slate-200">
                       {firstInnings.runs}/{firstInnings.wickets}
                     </span>{" "}
-                    <span className="font-mono tabular-nums text-slate-500">
+                    <span className="font-mono tabular-nums text-slate-400">
                       ({firstInnings.overs} ov)
                     </span>
                   </span>
@@ -215,7 +215,7 @@ export function BroadcastScorebug() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex shrink-0 items-center gap-1">
             {lastSixBalls.length === 0 ? (
-              <span className="text-xs text-slate-500">No balls yet</span>
+              <span className="text-xs text-slate-400">No balls yet</span>
             ) : (
               lastSixBalls.map((ball) => {
                 const tone = getBallTone(ball);

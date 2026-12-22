@@ -68,7 +68,13 @@ export function FanChatPanel() {
     setGenericError(null);
 
     try {
-      const response = await apiClient.sendChatMessage(MATCH_ID, trimmed, token);
+      const clientMsgId = crypto.randomUUID();
+      const response = await apiClient.sendChatMessage(
+        MATCH_ID,
+        trimmed,
+        token,
+        clientMsgId,
+      );
       addChatMessage(response.message);
       const now = Date.now();
       setRecentSendTimes((prev) => [

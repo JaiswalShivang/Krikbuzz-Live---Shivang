@@ -85,6 +85,7 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
               <button
                 type="button"
                 role="tab"
+                tabIndex={open ? 0 : -1}
                 aria-selected={drawerTab === "SCORECARD"}
                 onClick={() => setDrawerTab("SCORECARD")}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
@@ -99,6 +100,7 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
               <button
                 type="button"
                 role="tab"
+                tabIndex={open ? 0 : -1}
                 aria-selected={drawerTab === "OVER_CHART"}
                 onClick={() => setDrawerTab("OVER_CHART")}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${

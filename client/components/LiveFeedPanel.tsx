@@ -91,7 +91,7 @@ export function LiveFeedPanel({
           <h2 className="text-xs font-semibold tracking-wide text-[#F3F6FA]">
             Ball-by-Ball Feed
           </h2>
-          <div className="flex items-center gap-2 text-xs text-slate-500">
+          <div className="flex items-center gap-2 text-xs text-slate-400">
             <span className="font-mono tabular-nums">SEQ #{lastSeq}</span>
             <span className="text-white/15">·</span>
             <span>
@@ -105,7 +105,7 @@ export function LiveFeedPanel({
 
         {orderedBalls.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 px-4 py-16 text-center">
-            <Activity className="h-5 w-5 text-slate-500" />
+            <Activity className="h-5 w-5 text-slate-400" />
             <p className="text-sm text-slate-400">
               {connectionStatus === "LIVE"
                 ? "Waiting for the next delivery..."
@@ -114,7 +114,10 @@ export function LiveFeedPanel({
           </div>
         ) : (
           <div
-            className={`slim-scroll divide-y divide-white/[0.05] ${
+            tabIndex={0}
+            role="region"
+            aria-label="Ball-by-ball updates"
+            className={`slim-scroll divide-y divide-white/[0.05] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25 ${
               compactDesktop
                 ? "lg:h-[224px] lg:overflow-y-auto xl:h-[236px]"
                 : "lg:max-h-[420px] lg:overflow-y-auto"
@@ -182,7 +185,7 @@ export function LiveFeedPanel({
                           to{" "}
                           <span className="text-slate-200">{ball.batter}</span>
                         </p>
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-slate-400">
                           INN{" "}
                           <span className="font-mono tabular-nums">
                             {ball.innings}

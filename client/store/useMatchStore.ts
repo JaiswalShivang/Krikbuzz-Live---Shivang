@@ -33,6 +33,10 @@ interface MatchState {
   readonly balls: readonly BallRecord[];
   readonly scorecard: MatchScorecard | null;
   readonly lastSeq: number;
+  readonly displayedScorecard: MatchScorecard | null;
+  readonly displayedLastSeq: number;
+  readonly pendingScorecardsBySeq: Readonly<Record<number, MatchScorecard | null>>;
+  readonly revealHoldActive: boolean;
   readonly connectionStatus: ConnectionStatus;
   readonly wsLatencyMs: number | null;
   readonly serverInstanceId: string | null;
@@ -72,6 +76,8 @@ interface MatchState {
   mergeHistoryBalls: (balls: readonly BallRecord[]) => void;
   applyCommentaryPatch: (seq: number, commentary: string) => void;
   clearPendingCommentary: (seq: number) => void;
+  setRevealHoldActive: (active: boolean) => void;
+  revealBall: (seq: number) => void;
   handleMatchReset: () => void;
   setConnectionStatus: (status: ConnectionStatus) => void;
   setWsLatencyMs: (ms: number | null) => void;
@@ -110,6 +116,10 @@ export const useMatchStore = create<MatchState>((set) => ({
   balls: [],
   scorecard: null,
   lastSeq: 0,
+  displayedScorecard: null,
+  displayedLastSeq: 0,
+  pendingScorecardsBySeq: {},
+  revealHoldActive: false,
   connectionStatus: "RECONNECTING",
   wsLatencyMs: null,
   serverInstanceId: null,
@@ -145,6 +155,9 @@ export const useMatchStore = create<MatchState>((set) => ({
       balls: snapshot?.balls ?? [],
       scorecard: snapshot?.scorecard ?? null,
       lastSeq: snapshot?.lastSeq ?? 0,
+      displayedScorecard: snapshot?.scorecard ?? null,
+      displayedLastSeq: snapshot?.lastSeq ?? 0,
+      pendingScorecardsBySeq: {},
       user: auth?.user ?? null,
       token: auth?.token ?? null,
       wicketAlertsEnabled,
@@ -172,6 +185,15 @@ export const useMatchStore = create<MatchState>((set) => ({
         teamB: match.teamB,
         totalOvers: match.totalOvers,
         scorecard: nextScorecard,
+        displayedScorecard:
+          state.displayedScorecard === null ||
+          Object.keys(state.pendingScorecardsBySeq).length === 0
+            ? nextScorecard
+            : state.displayedScorecard,
+        displayedLastSeq:
+          Object.keys(state.pendingScorecardsBySeq).length === 0
+            ? nextLastSeq
+            : state.displayedLastSeq,
       };
     });
   },
@@ -205,9 +227,39 @@ export const useMatchStore = create<MatchState>((set) => ({
         lastSeq: nextLastSeq,
       });
 
+      const shouldHold =
+        options.isLive &&
+        !options.replaying &&
+        !isNewMatchLoop &&
+        state.revealHoldActive &&
+        !existing;
+
+      let nextDisplayedLastSeq = isNewMatchLoop
+        ? ball.seq
+        : Math.max(state.displayedLastSeq, nextLastSeq);
+      let nextDisplayedScorecard: MatchScorecard | null = nextScorecard;
+      let nextPending: Record<number, MatchScorecard | null> = {};
       let eventFlash = state.eventFlash;
       let eventFlashKey = state.eventFlashKey;
-      if (options.isLive && !options.replaying) {
+
+      if (shouldHold) {
+        const pendingKeys = Object.keys(state.pendingScorecardsBySeq)
+          .map(Number)
+          .filter((k) => Number.isFinite(k) && k < ball.seq)
+          .sort((a, b) => a - b);
+
+        if (pendingKeys.length > 0) {
+          const flushSeq = pendingKeys[pendingKeys.length - 1]!;
+          nextDisplayedLastSeq = Math.max(state.displayedLastSeq, flushSeq);
+          nextDisplayedScorecard =
+            state.pendingScorecardsBySeq[flushSeq] ?? state.displayedScorecard;
+        } else {
+          nextDisplayedLastSeq = state.displayedLastSeq;
+          nextDisplayedScorecard = state.displayedScorecard;
+        }
+
+        nextPending = { [ball.seq]: nextScorecard };
+      } else if (options.isLive && !options.replaying) {
         if (ball.isWicket) {
           eventFlash = "WICKET";
           eventFlashKey = state.eventFlashKey + 1;
@@ -221,6 +273,9 @@ export const useMatchStore = create<MatchState>((set) => ({
         balls: nextBalls,
         scorecard: nextScorecard,
         lastSeq: nextLastSeq,
+        displayedScorecard: nextDisplayedScorecard,
+        displayedLastSeq: nextDisplayedLastSeq,
+        pendingScorecardsBySeq: nextPending,
         inningsSummaries: isNewMatchLoop ? [] : state.inningsSummaries,
         eventFlash,
         eventFlashKey,
@@ -273,6 +328,9 @@ export const useMatchStore = create<MatchState>((set) => ({
         balls: nextBalls,
         scorecard: nextScorecard,
         lastSeq: nextLastSeq,
+        displayedScorecard: nextScorecard,
+        displayedLastSeq: nextLastSeq,
+        pendingScorecardsBySeq: {},
         inningsSummaries: isNewMatchLoop ? [] : state.inningsSummaries,
       };
     });
@@ -307,6 +365,10 @@ export const useMatchStore = create<MatchState>((set) => ({
       return {
         balls: nextBalls,
         lastSeq: nextLastSeq,
+        displayedLastSeq:
+          Object.keys(state.pendingScorecardsBySeq).length === 0
+            ? nextLastSeq
+            : state.displayedLastSeq,
       };
     });
   },
@@ -331,6 +393,67 @@ export const useMatchStore = create<MatchState>((set) => ({
     }));
   },
 
+  setRevealHoldActive: (active) => {
+    set((state) => {
+      if (state.revealHoldActive === active) {
+        return state;
+      }
+      if (!active) {
+        return {
+          revealHoldActive: false,
+          displayedScorecard: state.scorecard,
+          displayedLastSeq: state.lastSeq,
+          pendingScorecardsBySeq: {},
+        };
+      }
+      return { revealHoldActive: true };
+    });
+  },
+
+  revealBall: (seq) => {
+    set((state) => {
+      const targetSeq = Math.min(seq, state.lastSeq);
+      if (targetSeq <= state.displayedLastSeq) {
+        if (!(seq in state.pendingScorecardsBySeq)) {
+          return state;
+        }
+        const rest = { ...state.pendingScorecardsBySeq };
+        delete rest[seq];
+        return { pendingScorecardsBySeq: rest };
+      }
+
+      const nextPending: Record<number, MatchScorecard | null> = {};
+      for (const [key, value] of Object.entries(state.pendingScorecardsBySeq)) {
+        const numericKey = Number(key);
+        if (numericKey > targetSeq) {
+          nextPending[numericKey] = value;
+        }
+      }
+
+      const targetScorecard =
+        state.pendingScorecardsBySeq[targetSeq] ?? state.scorecard;
+      const revealedBall = state.balls.find((entry) => entry.seq === targetSeq);
+
+      let eventFlash = state.eventFlash;
+      let eventFlashKey = state.eventFlashKey;
+      if (revealedBall?.isWicket) {
+        eventFlash = "WICKET";
+        eventFlashKey = state.eventFlashKey + 1;
+      } else if (revealedBall && (revealedBall.runs === 4 || revealedBall.runs === 6)) {
+        eventFlash = "BOUNDARY";
+        eventFlashKey = state.eventFlashKey + 1;
+      }
+
+      return {
+        displayedLastSeq: targetSeq,
+        displayedScorecard: targetScorecard,
+        pendingScorecardsBySeq: nextPending,
+        eventFlash,
+        eventFlashKey,
+      };
+    });
+  },
+
   handleMatchReset: () => {
     saveMatchSnapshot({
       scorecard: null,
@@ -341,6 +464,9 @@ export const useMatchStore = create<MatchState>((set) => ({
       balls: [],
       scorecard: null,
       lastSeq: 0,
+      displayedScorecard: null,
+      displayedLastSeq: 0,
+      pendingScorecardsBySeq: {},
       chat: [],
       inningsSummaries: [],
       predictionsByKey: {},

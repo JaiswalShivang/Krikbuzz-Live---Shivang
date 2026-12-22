@@ -142,7 +142,8 @@ export function BroadcastScorebug() {
             </span>
           </div>
           <div
-            className="relative flex h-2 w-full overflow-hidden rounded-full bg-white/[0.08]"
+            className="relative h-2 w-full overflow-hidden rounded-full"
+            style={{ backgroundColor: getTeamBarColor(winProb.bowlingTeam) }}
             role="progressbar"
             aria-valuenow={winProb.battingPct}
             aria-valuemin={0}
@@ -150,23 +151,19 @@ export function BroadcastScorebug() {
             aria-label={`${winProb.battingTeam} win probability ${winProb.battingPct}%`}
           >
             <div
-              className="h-full transition-[width] duration-500 ease-out"
+              className="h-full w-full origin-left transition-transform duration-500 ease-out will-change-transform"
               style={{
-                width: `${winProb.battingPct}%`,
+                transform: `scaleX(${winProb.battingPct / 100})`,
                 backgroundColor: getTeamBarColor(winProb.battingTeam),
               }}
             />
             <div
-              className="h-full flex-1 transition-all duration-500 ease-out"
-              style={{
-                backgroundColor: getTeamBarColor(winProb.bowlingTeam),
-              }}
-            />
-            <span
-              className="pointer-events-none absolute top-0 bottom-0 w-[2px] -translate-x-1/2 bg-white shadow-[0_0_8px_#FFFFFF] transition-[left] duration-500 ease-out"
-              style={{ left: `${winProb.battingPct}%` }}
+              className="pointer-events-none absolute inset-0 transition-transform duration-500 ease-out will-change-transform"
+              style={{ transform: `translate3d(${winProb.battingPct}%, 0, 0)` }}
               aria-hidden="true"
-            />
+            >
+              <span className="block h-full w-[2px] -translate-x-1/2 bg-white shadow-[0_0_8px_#FFFFFF]" />
+            </div>
           </div>
         </div>
 
@@ -267,7 +264,8 @@ export function BroadcastScorebug() {
           </div>
 
           <div
-            className="relative flex h-2 w-full overflow-hidden rounded-full bg-white/[0.08]"
+            className="relative h-2 w-full overflow-hidden rounded-full"
+            style={{ backgroundColor: getTeamBarColor(winProb.bowlingTeam) }}
             role="progressbar"
             aria-valuenow={winProb.battingPct}
             aria-valuemin={0}
@@ -275,23 +273,19 @@ export function BroadcastScorebug() {
             aria-label={`${winProb.battingTeam} win probability ${winProb.battingPct}%`}
           >
             <div
-              className="h-full transition-[width] duration-500 ease-out"
+              className="h-full w-full origin-left transition-transform duration-500 ease-out will-change-transform"
               style={{
-                width: `${winProb.battingPct}%`,
+                transform: `scaleX(${winProb.battingPct / 100})`,
                 backgroundColor: getTeamBarColor(winProb.battingTeam),
               }}
             />
             <div
-              className="h-full flex-1 transition-all duration-500 ease-out"
-              style={{
-                backgroundColor: getTeamBarColor(winProb.bowlingTeam),
-              }}
-            />
-            <span
-              className="pointer-events-none absolute top-0 bottom-0 w-[2.5px] -translate-x-1/2 bg-white shadow-[0_0_10px_rgba(255,255,255,0.95)] transition-[left] duration-500 ease-out"
-              style={{ left: `${winProb.battingPct}%` }}
+              className="pointer-events-none absolute inset-0 transition-transform duration-500 ease-out will-change-transform"
+              style={{ transform: `translate3d(${winProb.battingPct}%, 0, 0)` }}
               aria-hidden="true"
-            />
+            >
+              <span className="block h-full w-[2.5px] -translate-x-1/2 bg-white shadow-[0_0_10px_rgba(255,255,255,0.95)]" />
+            </div>
           </div>
 
           <div className="flex items-center justify-center gap-3 font-mono text-[10.5px] font-semibold tracking-wider uppercase tabular-nums text-zinc-400">

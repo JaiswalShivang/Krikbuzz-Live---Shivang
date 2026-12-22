@@ -35,9 +35,9 @@ export function TopBar({
   const [wicketFlash, setWicketFlash] = useState(false);
   const lastWicketSeqRef = useRef<number>(0);
 
-  const lastSeq = useMatchStore((state) => state.lastSeq);
-  const balls = useMatchStore((state) => state.balls);
-  const scorecard = useMatchStore((state) => state.scorecard);
+  const lastSeq = useMatchStore((state) => state.displayedLastSeq);
+  const rawBalls = useMatchStore((state) => state.balls);
+  const scorecard = useMatchStore((state) => state.displayedScorecard);
   const connectionStatus = useMatchStore((state) => state.connectionStatus);
   const wsLatencyMs = useMatchStore((state) => state.wsLatencyMs);
   const offlineCountdown = useMatchStore((state) => state.offlineCountdown);
@@ -51,7 +51,7 @@ export function TopBar({
   );
 
   useEffect(() => {
-    const latest = balls.length > 0 ? balls[balls.length - 1]! : null;
+    const latest = rawBalls.find((entry) => entry.seq === lastSeq) ?? null;
     if (!latest || !latest.isWicket || latest.seq <= lastWicketSeqRef.current) {
       return;
     }
@@ -59,7 +59,7 @@ export function TopBar({
     setWicketFlash(true);
     const timer = setTimeout(() => setWicketFlash(false), 2000);
     return () => clearTimeout(timer);
-  }, [balls]);
+  }, [rawBalls, lastSeq]);
 
   const battingTeam = (scorecard?.battingTeam ?? "IND").toUpperCase();
   const topHairlineColor = wicketFlash

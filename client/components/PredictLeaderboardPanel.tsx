@@ -31,6 +31,8 @@ function getBucketForRuns(runs: number): PredictionBucket {
 export function PredictLeaderboardPanel() {
   const scorecard = useMatchStore((state) => state.scorecard);
   const balls = useMatchStore((state) => state.balls);
+  const displayedScorecard = useMatchStore((state) => state.displayedScorecard);
+  const displayedLastSeq = useMatchStore((state) => state.displayedLastSeq);
   const totalOvers = useMatchStore((state) => state.totalOvers);
   const leaderboard = useMatchStore((state) => state.leaderboard);
   const predictionsByKey = useMatchStore((state) => state.predictionsByKey);
@@ -39,30 +41,39 @@ export function PredictLeaderboardPanel() {
   const openAuthModal = useMatchStore((state) => state.openAuthModal);
   const recordPrediction = useMatchStore((state) => state.recordPrediction);
 
+  const visibleBalls = useMemo(() => {
+    const tail = balls.at(-1);
+    if (!tail || tail.seq <= displayedLastSeq) {
+      return balls;
+    }
+    return balls.filter((b) => b.seq <= displayedLastSeq);
+  }, [balls, displayedLastSeq]);
+
   const activeInnings = scorecard?.currentInnings ?? 1;
+  const displayInnings = displayedScorecard?.currentInnings ?? activeInnings;
   const maxOvers = scorecard?.totalOvers ?? totalOvers;
-  const currentInningsBalls = balls.filter((b) => b.innings === activeInnings);
+  const currentInningsBalls = visibleBalls.filter((b) => b.innings === displayInnings);
   const currentLegalBalls = currentInningsBalls.filter((b) => b.isLegal).length;
   const currentOver = Math.min(maxOvers - 1, Math.floor(currentLegalBalls / 6));
   const legalInCurrentOver = currentLegalBalls % 6;
   const liveOverBalls = currentInningsBalls.filter((b) => b.over === currentOver);
   const liveOverRuns = liveOverBalls.reduce((sum, b) => sum + b.runs + b.extras, 0);
   const liveOverBucket = getBucketForRuns(liveOverRuns);
-  const liveOverPick = hasPredictedOver(predictionsByKey, activeInnings, currentOver);
+  const liveOverPick = hasPredictedOver(predictionsByKey, displayInnings, currentOver);
 
   const topLeaders = useMemo(() => {
     const batters = deriveInningsBattingStats(
-      balls,
-      activeInnings,
-      scorecard?.currentBatter ?? null,
+      visibleBalls,
+      displayInnings,
+      displayedScorecard?.currentBatter ?? null,
     );
-    const bowlers = deriveInningsBowlingStats(balls, activeInnings);
+    const bowlers = deriveInningsBowlingStats(visibleBalls, displayInnings);
     const topBatter =
       [...batters].sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0] ?? null;
     const bestBowler =
       [...bowlers].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0] ?? null;
     return { topBatter, bestBowler };
-  }, [balls, activeInnings, scorecard?.currentBatter]);
+  }, [visibleBalls, displayInnings, displayedScorecard?.currentBatter]);
 
   const isOverLocked = (innings: number, over: number): boolean => {
     if (scorecard?.status === "COMPLETED") {

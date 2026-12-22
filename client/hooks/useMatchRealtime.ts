@@ -40,6 +40,9 @@ export function useMatchRealtime(
   const commentaryTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(
     new Map(),
   );
+  const revealTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(
+    new Map(),
+  );
   const listenersRef = useRef<MatchRealtimeListeners | undefined>(listeners);
 
   useEffect(() => {
@@ -104,6 +107,7 @@ export function useMatchRealtime(
     });
 
     const commentaryTimers = commentaryTimersRef.current;
+    const revealTimers = revealTimersRef.current;
 
     const client = new MatchWebSocketClient(WS_URL, MATCH_ID, {
       getSinceSeq: () => useMatchStore.getState().lastSeq,
@@ -151,6 +155,10 @@ export function useMatchRealtime(
         }
 
         if (envelope.type === "match_reset") {
+          for (const timer of revealTimers.values()) {
+            clearTimeout(timer);
+          }
+          revealTimers.clear();
           current.handleMatchReset();
           listenersRef.current?.onMatchReset?.();
           return;
@@ -172,6 +180,16 @@ export function useMatchRealtime(
             listenersRef.current?.onLiveBall?.(payload.ball);
 
             const seq = payload.ball.seq;
+            const prevRevealTimer = revealTimers.get(seq);
+            if (prevRevealTimer) {
+              clearTimeout(prevRevealTimer);
+            }
+            const revealTimer = setTimeout(() => {
+              useMatchStore.getState().revealBall(seq);
+              revealTimers.delete(seq);
+            }, 850);
+            revealTimers.set(seq, revealTimer);
+
             const existingTimer = commentaryTimers.get(seq);
             if (existingTimer) {
               clearTimeout(existingTimer);
@@ -252,6 +270,10 @@ export function useMatchRealtime(
         clearTimeout(timer);
       }
       commentaryTimers.clear();
+      for (const timer of revealTimers.values()) {
+        clearTimeout(timer);
+      }
+      revealTimers.clear();
     };
   }, []);
 

@@ -34,10 +34,18 @@ export function useActiveMatchView(): ActiveMatchView {
   const teamA = useMatchStore((state) => state.teamA);
   const teamB = useMatchStore((state) => state.teamB);
   const totalOvers = useMatchStore((state) => state.totalOvers);
-  const scorecard = useMatchStore((state) => state.scorecard);
+  const scorecard = useMatchStore((state) => state.displayedScorecard);
   const balls = useMatchStore((state) => state.balls);
   const inningsSummaries = useMatchStore((state) => state.inningsSummaries);
-  const lastSeq = useMatchStore((state) => state.lastSeq);
+  const lastSeq = useMatchStore((state) => state.displayedLastSeq);
+
+  const visibleBalls = useMemo(() => {
+    const tail = balls.at(-1);
+    if (!tail || tail.seq <= lastSeq) {
+      return balls;
+    }
+    return balls.filter((b) => b.seq <= lastSeq);
+  }, [balls, lastSeq]);
 
   return useMemo(() => {
     if (selectedMatchId === "demo-5ov") {
@@ -49,7 +57,7 @@ export function useActiveMatchView(): ActiveMatchView {
         teamB,
         totalOvers,
         scorecard,
-        balls,
+        balls: visibleBalls,
         inningsSummaries,
         lastSeq,
         ...summary,
@@ -80,7 +88,7 @@ export function useActiveMatchView(): ActiveMatchView {
     teamB,
     totalOvers,
     scorecard,
-    balls,
+    visibleBalls,
     inningsSummaries,
     lastSeq,
   ]);

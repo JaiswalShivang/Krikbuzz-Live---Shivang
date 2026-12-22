@@ -85,27 +85,16 @@ function triggerHaptic(ball: BallRecord): void {
 }
 
 function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
-  const selectedMatchId = useMatchStore((state) => state.selectedMatchId);
-  const latestSeq = useMatchStore(
-    (state) => state.balls.at(-1)?.seq ?? 0,
-  );
-  const latestCommentary = useMatchStore(
-    (state) => state.balls.at(-1)?.commentary ?? null,
-  );
   const battingTeam = useMatchStore(
-    (state) => state.scorecard?.battingTeam ?? state.teamA,
+    (state) => state.displayedScorecard?.battingTeam ?? state.teamA,
   );
-  const bowlingTeam = useMatchStore(
-    (state) => state.scorecard?.bowlingTeam ?? state.teamB,
-  );
-  const scoreRuns = useMatchStore((state) => state.scorecard?.runs ?? 0);
-  const scoreWickets = useMatchStore((state) => state.scorecard?.wickets ?? 0);
+  const scoreRuns = useMatchStore((state) => state.displayedScorecard?.runs ?? 0);
+  const scoreWickets = useMatchStore((state) => state.displayedScorecard?.wickets ?? 0);
 
   const reducedMotion = usePrefersReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<HawkEyeEngine | null>(null);
   const previewSeqRef = useRef<number>(800000);
-  const lastMatchIdRef = useRef<string>(selectedMatchId);
   const lastSeqRef = useRef<number>(0);
   const reactionIdRef = useRef<number>(0);
   const previewChipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -154,24 +143,88 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
       return;
     }
 
+    const store = useMatchStore.getState();
+    const syncHold = () => {
+      useMatchStore
+        .getState()
+        .setRevealHoldActive(!document.hidden && !reducedMotion);
+    };
+
     const engine = new HawkEyeEngine(canvasRef.current, {
       onTakeover: (next) => setTakeover(next),
       onTelemetryLabel: (label) => setTelemetryLabel(label),
+      onBallReveal: (seq) => useMatchStore.getState().revealBall(seq),
     });
     engineRef.current = engine;
-
-    const initialState = useMatchStore.getState();
+    engine.setReducedMotion(reducedMotion);
     engine.setTeams(
-      initialState.scorecard?.battingTeam ?? initialState.teamA,
-      initialState.scorecard?.bowlingTeam ?? initialState.teamB,
+      store.scorecard?.battingTeam ?? store.teamA,
+      store.scorecard?.bowlingTeam ?? store.teamB,
     );
-    const latestInitial = initialState.balls.at(-1);
+    const latestInitial = store.balls.at(-1);
     if (latestInitial) {
       lastSeqRef.current = latestInitial.seq;
       engine.triggerBall(latestInitial, true);
     }
 
+    syncHold();
+    document.addEventListener("visibilitychange", syncHold);
+
+    const unsubscribe = useMatchStore.subscribe((state, prevState) => {
+      const nextBall = state.balls.at(-1);
+      const prevBall = prevState.balls.at(-1);
+
+      if (state.selectedMatchId !== prevState.selectedMatchId) {
+        lastSeqRef.current = 0;
+        engine.resetSequence();
+      }
+
+      const nextBat = state.scorecard?.battingTeam ?? state.teamA;
+      const nextBowl = state.scorecard?.bowlingTeam ?? state.teamB;
+      const prevBat = prevState.scorecard?.battingTeam ?? prevState.teamA;
+      const prevBowl = prevState.scorecard?.bowlingTeam ?? prevState.teamB;
+      if (nextBat !== prevBat || nextBowl !== prevBowl) {
+        engine.setTeams(nextBat, nextBowl);
+      }
+
+      if (!nextBall || state.lastSeq === 0) {
+        if (state.lastSeq === 0 && lastSeqRef.current !== 0) {
+          lastSeqRef.current = 0;
+          engine.resetSequence();
+        }
+        return;
+      }
+
+      if (nextBall.seq > lastSeqRef.current) {
+        const isInitialHydration =
+          lastSeqRef.current === 0 && state.balls.length > 1;
+        lastSeqRef.current = nextBall.seq;
+        engine.triggerBall(nextBall, isInitialHydration);
+        if (!isInitialHydration) {
+          triggerHaptic(nextBall);
+          if (nextBall.isWicket) {
+            spawnReaction("🎯");
+          } else if (nextBall.runs === 6) {
+            spawnReaction("💥");
+          } else if (nextBall.runs === 4) {
+            spawnReaction("🔥");
+          }
+        }
+        return;
+      }
+
+      if (
+        nextBall.commentary &&
+        nextBall.commentary !== prevBall?.commentary
+      ) {
+        engine.updateBallCommentary(nextBall.seq, nextBall.commentary);
+      }
+    });
+
     return () => {
+      unsubscribe();
+      document.removeEventListener("visibilitychange", syncHold);
+      useMatchStore.getState().setRevealHoldActive(false);
       engine.destroy();
       engineRef.current = null;
       if (previewChipTimerRef.current) {
@@ -179,66 +232,7 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
         previewChipTimerRef.current = null;
       }
     };
-  }, [shouldRunEngine]);
-
-  useEffect(() => {
-    engineRef.current?.setReducedMotion(reducedMotion);
-  }, [reducedMotion]);
-
-  useEffect(() => {
-    const engine = engineRef.current;
-    if (!engine) {
-      return;
-    }
-    if (lastMatchIdRef.current !== selectedMatchId) {
-      lastMatchIdRef.current = selectedMatchId;
-      lastSeqRef.current = 0;
-      engine.resetSequence();
-    }
-    engine.setTeams(battingTeam, bowlingTeam);
-  }, [selectedMatchId, battingTeam, bowlingTeam]);
-
-  useEffect(() => {
-    const engine = engineRef.current;
-    if (!engine) {
-      return;
-    }
-    if (latestSeq === 0) {
-      lastSeqRef.current = 0;
-      engine.resetSequence();
-      return;
-    }
-    if (latestSeq <= lastSeqRef.current) {
-      return;
-    }
-
-    const stateBalls = useMatchStore.getState().balls;
-    const latest = stateBalls.at(-1);
-    if (!latest) {
-      return;
-    }
-
-    const isInitialHydration = lastSeqRef.current === 0 && stateBalls.length > 1;
-    lastSeqRef.current = latest.seq;
-    engine.triggerBall(latest, isInitialHydration);
-    if (!isInitialHydration) {
-      triggerHaptic(latest);
-      if (latest.isWicket) {
-        spawnReaction("🎯");
-      } else if (latest.runs === 6) {
-        spawnReaction("💥");
-      } else if (latest.runs === 4) {
-        spawnReaction("🔥");
-      }
-    }
-  }, [latestSeq, spawnReaction]);
-
-  useEffect(() => {
-    if (!latestCommentary || latestSeq === 0) {
-      return;
-    }
-    engineRef.current?.updateBallCommentary(latestSeq, latestCommentary);
-  }, [latestSeq, latestCommentary]);
+  }, [shouldRunEngine, reducedMotion, spawnReaction]);
 
   const handlePreview = useCallback(
     (chip: PreviewChip) => {
@@ -273,9 +267,16 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
       ? "micro-shake"
       : "";
 
-  const latestBallForMobile = useMatchStore((state) =>
-    mobileOpen ? null : (state.balls.at(-1) ?? null),
-  );
+  const latestBallForMobile = useMatchStore((state) => {
+    if (mobileOpen) {
+      return null;
+    }
+    return (
+      state.balls.find((entry) => entry.seq === state.displayedLastSeq) ??
+      state.balls.at(-1) ??
+      null
+    );
+  });
   const mobileSummary = latestBallForMobile
     ? `${latestBallForMobile.isWicket ? "WICKET" : latestBallForMobile.runs === 6 ? "SIX" : latestBallForMobile.runs === 4 ? "FOUR" : `${latestBallForMobile.runs + latestBallForMobile.extras}R`} · ${latestBallForMobile.batter}`
     : `${battingTeam} ${scoreRuns}/${scoreWickets}`;

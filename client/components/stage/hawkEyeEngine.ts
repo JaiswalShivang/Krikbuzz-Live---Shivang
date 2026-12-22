@@ -12,6 +12,7 @@ export interface KineticTakeover {
 export interface HawkEyeCallbacks {
   readonly onTakeover?: (takeover: KineticTakeover | null) => void;
   readonly onTelemetryLabel?: (label: string | null) => void;
+  readonly onBallReveal?: (seq: number) => void;
 }
 
 interface Spectator {
@@ -102,13 +103,14 @@ interface CharacterPose {
   readonly diveDir: number;
 }
 
-const DURATION_MS = 2350;
-const RELEASE_MS = 100;
-const BOUNCE_MS = 260;
-const CONTACT_MS = 360;
-const SHOT_END_MS = 1050;
-const BANNER_START_MS = 550;
-const BANNER_END_MS = 2250;
+const DURATION_MS = 1650;
+const RELEASE_MS = 55;
+const BOUNCE_MS = 175;
+const CONTACT_MS = 275;
+const SHOT_END_MS = 700;
+const BOUNDARY_REVEAL_MS = 540;
+const BANNER_START_MS = 480;
+const BANNER_END_MS = 1520;
 
 const FIELDER_SLOTS: readonly FielderSlot[] = [
   { id: 0, normAngle: -2.42, normRadius: 0.72 },
@@ -357,10 +359,12 @@ export class HawkEyeEngine {
   private lastProcessedSeq = 0;
 
   private activeBall: BallRecord | null = null;
+  private isPreviewBall = false;
   private animStartMs = 0;
   private lastFrameMs = 0;
   private takeoverTriggeredForSeq = 0;
   private impactTriggeredForSeq = 0;
+  private revealedForSeq = 0;
   private takeoverTimer: ReturnType<typeof setTimeout> | null = null;
   private takeoverId = 0;
   private activeTakeover: KineticTakeover | null = null;
@@ -408,11 +412,13 @@ export class HawkEyeEngine {
   resetSequence(): void {
     this.lastProcessedSeq = 0;
     this.activeBall = null;
+    this.isPreviewBall = false;
     this.particles = [];
     this.brokenStumps = [];
     this.celebrationKind = "none";
     this.takeoverTriggeredForSeq = 0;
     this.impactTriggeredForSeq = 0;
+    this.revealedForSeq = 0;
     this.clearTakeover();
     this.callbacks.onTelemetryLabel?.(null);
   }
@@ -452,17 +458,31 @@ export class HawkEyeEngine {
     if (!isPreview && ball.seq <= this.lastProcessedSeq) {
       return;
     }
+    if (
+      !isPreview &&
+      this.activeBall &&
+      !this.isPreviewBall &&
+      this.revealedForSeq !== this.activeBall.seq
+    ) {
+      const prevSeq = this.activeBall.seq;
+      this.revealedForSeq = prevSeq;
+      this.callbacks.onBallReveal?.(prevSeq);
+    }
     this.clearTakeover();
     if (!isPreview) {
       this.lastProcessedSeq = ball.seq;
     }
     this.activeBall = ball;
+    this.isPreviewBall = isPreview;
     this.animStartMs = performance.now();
     this.particles = [];
     this.brokenStumps = [];
     this.celebrationKind = "none";
     this.takeoverTriggeredForSeq = skipAnimation ? ball.seq : 0;
     this.impactTriggeredForSeq = skipAnimation ? ball.seq : 0;
+    if (skipAnimation && !isPreview) {
+      this.revealedForSeq = ball.seq;
+    }
 
     const zone = deriveLengthZone(ball);
     const speedKph = 132 + ((ball.seq * 7) % 16);
@@ -473,9 +493,20 @@ export class HawkEyeEngine {
     if (!skipAnimation && this.reducedMotion) {
       this.spawnImpactEffects(ball, this.animStartMs);
       this.triggerTakeoverBanner(ball);
+      if (!isPreview) {
+        this.emitReveal(ball.seq);
+      }
     }
 
     this.drawFrame(performance.now());
+  }
+
+  private emitReveal(seq: number): void {
+    if (this.isPreviewBall || this.revealedForSeq === seq) {
+      return;
+    }
+    this.revealedForSeq = seq;
+    this.callbacks.onBallReveal?.(seq);
   }
 
   destroy(): void {
@@ -721,14 +752,23 @@ export class HawkEyeEngine {
   private stepPhysics(dt: number, now: number): void {
     if (this.activeBall && !this.reducedMotion) {
       const elapsed = now - this.animStartMs;
+      const isBoundary =
+        !this.activeBall.isWicket &&
+        (this.activeBall.runs === 4 || this.activeBall.runs === 6);
+      const revealAtMs = isBoundary ? BOUNDARY_REVEAL_MS : CONTACT_MS;
+
       if (this.activeBall.isWicket && elapsed >= CONTACT_MS) {
         this.spawnImpactEffects(this.activeBall, now);
       } else if (
         !this.activeBall.isWicket &&
         this.activeBall.runs > 0 &&
-        elapsed >= (this.activeBall.runs >= 4 ? SHOT_END_MS - 120 : CONTACT_MS + 180)
+        elapsed >= (isBoundary ? BOUNDARY_REVEAL_MS : CONTACT_MS + 140)
       ) {
         this.spawnImpactEffects(this.activeBall, now);
+      }
+
+      if (elapsed >= revealAtMs) {
+        this.emitReveal(this.activeBall.seq);
       }
 
       if (elapsed >= BANNER_START_MS && elapsed < BANNER_END_MS) {
@@ -763,7 +803,7 @@ export class HawkEyeEngine {
 
     if (
       this.celebrationKind !== "none" &&
-      now - this.celebrationStartMs > 1850
+      now - this.celebrationStartMs > 1320
     ) {
       this.celebrationKind = "none";
     }
@@ -1256,9 +1296,9 @@ export class HawkEyeEngine {
       ball && !ball.isWicket && ball.runs >= 1 && ball.runs <= 3,
     );
 
-    const runUpT = ball ? easeInOutQuad(clamp(elapsedMs / 280, 0, 1)) : 1;
+    const runUpT = ball ? easeInOutQuad(clamp(elapsedMs / 210, 0, 1)) : 1;
     const swapT = isRunSwap
-      ? easeInOutQuad(clamp((elapsedMs - 420) / 880, 0, 1))
+      ? easeInOutQuad(clamp((elapsedMs - 290) / 650, 0, 1))
       : 0;
 
     const chaseIds =
@@ -1277,7 +1317,7 @@ export class HawkEyeEngine {
       const isLead = chaseIds[0] === slot.id;
 
       if (ball && chaseIds.includes(slot.id)) {
-        const sprintT = easeOutCubic(clamp((elapsedMs - 380) / 620, 0, 1));
+        const sprintT = easeOutCubic(clamp((elapsedMs - 290) / 430, 0, 1));
         const interceptRatio =
           ball.runs === 6 ? 0.94 : ball.runs === 4 ? 0.88 : 0.82;
         const ix = lerp(g.cx, targetEnd.x, interceptRatio);
@@ -1285,8 +1325,8 @@ export class HawkEyeEngine {
         const pull = isLead ? 0.92 : 0.5;
         fx = lerp(baseX, ix, sprintT * pull);
         fy = lerp(baseY, iy, sprintT * pull);
-        sprinting = elapsedMs > 380 && elapsedMs < 1180;
-        if (ball.runs === 4 && isLead && elapsedMs > 760 && elapsedMs < 1280) {
+        sprinting = elapsedMs > 290 && elapsedMs < 920;
+        if (ball.runs === 4 && isLead && elapsedMs > 510 && elapsedMs < 960) {
           diving = true;
           diveDir = fx >= baseX ? 1 : -1;
         }
@@ -1310,16 +1350,16 @@ export class HawkEyeEngine {
     const bowlerX = g.cx - g.topHalfW * 0.5;
     const bowlerY = lerp(g.topY - 14, g.topY + 8, runUpT);
     const bowlArmAngle =
-      ball && elapsedMs < 320
-        ? lerp(0, Math.PI * 2.15, clamp(elapsedMs / 280, 0, 1))
+      ball && elapsedMs < 240
+        ? lerp(0, Math.PI * 2.15, clamp(elapsedMs / 210, 0, 1))
         : 0.25;
     this.drawCharacter(ctx, bowlerX, bowlerY, bowlKit, {
       role: "bowler",
       heightPx: 30 * scale,
-      stridePhase: ball && elapsedMs < 280 ? elapsedMs * 0.028 : 0,
+      stridePhase: ball && elapsedMs < 210 ? elapsedMs * 0.036 : 0,
       bowlArmAngle,
       facingDir: 1,
-      armsRaised: this.celebrationKind === "wicket" && elapsedMs > 420,
+      armsRaised: this.celebrationKind === "wicket" && elapsedMs > 320,
       diving: false,
       diveDir: 1,
     });
@@ -1329,7 +1369,7 @@ export class HawkEyeEngine {
     this.drawCharacter(ctx, nonStrikerX, nonStrikerY, batKit, {
       role: "nonStriker",
       heightPx: 29 * scale,
-      stridePhase: isRunSwap && elapsedMs > 420 && elapsedMs < 1300 ? elapsedMs * 0.022 : 0,
+      stridePhase: isRunSwap && elapsedMs > 290 && elapsedMs < 960 ? elapsedMs * 0.028 : 0,
       bowlArmAngle: 0,
       facingDir: -1,
       armsRaised: false,
@@ -1344,8 +1384,8 @@ export class HawkEyeEngine {
     const strikerY = lerp(g.bottomY + 2, g.topY + 18, swapT);
     const swingSide = Math.abs(shotDx) < 10 ? 0 : shotDx < 0 ? -1 : 1;
     const swingT =
-      ball && elapsedMs >= 260
-        ? easeOutCubic(clamp((elapsedMs - 260) / 180, 0, 1))
+      ball && elapsedMs >= 195
+        ? easeOutCubic(clamp((elapsedMs - 195) / 160, 0, 1))
         : 0;
 
     this.drawSideOnBatsman(
@@ -1357,7 +1397,7 @@ export class HawkEyeEngine {
       ball,
       swingT,
       swingSide,
-      isRunSwap && elapsedMs > 420 && elapsedMs < 1300 ? elapsedMs * 0.022 : 0,
+      isRunSwap && elapsedMs > 290 && elapsedMs < 960 ? elapsedMs * 0.028 : 0,
       shotAngle,
       elapsedMs,
     );
@@ -1369,7 +1409,7 @@ export class HawkEyeEngine {
     const keeperX =
       g.cx +
       (isKeeperDive
-        ? Math.sin(clamp((elapsedMs - 340) / 280, 0, 1) * Math.PI) * 22
+        ? Math.sin(clamp((elapsedMs - 255) / 260, 0, 1) * Math.PI) * 22
         : ball?.extraType === "WD"
           ? 20
           : 0);
@@ -1380,8 +1420,8 @@ export class HawkEyeEngine {
       stridePhase: 0,
       bowlArmAngle: 0,
       facingDir: 1,
-      armsRaised: this.celebrationKind === "wicket" && elapsedMs > 480,
-      diving: isKeeperDive && elapsedMs > 340 && elapsedMs < 620,
+      armsRaised: this.celebrationKind === "wicket" && elapsedMs > 340,
+      diving: isKeeperDive && elapsedMs > 255 && elapsedMs < 515,
       diveDir: 1,
     });
 
@@ -1557,10 +1597,10 @@ export class HawkEyeEngine {
       ball &&
       !ball.extraType &&
       !ball.isWicket &&
-      elapsedMs >= 300 &&
-      elapsedMs <= 540
+      elapsedMs >= 220 &&
+      elapsedMs <= 460
     ) {
-      const arcAlpha = 1 - (elapsedMs - 300) / 240;
+      const arcAlpha = 1 - (elapsedMs - 220) / 240;
       const baseAngle = shotAngle - Math.PI * 0.5;
       ctx.save();
       ctx.globalAlpha = clamp(arcAlpha, 0, 1);
@@ -1570,7 +1610,7 @@ export class HawkEyeEngine {
       ctx.arc(0, hipY - torsoH * 0.35, h * 0.62, baseAngle - 0.85, baseAngle + 0.85);
       ctx.stroke();
 
-      if (ball.runs >= 4 && elapsedMs >= 340 && elapsedMs <= 460) {
+      if (ball.runs >= 4 && elapsedMs >= 260 && elapsedMs <= 370) {
         ctx.fillStyle = "#FEF3C7";
         ctx.beginPath();
         ctx.arc(swingSide * 6, hipY - 2, 5.5, 0, Math.PI * 2);
@@ -1962,10 +2002,10 @@ export class HawkEyeEngine {
       if (
         ball.runs >= 1 &&
         ball.runs <= 3 &&
-        elapsedMs > 1050 &&
+        elapsedMs > SHOT_END_MS &&
         leadFielderId !== null
       ) {
-        const retT = easeOutCubic(clamp((elapsedMs - 1050) / 480, 0, 1));
+        const retT = easeOutCubic(clamp((elapsedMs - SHOT_END_MS) / 380, 0, 1));
         const rx = lerp(targetEnd.x, g.cx, retT);
         const ry = lerp(targetEnd.y, keeperY - 12, retT);
         ctx.strokeStyle = "rgba(0,229,153,0.78)";

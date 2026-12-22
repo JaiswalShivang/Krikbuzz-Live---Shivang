@@ -1,7 +1,5 @@
 import type { BallRecord } from "@/types/krikbuzz";
 
-export type HawkEyeMode = "pitch" | "wagon";
-
 export interface KineticTakeover {
   readonly id: number;
   readonly kind: "FOUR" | "SIX" | "WICKET" | "OVER";
@@ -13,15 +11,6 @@ export interface KineticTakeover {
 export interface HawkEyeCallbacks {
   readonly onTakeover?: (takeover: KineticTakeover | null) => void;
   readonly onTelemetryLabel?: (label: string | null) => void;
-}
-
-interface WagonRay {
-  readonly seq: number;
-  readonly angleRad: number;
-  readonly distanceRatio: number;
-  readonly runs: number;
-  readonly isWicket: boolean;
-  readonly meters: number;
 }
 
 interface Spectator {
@@ -288,11 +277,9 @@ export class HawkEyeEngine {
   private rafId: number | null = null;
   private destroyed = false;
   private reducedMotion = false;
-  private mode: HawkEyeMode = "pitch";
 
   private battingTeam = "IND";
   private bowlingTeam = "AUS";
-  private currentInnings = 1;
   private lastProcessedSeq = 0;
 
   private activeBall: BallRecord | null = null;
@@ -303,7 +290,6 @@ export class HawkEyeEngine {
   private takeoverTimer: ReturnType<typeof setTimeout> | null = null;
   private takeoverId = 0;
 
-  private wagonHistory: WagonRay[] = [];
   private particles: Particle[] = [];
   private brokenStumps: BrokenStump[] = [];
 
@@ -329,11 +315,6 @@ export class HawkEyeEngine {
     this.startLoop();
   }
 
-  setMode(mode: HawkEyeMode): void {
-    this.mode = mode;
-    this.drawFrame(performance.now());
-  }
-
   setReducedMotion(reduced: boolean): void {
     this.reducedMotion = reduced;
     this.drawFrame(performance.now());
@@ -342,7 +323,6 @@ export class HawkEyeEngine {
   resetSequence(): void {
     this.lastProcessedSeq = 0;
     this.activeBall = null;
-    this.wagonHistory = [];
     this.particles = [];
     this.brokenStumps = [];
     this.celebrationKind = "none";
@@ -355,36 +335,11 @@ export class HawkEyeEngine {
   setMatchContext(
     battingTeam: string,
     bowlingTeam: string,
-    balls: readonly BallRecord[],
+    _balls: readonly BallRecord[],
   ): void {
     this.battingTeam = battingTeam;
     this.bowlingTeam = bowlingTeam;
-    const latest = balls.length > 0 ? balls[balls.length - 1]! : null;
-    const nextInnings = latest?.innings ?? 1;
-    if (nextInnings !== this.currentInnings) {
-      this.currentInnings = nextInnings;
-      this.wagonHistory = [];
-    }
-
-    const inningsBalls = balls.filter((b) => b.innings === this.currentInnings);
-    this.wagonHistory = inningsBalls
-      .filter((b) => b.runs > 0 || b.isWicket)
-      .slice(-24)
-      .map((b) => ({
-        seq: b.seq,
-        angleRad: deriveShotAngle(b),
-        distanceRatio:
-          b.runs === 6
-            ? 0.98
-            : b.runs === 4
-              ? 0.88
-              : b.isWicket
-                ? 0.24
-                : 0.38 + b.runs * 0.12,
-        runs: b.runs,
-        isWicket: b.isWicket,
-        meters: deriveSixMeters(b),
-      }));
+    void _balls;
   }
 
   enqueueBall(ball: BallRecord, skipAnimation = false): void {
@@ -719,11 +674,7 @@ export class HawkEyeEngine {
         ? 1
         : clamp((now - this.animStartMs) / DURATION_MS, 0, 1);
 
-    if (this.mode === "pitch") {
-      this.drawStadiumPitchMode(ctx, w, h, progress, now);
-    } else {
-      this.drawWagonWheelMode(ctx, w, h, progress, now);
-    }
+    this.drawStadiumPitchMode(ctx, w, h, progress, now);
 
     ctx.restore();
   }
@@ -1639,111 +1590,5 @@ export class HawkEyeEngine {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-  }
-
-  private drawWagonWheelMode(
-    ctx: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    progress: number,
-    now: number,
-  ): void {
-    const g = this.drawStadiumBackdrop(ctx, w, h, now);
-    const radius = Math.min(g.ovalRx * 0.88, g.ovalRy * 0.92);
-    const cx = g.cx;
-    const cy = g.cy;
-
-    ctx.strokeStyle = "rgba(255,255,255,0.16)";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(255,255,255,0.12)";
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius * 0.54, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    ctx.strokeStyle = "rgba(255,255,255,0.06)";
-    for (let i = 0; i < 8; i += 1) {
-      const a = (i * Math.PI) / 4;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = "rgba(255,255,255,0.52)";
-    ctx.font = "600 9px monospace";
-    ctx.textAlign = "left";
-    ctx.fillText("30 YD", cx + radius * 0.54 + 4, cy - 4);
-    ctx.fillText("70 M", cx + radius + 5, cy - 4);
-
-    ctx.fillStyle = "rgba(196,166,126,0.7)";
-    ctx.fillRect(cx - 3.5, cy - 12, 7, 24);
-
-    for (let i = 0; i < this.wagonHistory.length; i += 1) {
-      const ray = this.wagonHistory[i]!;
-      const isLatest = this.activeBall?.seq === ray.seq;
-      const t = isLatest ? easeOutCubic(progress) : 1;
-      const r = radius * ray.distanceRatio * t;
-      const tx = cx + Math.sin(ray.angleRad) * r;
-      const ty = cy - Math.cos(ray.angleRad) * r;
-
-      if (ray.isWicket) {
-        ctx.fillStyle = "#E11D48";
-        ctx.beginPath();
-        ctx.arc(tx, ty, isLatest ? 5 : 3.5, 0, Math.PI * 2);
-        ctx.fill();
-        continue;
-      }
-
-      if (ray.runs === 6) {
-        ctx.strokeStyle = isLatest ? "#FBBF24" : "rgba(245,184,0,0.72)";
-        ctx.lineWidth = isLatest ? 2.5 : 1.5;
-        ctx.setLineDash([5, 3]);
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(tx, ty);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        if (isLatest || i >= this.wagonHistory.length - 3) {
-          ctx.fillStyle = "#FBBF24";
-          ctx.font = "700 9px monospace";
-          ctx.textAlign = "center";
-          ctx.fillText(`${ray.meters}m`, tx, ty - 6);
-        }
-      } else if (ray.runs === 4) {
-        ctx.strokeStyle = isLatest ? "#F5B800" : "rgba(245,184,0,0.58)";
-        ctx.lineWidth = isLatest ? 2.3 : 1.4;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(tx, ty);
-        ctx.stroke();
-      } else {
-        ctx.strokeStyle = isLatest
-          ? "rgba(0,229,153,0.9)"
-          : "rgba(243,246,250,0.28)";
-        ctx.lineWidth = isLatest ? 1.8 : 1;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(tx, ty);
-        ctx.stroke();
-      }
-
-      if (isLatest) {
-        const ring = 4 + ((now * 0.015) % 8);
-        ctx.strokeStyle = ray.runs >= 4 ? "#F5B800" : "#00E599";
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.arc(tx, ty, ring, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-
-    this.drawParticles(ctx);
   }
 }

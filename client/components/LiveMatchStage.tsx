@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   HawkEyeEngine,
-  type HawkEyeMode,
   type KineticTakeover,
 } from "@/components/stage/hawkEyeEngine";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
@@ -78,7 +77,6 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
   const lastMatchIdRef = useRef<string>(view.meta.id);
   const lastSeqRef = useRef<number>(0);
 
-  const [mode, setMode] = useState<HawkEyeMode>("pitch");
   const [mobileOpen, setMobileOpen] = useState(true);
   const [takeover, setTakeover] = useState<KineticTakeover | null>(null);
   const [telemetryLabel, setTelemetryLabel] = useState<string | null>(null);
@@ -117,10 +115,6 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
       }
     };
   }, [showCanvas]);
-
-  useEffect(() => {
-    engineRef.current?.setMode(mode);
-  }, [mode]);
 
   useEffect(() => {
     engineRef.current?.setReducedMotion(reducedMotion);
@@ -199,38 +193,9 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0B0E14] px-3 py-1.5 sm:px-4">
         <div className="flex items-center gap-2">
-          <div
-            className="inline-flex border border-white/[0.1] bg-[#060709] p-0.5"
-            role="tablist"
-            aria-label="Stage telemetry mode"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "pitch"}
-              onClick={() => setMode("pitch")}
-              className={`px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider uppercase transition-colors cursor-pointer ${
-                mode === "pitch"
-                  ? "bg-white text-[#060709]"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              PITCH MAP
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "wagon"}
-              onClick={() => setMode("wagon")}
-              className={`px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider uppercase transition-colors cursor-pointer ${
-                mode === "wagon"
-                  ? "bg-white text-[#060709]"
-                  : "text-slate-400 hover:text-white"
-              }`}
-            >
-              WAGON WHEEL
-            </button>
-          </div>
+          <span className="inline-flex items-center border border-white/[0.12] bg-[#060709] px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider uppercase text-white">
+            PITCH MAP
+          </span>
 
           {telemetryLabel && (
             <span className="hidden font-mono text-[10px] tracking-wider uppercase text-slate-400 sm:inline">
@@ -307,11 +272,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
           <canvas
             ref={canvasRef}
             className="block h-full w-full"
-            aria-label={
-              mode === "pitch"
-                ? "Hawk-Eye stadium pitch tracking map"
-                : "360-degree wagon-wheel shot radar"
-            }
+            aria-label="Hawk-Eye stadium pitch tracking map"
           />
 
           {takeover && (

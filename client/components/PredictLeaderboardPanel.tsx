@@ -176,7 +176,7 @@ export function PredictLeaderboardPanel() {
   };
 
   return (
-    <div className="slim-scroll flex flex-col gap-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
+    <div className="flex flex-col bg-[#0B0E14] pb-20 lg:h-full lg:min-h-0 lg:pb-0">
       {scoreToast && (
         <div
           className="toast-pop fixed top-16 right-4 z-40 flex items-center gap-2 rounded-full border border-[#00E599]/35 bg-[#0C1C17]/95 px-4 py-2 text-xs font-semibold tracking-wide text-[#00E599] shadow-[0_0_24px_-6px_rgba(0,229,153,0.45)] backdrop-blur-md"
@@ -383,24 +383,39 @@ export function PredictLeaderboardPanel() {
         )}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#0B0E14]">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <Trophy className="h-4 w-4 text-amber-400" />
-            <h3 className="text-sm font-semibold text-[#F3F6FA]">Leaderboard</h3>
+            <Trophy className="h-4 w-4 text-[#F5B800]" />
+            <h3 className="font-mono text-xs font-semibold tracking-wider uppercase text-[#F3F6FA]">
+              Leaderboard
+            </h3>
           </div>
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-zinc-400">
             <span className="font-mono tabular-nums">{leaderboard.length}</span>{" "}
             ranked
           </span>
         </div>
 
         {leaderboard.length === 0 ? (
-          <div className="px-4 py-8 text-center text-sm text-slate-400">
-            No scored picks yet. Lock in the next over to climb the board.
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 py-8 text-center">
+            <p className="max-w-[260px] text-sm text-zinc-300">
+              Lock a pick for the next over to appear on the live leaderboard.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-1.5 font-mono text-[10px] font-semibold tracking-wider uppercase">
+              <span className="border border-[#00E599]/35 bg-[#00E599]/10 px-2 py-0.5 text-[#00E599]">
+                +10 Exact
+              </span>
+              <span className="border border-[#F5B800]/35 bg-[#F5B800]/10 px-2 py-0.5 text-[#F5B800]">
+                +3 Adjacent
+              </span>
+              <span className="border border-white/[0.12] bg-white/[0.03] px-2 py-0.5 text-zinc-400">
+                0 Miss
+              </span>
+            </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="slim-scroll flex-1 overflow-y-auto overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-white/[0.05] text-[11px] font-medium text-slate-400">
                 <tr>

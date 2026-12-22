@@ -51,7 +51,9 @@ export function LiveFeedPanel({
 
   return (
     <section
-      className="flex min-w-0 flex-col gap-3"
+      className={`flex min-w-0 flex-col bg-[#0B0E14] ${
+        compactDesktop ? "min-h-0 flex-1" : "pb-20 lg:pb-0"
+      }`}
       aria-label="Live ball-by-ball feed"
     >
       {showSummaries &&
@@ -86,14 +88,14 @@ export function LiveFeedPanel({
         </article>
       ))}
 
-      <div className="overflow-hidden bg-[#0B0E14]">
-        <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
-          <h2 className="font-mono text-xs font-semibold tracking-wider uppercase text-[#F3F6FA]">
+      <div className={`flex flex-col overflow-hidden bg-[#0B0E14] ${compactDesktop ? "min-h-0 flex-1" : ""}`}>
+        <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-4 py-2">
+          <h2 className="font-mono text-[11px] font-semibold tracking-wider uppercase text-[#F3F6FA]">
             Ball-by-Ball Feed
           </h2>
-          <div className="flex items-center gap-2 text-xs text-slate-400">
+          <div className="flex items-center gap-2 text-[11px] text-zinc-400">
             <span className="font-mono tabular-nums">SEQ #{lastSeq}</span>
-            <span className="text-white/15">·</span>
+            <span className="text-white/20">·</span>
             <span>
               <span className="font-mono tabular-nums">
                 {orderedBalls.length}
@@ -104,9 +106,9 @@ export function LiveFeedPanel({
         </div>
 
         {orderedBalls.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 px-4 py-16 text-center">
-            <Activity className="h-5 w-5 text-slate-400" />
-            <p className="text-sm text-slate-400">
+          <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center">
+            <Activity className="h-5 w-5 text-zinc-400" />
+            <p className="text-sm text-zinc-400">
               {connectionStatus === "LIVE"
                 ? "Waiting for the next delivery..."
                 : "Connecting to the live match feed..."}
@@ -117,10 +119,10 @@ export function LiveFeedPanel({
             tabIndex={0}
             role="region"
             aria-label="Ball-by-ball updates"
-            className={`slim-scroll divide-y divide-white/[0.05] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25 ${
+            className={`slim-scroll divide-y divide-white/[0.06] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/25 ${
               compactDesktop
-                ? "lg:h-[224px] lg:overflow-y-auto xl:h-[236px]"
-                : "lg:max-h-[420px] lg:overflow-y-auto"
+                ? "min-h-0 flex-1 overflow-y-auto"
+                : ""
             }`}
           >
             {orderedBalls.map((ball) => {
@@ -165,14 +167,14 @@ export function LiveFeedPanel({
                   )}
 
                   <div
-                    className={`grid grid-cols-[56px_1fr] gap-3.5 px-4 py-3.5 transition-colors ${rowAccentClass}`}
+                    className={`grid grid-cols-[50px_1fr] gap-3 px-4 py-2.5 transition-colors ${rowAccentClass}`}
                   >
-                    <div className="flex flex-col items-center gap-1.5 pt-0.5">
-                      <span className="font-mono text-xs font-medium tabular-nums text-slate-400">
+                    <div className="flex flex-col items-center gap-1 pt-0.5">
+                      <span className="font-mono text-[11px] font-medium tabular-nums text-zinc-400">
                         {ball.over}.{ball.ballInOver}
                       </span>
                       <span
-                        className={`inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-1.5 font-mono text-xs font-semibold tabular-nums ${getBallChipClasses(tone)}`}
+                        className={`inline-flex h-6 min-w-6 items-center justify-center px-1.5 font-mono text-[11px] font-bold tabular-nums ${getBallChipClasses(tone)}`}
                       >
                         {getBallChipLabel(ball)}
                       </span>

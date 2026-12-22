@@ -116,6 +116,29 @@ export function useMatchRealtime(
       onOfflineCountdown: (seconds) => {
         useMatchStore.getState().setOfflineCountdown(seconds);
       },
+      onReplayBatch: (events) => {
+        const entries: { ball: BallRecord; scorecard: MatchScorecard | null }[] = [];
+        let lastInstanceId: string | null = null;
+        for (const envelope of events) {
+          if (envelope.instanceId) {
+            lastInstanceId = envelope.instanceId;
+          }
+          const payload = envelope.payload as
+            | { ball?: BallRecord; scorecard?: MatchScorecard | null }
+            | undefined;
+          if (payload?.ball) {
+            entries.push({
+              ball: payload.ball,
+              scorecard: payload.scorecard ?? null,
+            });
+          }
+        }
+        const current = useMatchStore.getState();
+        if (lastInstanceId) {
+          current.setServerInstanceId(lastInstanceId);
+        }
+        current.ingestReplayBatch(entries);
+      },
       onReplayComplete: ({ replayedCount, fromSeq, toSeq, isReconnect }) => {
         useMatchStore
           .getState()

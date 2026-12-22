@@ -5,6 +5,7 @@ export interface MatchWsCallbacks {
   readonly onStatusChange: (status: ConnectionStatus) => void;
   readonly onLatency: (ms: number) => void;
   readonly onEvent: (event: WsEnvelope, context: { isReplaying: boolean }) => void;
+  readonly onReplayBatch?: (events: readonly WsEnvelope[]) => void;
   readonly onReplayComplete: (meta: {
     replayedCount: number;
     fromSeq: number | null;
@@ -30,6 +31,7 @@ export class MatchWebSocketClient {
   private hasConnectedOnce = false;
   private isReplaying = false;
   private replaySeqs: number[] = [];
+  private replayBallEvents: WsEnvelope[] = [];
   private pingSentAt: number | null = null;
   private offlineSinceSeq: number | null = null;
 
@@ -98,6 +100,7 @@ export class MatchWebSocketClient {
     this.socket = socket;
     this.isReplaying = true;
     this.replaySeqs = [];
+    this.replayBallEvents = [];
 
     socket.onopen = () => {
       if (this.socket !== socket || this.disposed) {
@@ -149,6 +152,18 @@ export class MatchWebSocketClient {
             ? payload.replayedCount
             : this.replaySeqs.length;
 
+        if (this.replayBallEvents.length > 0) {
+          const batched = this.replayBallEvents;
+          this.replayBallEvents = [];
+          if (this.callbacks.onReplayBatch) {
+            this.callbacks.onReplayBatch(batched);
+          } else {
+            for (const item of batched) {
+              this.callbacks.onEvent(item, { isReplaying: true });
+            }
+          }
+        }
+
         this.callbacks.onStatusChange("LIVE");
         this.callbacks.onReplayComplete({
           replayedCount,
@@ -157,11 +172,16 @@ export class MatchWebSocketClient {
           isReconnect,
         });
         this.replaySeqs = [];
+        this.replayBallEvents = [];
         return;
       }
 
-      if (parsed.type === "ball" && this.isReplaying && typeof parsed.seq === "number") {
-        this.replaySeqs.push(parsed.seq);
+      if (parsed.type === "ball" && this.isReplaying) {
+        if (typeof parsed.seq === "number") {
+          this.replaySeqs.push(parsed.seq);
+        }
+        this.replayBallEvents.push(parsed);
+        return;
       }
 
       this.callbacks.onEvent(parsed, { isReplaying: this.isReplaying });

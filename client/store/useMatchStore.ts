@@ -63,6 +63,12 @@ interface MatchState {
     scorecard: MatchScorecard | null,
     options: { isLive: boolean; replaying: boolean },
   ) => void;
+  ingestReplayBatch: (
+    entries: readonly {
+      readonly ball: BallRecord;
+      readonly scorecard: MatchScorecard | null;
+    }[],
+  ) => void;
   mergeHistoryBalls: (balls: readonly BallRecord[]) => void;
   applyCommentaryPatch: (seq: number, commentary: string) => void;
   clearPendingCommentary: (seq: number) => void;
@@ -222,6 +228,56 @@ export const useMatchStore = create<MatchState>((set) => ({
     });
   },
 
+  ingestReplayBatch: (entries) => {
+    if (entries.length === 0) {
+      return;
+    }
+    set((state) => {
+      const bySeq = new Map<number, BallRecord>();
+      for (const existing of state.balls) {
+        bySeq.set(existing.seq, existing);
+      }
+      let nextScorecard = state.scorecard;
+      let isNewMatchLoop = false;
+
+      for (const entry of entries) {
+        const prev = bySeq.get(entry.ball.seq);
+        if (prev && prev.id !== entry.ball.id) {
+          bySeq.clear();
+          isNewMatchLoop = true;
+        }
+        bySeq.set(entry.ball.seq, {
+          ...(prev && !isNewMatchLoop ? prev : entry.ball),
+          ...entry.ball,
+          commentaryPending: false,
+        });
+        if (entry.scorecard) {
+          nextScorecard = entry.scorecard;
+        }
+      }
+
+      const nextBalls = Array.from(bySeq.values())
+        .sort((a, b) => a.seq - b.seq)
+        .slice(-120);
+      const nextLastSeq = isNewMatchLoop
+        ? (nextBalls.at(-1)?.seq ?? 0)
+        : Math.max(state.lastSeq, nextBalls.at(-1)?.seq ?? 0);
+
+      saveMatchSnapshot({
+        scorecard: nextScorecard,
+        balls: nextBalls,
+        lastSeq: nextLastSeq,
+      });
+
+      return {
+        balls: nextBalls,
+        scorecard: nextScorecard,
+        lastSeq: nextLastSeq,
+        inningsSummaries: isNewMatchLoop ? [] : state.inningsSummaries,
+      };
+    });
+  },
+
   mergeHistoryBalls: (incoming) => {
     if (incoming.length === 0) {
       return;
@@ -294,15 +350,19 @@ export const useMatchStore = create<MatchState>((set) => ({
   },
 
   setConnectionStatus: (status) => {
-    set({ connectionStatus: status });
+    set((state) =>
+      state.connectionStatus === status ? state : { connectionStatus: status },
+    );
   },
 
   setWsLatencyMs: (ms) => {
-    set({ wsLatencyMs: ms });
+    set((state) => (state.wsLatencyMs === ms ? state : { wsLatencyMs: ms }));
   },
 
   setServerInstanceId: (id) => {
-    set({ serverInstanceId: id });
+    set((state) =>
+      state.serverInstanceId === id ? state : { serverInstanceId: id },
+    );
   },
 
   setReplaySummary: (replayedCount, fromSeq, toSeq, showToast) => {

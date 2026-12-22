@@ -8,40 +8,53 @@ interface InningsWormSparklineProps {
   readonly totalOvers: number;
   readonly currentInnings: number;
   readonly battingTeam: string;
+  readonly compact?: boolean;
+}
+
+interface WormPoint {
+  readonly xIdx: number;
+  readonly runs: number;
 }
 
 function buildCumulativeSeries(
   balls: readonly BallRecord[],
   innings: number,
   maxOvers: number,
-): readonly number[] {
+): { readonly points: readonly WormPoint[]; readonly wicketDots: readonly WormPoint[] } {
+  const innBalls = balls.filter((b) => b.innings === innings);
+  if (innBalls.length === 0) {
+    return { points: [], wicketDots: [] };
+  }
+
   const perOver = new Array<number>(maxOvers).fill(0);
-  let hasData = false;
+  const wicketsByOver = new Array<number>(maxOvers).fill(0);
   let maxOverSeen = 0;
 
-  for (const ball of balls) {
-    if (ball.innings !== innings) {
-      continue;
-    }
-    hasData = true;
+  for (const ball of innBalls) {
     const idx = Math.max(0, Math.min(maxOvers - 1, ball.over));
     perOver[idx] = (perOver[idx] ?? 0) + ball.runs + ball.extras;
+    if (ball.isWicket) {
+      wicketsByOver[idx] = (wicketsByOver[idx] ?? 0) + 1;
+    }
     if (idx > maxOverSeen) {
       maxOverSeen = idx;
     }
   }
 
-  if (!hasData) {
-    return [];
-  }
-
-  const series: number[] = [0];
+  const points: WormPoint[] = [{ xIdx: 0, runs: 0 }];
+  const wicketDots: WormPoint[] = [];
   let running = 0;
   for (let i = 0; i <= maxOverSeen; i += 1) {
     running += perOver[i] ?? 0;
-    series.push(running);
+    const pt = { xIdx: i + 1, runs: running };
+    points.push(pt);
+    const wCount = wicketsByOver[i] ?? 0;
+    if (wCount > 0) {
+      wicketDots.push(pt);
+    }
   }
-  return series;
+
+  return { points, wicketDots };
 }
 
 export function InningsWormSparkline({
@@ -49,91 +62,169 @@ export function InningsWormSparkline({
   totalOvers,
   currentInnings,
   battingTeam,
+  compact = false,
 }: InningsWormSparklineProps) {
   const { inn1, inn2, maxVal } = useMemo(() => {
     const s1 = buildCumulativeSeries(balls, 1, totalOvers);
     const s2 = buildCumulativeSeries(balls, 2, totalOvers);
-    const peak = Math.max(10, ...s1, ...s2);
+    const allRuns = [
+      ...s1.points.map((p) => p.runs),
+      ...s2.points.map((p) => p.runs),
+    ];
+    const peak = Math.max(20, ...allRuns);
     return { inn1: s1, inn2: s2, maxVal: peak };
   }, [balls, totalOvers]);
 
-  const width = 160;
-  const height = 40;
-  const padX = 4;
-  const padY = 4;
+  const width = 320;
+  const height = compact ? 28 : 46;
+  const padL = 6;
+  const padR = 6;
+  const padT = 5;
+  const padB = compact ? 4 : 13;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
 
-  const toPoints = (series: readonly number[]): string => {
-    if (series.length === 0) {
+  const toX = (xIdx: number) => padL + (xIdx / Math.max(1, totalOvers)) * plotW;
+  const toY = (runs: number) => padT + plotH - (runs / maxVal) * plotH;
+
+  const toPointsAttr = (pts: readonly WormPoint[]) =>
+    pts.map((p) => `${toX(p.xIdx).toFixed(1)},${toY(p.runs).toFixed(1)}`).join(" ");
+
+  const buildAreaPath = (pts: readonly WormPoint[]): string => {
+    if (pts.length < 2) {
       return "";
     }
-    return series
-      .map((val, idx) => {
-        const x = padX + (idx / Math.max(1, totalOvers)) * (width - padX * 2);
-        const y = height - padY - (val / maxVal) * (height - padY * 2);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
+    const base = padT + plotH;
+    const first = pts[0]!;
+    const last = pts[pts.length - 1]!;
+    const line = pts
+      .map((p, i) => `${i === 0 ? "M" : "L"}${toX(p.xIdx).toFixed(1)},${toY(p.runs).toFixed(1)}`)
       .join(" ");
+    return `${line} L${toX(last.xIdx).toFixed(1)},${base.toFixed(1)} L${toX(first.xIdx).toFixed(1)},${base.toFixed(1)} Z`;
   };
 
-  const activeSeries = currentInnings === 2 && inn2.length > 0 ? inn2 : inn1;
-  const lastVal = activeSeries.length > 0 ? activeSeries[activeSeries.length - 1]! : 0;
-  const lastX =
-    activeSeries.length > 0
-      ? padX + ((activeSeries.length - 1) / Math.max(1, totalOvers)) * (width - padX * 2)
-      : padX;
-  const lastY =
-    height - padY - (lastVal / maxVal) * (height - padY * 2);
+  const activeSeries =
+    currentInnings === 2 && inn2.points.length > 0 ? inn2 : inn1;
+  const lastPoint =
+    activeSeries.points.length > 0
+      ? activeSeries.points[activeSeries.points.length - 1]!
+      : null;
 
-  const activeColor =
-    battingTeam.toUpperCase() === "IND" ? "#0066FF" : "#F5B800";
+  const isInd = battingTeam.toUpperCase() === "IND";
+  const activeColor = isInd ? "#3B82F6" : "#F5B800";
+  const gradId = `worm-area-${isInd ? "ind" : "aus"}-${compact ? "m" : "d"}`;
 
   return (
-    <div className="flex flex-col items-center gap-1" aria-label="Innings momentum worm">
+    <div className="w-full" aria-label="Innings momentum worm">
       <svg
-        width={width}
-        height={height}
         viewBox={`0 0 ${width} ${height}`}
-        className="overflow-visible"
+        preserveAspectRatio="none"
+        className={`w-full overflow-visible ${compact ? "h-[28px]" : "h-[46px]"}`}
         role="img"
-        aria-label="Innings run progression sparkline"
+        aria-label="Innings run progression chart"
       >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={activeColor} stopOpacity="0.28" />
+            <stop offset="100%" stopColor={activeColor} stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+
         <line
-          x1={padX}
-          y1={height - padY}
-          x2={width - padX}
-          y2={height - padY}
+          x1={padL}
+          y1={padT + plotH * 0.5}
+          x2={width - padR}
+          y2={padT + plotH * 0.5}
+          stroke="rgba(255,255,255,0.12)"
+          strokeWidth="1"
+          strokeDasharray="3 3"
+        />
+        <line
+          x1={padL}
+          y1={padT + plotH}
+          x2={width - padR}
+          y2={padT + plotH}
           stroke="rgba(255,255,255,0.12)"
           strokeWidth="1"
         />
-        {inn1.length > 1 && (
+
+        {!compact &&
+          Array.from({ length: totalOvers }, (_, idx) => {
+            const x = toX(idx + 1);
+            return (
+              <g key={idx}>
+                <line
+                  x1={x}
+                  y1={padT}
+                  x2={x}
+                  y2={padT + plotH}
+                  stroke="rgba(255,255,255,0.06)"
+                  strokeWidth="1"
+                />
+                <text
+                  x={x}
+                  y={height - 1}
+                  textAnchor="middle"
+                  fill="#A1A1AA"
+                  fontSize="8.5"
+                  fontFamily="monospace"
+                >
+                  Ov {idx + 1}
+                </text>
+              </g>
+            );
+          })}
+
+        {activeSeries.points.length > 1 && (
+          <path d={buildAreaPath(activeSeries.points)} fill={`url(#${gradId})`} />
+        )}
+
+        {inn1.points.length > 1 && (
           <polyline
             fill="none"
-            stroke={currentInnings === 2 ? "rgba(243,246,250,0.38)" : activeColor}
-            strokeWidth="1.75"
+            stroke={currentInnings === 2 ? "#94A3B8" : activeColor}
+            strokeWidth={currentInnings === 2 ? "1.75" : "2.5"}
+            strokeDasharray={currentInnings === 2 ? "4 3" : undefined}
             strokeLinecap="round"
             strokeLinejoin="round"
-            points={toPoints(inn1)}
+            points={toPointsAttr(inn1.points)}
           />
         )}
-        {inn2.length > 1 && (
+
+        {inn2.points.length > 1 && (
           <polyline
             fill="none"
             stroke={activeColor}
-            strokeWidth="2"
+            strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
-            points={toPoints(inn2)}
+            points={toPointsAttr(inn2.points)}
           />
         )}
-        {activeSeries.length > 0 && (
-          <circle cx={lastX} cy={lastY} r="2.75" fill={activeColor} />
+
+        {activeSeries.wicketDots.map((pt, i) => (
+          <circle
+            key={`w-${pt.xIdx}-${i}`}
+            cx={toX(pt.xIdx)}
+            cy={toY(pt.runs)}
+            r="3"
+            fill="#E11D48"
+            stroke="#060709"
+            strokeWidth="1"
+          />
+        ))}
+
+        {lastPoint && (
+          <circle
+            cx={toX(lastPoint.xIdx)}
+            cy={toY(lastPoint.runs)}
+            r="3.2"
+            fill={activeColor}
+            stroke="#FFFFFF"
+            strokeWidth="1"
+          />
         )}
       </svg>
-      <div className="flex items-center gap-2 font-mono text-[9.5px] tracking-wider uppercase text-slate-400">
-        <span>WORM</span>
-        {inn1.length > 1 && <span className="text-slate-300">I1</span>}
-        {inn2.length > 1 && <span style={{ color: activeColor }}>I2</span>}
-      </div>
     </div>
   );
 }

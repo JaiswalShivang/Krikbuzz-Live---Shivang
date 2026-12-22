@@ -35,7 +35,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#090C10",
+  themeColor: "#060709",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -46,7 +47,7 @@ export default function RootLayout({
       lang="en"
       className={`${barlowCondensed.variable} ${jetbrainsMono.variable} ${plusJakartaSans.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full bg-[#090C10] font-sans text-[#F3F6FA]">
+      <body className="min-h-full bg-[#060709] font-sans text-[#F3F6FA]">
         {children}
       </body>
     </html>

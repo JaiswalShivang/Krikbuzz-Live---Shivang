@@ -37,7 +37,6 @@ interface Spectator {
 
 interface FielderSlot {
   readonly id: number;
-  readonly role: string;
   readonly normAngle: number;
   readonly normRadius: number;
 }
@@ -52,11 +51,9 @@ interface Particle {
   size: number;
   color: string;
   gravity: number;
-  isSpark: boolean;
 }
 
 interface BrokenStump {
-  ox: number;
   x: number;
   y: number;
   vx: number;
@@ -72,17 +69,36 @@ interface Point2D {
   readonly y: number;
 }
 
+interface TeamPalette {
+  readonly jersey: string;
+  readonly trim: string;
+  readonly helmet: string;
+  readonly pants: string;
+}
+
+interface CricketerPose {
+  readonly role: "bowler" | "striker" | "nonStriker" | "keeper" | "fielder";
+  readonly heightPx: number;
+  readonly stridePhase: number;
+  readonly batAngle: number;
+  readonly bowlArmAngle: number;
+  readonly armsRaised: boolean;
+  readonly diving: boolean;
+  readonly diveDir: number;
+  readonly activeHalo: boolean;
+}
+
 const DURATION_MS = 2350;
 const TAKEOVER_HOLD_MS = 1550;
 
 const FIELDER_SLOTS: readonly FielderSlot[] = [
-  { id: 0, role: "3RD", normAngle: -2.42, normRadius: 0.72 },
-  { id: 1, role: "PNT", normAngle: -1.62, normRadius: 0.56 },
-  { id: 2, role: "COV", normAngle: -0.92, normRadius: 0.62 },
-  { id: 3, role: "MOF", normAngle: -0.34, normRadius: 0.74 },
-  { id: 4, role: "MOW", normAngle: 0.96, normRadius: 0.68 },
-  { id: 5, role: "SQL", normAngle: 1.68, normRadius: 0.58 },
-  { id: 6, role: "FNL", normAngle: 2.38, normRadius: 0.74 },
+  { id: 0, normAngle: -2.42, normRadius: 0.72 },
+  { id: 1, normAngle: -1.62, normRadius: 0.56 },
+  { id: 2, normAngle: -0.94, normRadius: 0.63 },
+  { id: 3, normAngle: -0.34, normRadius: 0.75 },
+  { id: 4, normAngle: 0.36, normRadius: 0.72 },
+  { id: 5, normAngle: 1.02, normRadius: 0.65 },
+  { id: 6, normAngle: 1.72, normRadius: 0.58 },
 ];
 
 const PYRO_ANGLES: readonly number[] = [
@@ -111,15 +127,30 @@ function seededRand(seed: number): number {
   return x - Math.floor(x);
 }
 
-function getTeamColor(team: string): string {
+function getTeamPalette(team: string): TeamPalette {
   const upper = team.toUpperCase();
   if (upper === "IND") {
-    return "#0066FF";
+    return {
+      jersey: "#1D7AFC",
+      trim: "#38BDF8",
+      helmet: "#0F3D8A",
+      pants: "#164E9E",
+    };
   }
   if (upper === "AUS") {
-    return "#F5B800";
+    return {
+      jersey: "#FACC15",
+      trim: "#0A4D2B",
+      helmet: "#0A4D2B",
+      pants: "#14532D",
+    };
   }
-  return "#38BDF8";
+  return {
+    jersey: "#38BDF8",
+    trim: "#F8FAFC",
+    helmet: "#0F172A",
+    pants: "#1E293B",
+  };
 }
 
 function getLastName(fullName: string): string {
@@ -252,7 +283,7 @@ export class HawkEyeEngine {
   private readonly spectators: readonly Spectator[];
 
   private width = 640;
-  private height = 355;
+  private height = 328;
   private dpr = 1;
   private rafId: number | null = null;
   private destroyed = false;
@@ -416,13 +447,13 @@ export class HawkEyeEngine {
     const w = this.width;
     const h = this.height;
     const cx = w * 0.5;
-    const cy = h * 0.63;
-    const ovalRx = w * 0.495;
-    const ovalRy = h * 0.415;
-    const topY = cy - ovalRy * 0.36;
-    const bottomY = cy + ovalRy * 0.38;
-    const topHalfW = Math.max(20, w * 0.036);
-    const bottomHalfW = Math.max(34, w * 0.066);
+    const cy = h * 0.61;
+    const ovalRx = w * 0.49;
+    const ovalRy = h * 0.42;
+    const topY = cy - ovalRy * 0.38;
+    const bottomY = cy + ovalRy * 0.34;
+    const topHalfW = Math.max(22, w * 0.038);
+    const bottomHalfW = Math.max(36, w * 0.07);
     return { cx, cy, ovalRx, ovalRy, topY, bottomY, topHalfW, bottomHalfW };
   }
 
@@ -453,7 +484,6 @@ export class HawkEyeEngine {
           size: 1.8 + seededRand(i * 3.1) * 1.8,
           color: i % 3 === 0 ? "#FEF3C7" : "#F5B800",
           gravity: 110,
-          isSpark: true,
         });
       }
       return;
@@ -478,7 +508,6 @@ export class HawkEyeEngine {
             size: 1.8 + seededRand(i * 4.1) * 2.2,
             color: i % 4 === 0 ? "#FFFFFF" : i % 2 === 0 ? "#FBBF24" : "#F59E0B",
             gravity: 120,
-            isSpark: true,
           });
         }
       }
@@ -489,7 +518,7 @@ export class HawkEyeEngine {
       this.celebrationKind = "wicket";
       this.celebrationStartMs = now;
       const sx = g.cx;
-      const sy = g.bottomY - 6;
+      const sy = g.bottomY - 4;
       const isDirectTimber =
         ball.wicketType === "bowled" ||
         ball.wicketType === "lbw" ||
@@ -497,11 +526,11 @@ export class HawkEyeEngine {
 
       if (isDirectTimber) {
         this.brokenStumps = [
-          { ox: -6, x: -6, y: 0, vx: -58, vy: -95, angle: 0, vAngle: -8.5, height: 18, isBail: false },
-          { ox: 0, x: 0, y: 0, vx: 12, vy: -125, angle: 0, vAngle: 11.2, height: 18, isBail: false },
-          { ox: 6, x: 6, y: 0, vx: 64, vy: -82, angle: 0, vAngle: 7.8, height: 18, isBail: false },
-          { ox: -3, x: -3, y: -18, vx: -95, vy: -145, angle: 0, vAngle: -16, height: 7, isBail: true },
-          { ox: 3, x: 3, y: -18, vx: 98, vy: -152, angle: 0, vAngle: 17, height: 7, isBail: true },
+          { x: -6, y: 0, vx: -58, vy: -95, angle: 0, vAngle: -8.5, height: 18, isBail: false },
+          { x: 0, y: 0, vx: 12, vy: -125, angle: 0, vAngle: 11.2, height: 18, isBail: false },
+          { x: 6, y: 0, vx: 64, vy: -82, angle: 0, vAngle: 7.8, height: 18, isBail: false },
+          { x: -3, y: -18, vx: -95, vy: -145, angle: 0, vAngle: -16, height: 7, isBail: true },
+          { x: 3, y: -18, vx: 98, vy: -152, angle: 0, vAngle: 17, height: 7, isBail: true },
         ];
       }
 
@@ -518,7 +547,6 @@ export class HawkEyeEngine {
           size: 1.8 + seededRand(i * 3.7) * 1.8,
           color: i % 3 === 0 ? "#FCA5A5" : "#E11D48",
           gravity: 130,
-          isSpark: true,
         });
       }
     }
@@ -540,7 +568,7 @@ export class HawkEyeEngine {
       takeover = {
         id,
         kind: "WICKET",
-        headline: "WICKET",
+        headline: "WICKET!",
         subline: `${ball.batter.toUpperCase()} · ${modeLabel} b ${ball.bowler.toUpperCase()}`,
         metric: "OUT",
       };
@@ -549,7 +577,7 @@ export class HawkEyeEngine {
       takeover = {
         id,
         kind: "SIX",
-        headline: "MAXIMUM · 6",
+        headline: "MAXIMUM · SIX RUNS",
         subline: ball.commentary ?? `${ball.batter.toUpperCase()} CLEARS THE ROPE`,
         metric: `${meters} METRES`,
       };
@@ -705,16 +733,7 @@ export class HawkEyeEngine {
     w: number,
     h: number,
     now: number,
-  ): {
-    readonly cx: number;
-    readonly cy: number;
-    readonly ovalRx: number;
-    readonly ovalRy: number;
-    readonly topY: number;
-    readonly bottomY: number;
-    readonly topHalfW: number;
-    readonly bottomHalfW: number;
-  } {
+  ): ReturnType<HawkEyeEngine["getStadiumGeometry"]> {
     const g = this.getStadiumGeometry();
     const sky = ctx.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, "#05070A");
@@ -733,20 +752,6 @@ export class HawkEyeEngine {
       ctx.lineWidth = 1;
       ctx.fillStyle = tierColors[t]!;
       ctx.fill();
-      ctx.stroke();
-    }
-
-    for (let i = 0; i < 12; i += 1) {
-      const a = lerp(Math.PI * 1.02, Math.PI * 1.98, i / 11);
-      const x1 = g.cx + Math.cos(a) * g.ovalRx * 1.04;
-      const y1 = g.cy + Math.sin(a) * g.ovalRy * 1.05;
-      const x2 = g.cx + Math.cos(a) * g.ovalRx * 1.3;
-      const y2 = g.cy + Math.sin(a) * g.ovalRy * 1.34;
-      ctx.strokeStyle = "rgba(255,255,255,0.035)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
       ctx.stroke();
     }
 
@@ -825,7 +830,7 @@ export class HawkEyeEngine {
     ctx.fillStyle = turfLight;
     ctx.fillRect(0, 0, w, h);
 
-    ctx.strokeStyle = "rgba(255,255,255,0.2)";
+    ctx.strokeStyle = "rgba(255,255,255,0.22)";
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
@@ -842,14 +847,14 @@ export class HawkEyeEngine {
     if (this.celebrationKind === "wicket") {
       const spot = ctx.createRadialGradient(
         g.cx,
-        g.cy + 8,
+        g.cy + 4,
         Math.min(w, h) * 0.14,
         g.cx,
-        g.cy + 8,
+        g.cy + 4,
         g.ovalRx * 0.95,
       );
       spot.addColorStop(0, "rgba(0,0,0,0)");
-      spot.addColorStop(1, "rgba(4,6,10,0.62)");
+      spot.addColorStop(1, "rgba(4,6,10,0.58)");
       ctx.fillStyle = spot;
       ctx.fillRect(0, 0, w, h);
     }
@@ -869,8 +874,8 @@ export class HawkEyeEngine {
     ovalRy: number,
     now: number,
   ): void {
-    const batColor = getTeamColor(this.battingTeam);
-    const bowlColor = getTeamColor(this.bowlingTeam);
+    const batColor = getTeamPalette(this.battingTeam).jersey;
+    const bowlColor = getTeamPalette(this.bowlingTeam).jersey;
     const tSec = now * 0.001;
     const celebElapsed = (now - this.celebrationStartMs) * 0.001;
 
@@ -907,7 +912,7 @@ export class HawkEyeEngine {
             ? bowlColor
             : "#94A3B8";
 
-      ctx.globalAlpha = armsUp ? 0.96 : 0.64 + s.tier * 0.1;
+      ctx.globalAlpha = armsUp ? 0.96 : 0.66 + s.tier * 0.1;
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(x, y, s.size, 0, Math.PI * 2);
@@ -949,7 +954,7 @@ export class HawkEyeEngine {
     now: number,
   ): void {
     const t = now * 0.001;
-    let ringColor = "rgba(0,229,153,0.32)";
+    let ringColor = "rgba(0,229,153,0.34)";
     let lineWidth = 2.2;
 
     if (this.celebrationKind === "four") {
@@ -1014,17 +1019,17 @@ export class HawkEyeEngine {
     ctx.lineTo(g.cx - g.bottomHalfW, g.bottomY);
     ctx.closePath();
     const clayGrad = ctx.createLinearGradient(0, g.topY, 0, g.bottomY);
-    clayGrad.addColorStop(0, "rgba(182,152,114,0.46)");
-    clayGrad.addColorStop(0.5, "rgba(196,166,126,0.54)");
-    clayGrad.addColorStop(1, "rgba(170,140,102,0.5)");
+    clayGrad.addColorStop(0, "rgba(182,152,114,0.52)");
+    clayGrad.addColorStop(0.5, "rgba(202,172,132,0.62)");
+    clayGrad.addColorStop(1, "rgba(170,140,102,0.56)");
     ctx.fillStyle = clayGrad;
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.3)";
+    ctx.strokeStyle = "rgba(255,255,255,0.32)";
     ctx.lineWidth = 1;
     ctx.stroke();
 
     const zones: readonly { label: string; start: number; end: number; fill: string }[] = [
-      { label: "SHORT", start: 0.16, end: 0.42, fill: "rgba(15,23,42,0.18)" },
+      { label: "SHORT", start: 0.16, end: 0.42, fill: "rgba(15,23,42,0.16)" },
       { label: "GOOD", start: 0.42, end: 0.66, fill: "rgba(0,229,153,0.12)" },
       { label: "FULL", start: 0.66, end: 0.82, fill: "rgba(245,184,0,0.14)" },
       { label: "YORKER", start: 0.82, end: 0.94, fill: "rgba(225,29,72,0.18)" },
@@ -1051,17 +1056,17 @@ export class HawkEyeEngine {
       ctx.lineTo(g.cx + hw1, y1);
       ctx.stroke();
 
-      ctx.fillStyle = "rgba(255,255,255,0.52)";
-      ctx.font = "600 8.5px monospace";
+      ctx.fillStyle = "rgba(243,246,250,0.62)";
+      ctx.font = "700 8px monospace";
       ctx.textAlign = "right";
-      ctx.fillText(z.label, g.cx - hw1 - 8, (y1 + y2) * 0.5 + 3);
+      ctx.fillText(z.label, g.cx - hw2 - 14, (y1 + y2) * 0.5 + 3);
     }
 
     const popTopY = interpY(0.08);
     const popTopHW = interpHalfW(0.08) * 1.15;
     const popBotY = interpY(0.92);
     const popBotHW = interpHalfW(0.92) * 1.15;
-    ctx.strokeStyle = "rgba(255,255,255,0.58)";
+    ctx.strokeStyle = "rgba(255,255,255,0.62)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(g.cx - popTopHW, popTopY);
@@ -1073,10 +1078,11 @@ export class HawkEyeEngine {
     const ball = this.activeBall;
     const isBroken = this.brokenStumps.length > 0;
     this.drawStumpsWireframe(ctx, g.cx, g.topY + 2, 11, false);
-    this.drawStumpsWireframe(ctx, g.cx, g.bottomY - 2, 17, isBroken);
 
-    const batColor = getTeamColor(this.battingTeam);
-    const bowlColor = getTeamColor(this.bowlingTeam);
+    const batPalette = getTeamPalette(this.battingTeam);
+    const bowlPalette = getTeamPalette(this.bowlingTeam);
+    const scale = clamp(h / 328, 0.72, 1.08);
+
     const runUpT = ball ? easeInOutQuad(clamp(progress / 0.22, 0, 1)) : 0;
     const shotAngle = ball ? deriveShotAngle(ball) : 0;
     const hasShot = Boolean(ball && !ball.isWicket && ball.runs > 0);
@@ -1096,90 +1102,134 @@ export class HawkEyeEngine {
       let fx = baseX;
       let fy = baseY;
       let diving = false;
+      let diveDir = 1;
+      let sprinting = false;
+      const isLead = chaseIds[0] === slot.id;
 
       if (ball && chaseIds.includes(slot.id)) {
         const sprintT = easeOutCubic(clamp((progress - 0.28) / 0.32, 0, 1));
         const interceptRatio =
           ball.runs === 6 ? 0.94 : ball.runs === 4 ? 0.88 : 0.82;
         const ix = lerp(g.cx, targetEnd.x, interceptRatio);
-        const iy = lerp(g.bottomY - 12, targetEnd.y, interceptRatio);
-        const pull = slot.id === chaseIds[0] ? 0.88 : 0.45;
+        const iy = lerp(g.bottomY - 8, targetEnd.y, interceptRatio);
+        const pull = isLead ? 0.9 : 0.48;
         fx = lerp(baseX, ix, sprintT * pull);
         fy = lerp(baseY, iy, sprintT * pull);
-        if (ball.runs === 4 && slot.id === chaseIds[0] && progress > 0.45 && progress < 0.72) {
+        sprinting = progress > 0.28 && progress < 0.65;
+        if (ball.runs === 4 && isLead && progress > 0.44 && progress < 0.72) {
           diving = true;
+          diveDir = fx >= baseX ? 1 : -1;
         }
       }
 
-      if (diving) {
-        ctx.strokeStyle = "rgba(255,255,255,0.28)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(lerp(baseX, fx, 0.7), lerp(baseY, fy, 0.7));
-        ctx.lineTo(fx, fy);
-        ctx.stroke();
-      }
-      this.drawTacticalPlayer(ctx, fx, fy, bowlColor, false, slot.role, 6.2);
+      this.drawCricketer(ctx, fx, fy, bowlPalette, {
+        role: "fielder",
+        heightPx: 20 * scale,
+        stridePhase: sprinting ? progress * 26 : 0,
+        batAngle: 0,
+        bowlArmAngle: 0,
+        armsRaised: this.celebrationKind === "wicket" && progress > 0.38,
+        diving,
+        diveDir,
+        activeHalo: Boolean(ball && isLead && hasShot && progress > 0.26),
+      });
     }
 
-    const bowlerX = g.cx - g.topHalfW * 0.48;
-    const bowlerY = lerp(g.topY - 24, g.topY + 4, runUpT);
-    this.drawTacticalPlayer(
-      ctx,
-      bowlerX,
-      bowlerY,
-      bowlColor,
-      false,
-      ball ? getLastName(ball.bowler).slice(0, 10) : "BOWLER",
-      7,
-      "above",
-    );
+    const bowlerX = g.cx - g.topHalfW * 0.5;
+    const bowlerY = lerp(g.topY - 18, g.topY + 6, runUpT);
+    const bowlArmAngle =
+      ball && progress < 0.26
+        ? lerp(-2.2, 0.9, clamp(progress / 0.22, 0, 1))
+        : -0.3;
+    this.drawCricketer(ctx, bowlerX, bowlerY, bowlPalette, {
+      role: "bowler",
+      heightPx: 24 * scale,
+      stridePhase: ball && progress < 0.22 ? progress * 34 : 0,
+      batAngle: 0,
+      bowlArmAngle,
+      armsRaised: this.celebrationKind === "wicket" && progress > 0.32,
+      diving: false,
+      diveDir: 1,
+      activeHalo: false,
+    });
 
-    const nonStrikerX = g.cx + g.topHalfW * 0.78;
-    const nonStrikerY = lerp(g.topY + 8, g.bottomY - 18, swapT);
-    this.drawTacticalPlayer(ctx, nonStrikerX, nonStrikerY, batColor, true, "", 6.2, "below");
+    const nonStrikerX = g.cx + g.topHalfW * 0.92;
+    const nonStrikerY = lerp(g.topY + 12, g.bottomY - 16, swapT);
+    this.drawCricketer(ctx, nonStrikerX, nonStrikerY, batPalette, {
+      role: "nonStriker",
+      heightPx: 23 * scale,
+      stridePhase: isRunSwap && progress > 0.34 && progress < 0.86 ? progress * 24 : 0,
+      batAngle: 0.45,
+      bowlArmAngle: 0,
+      armsRaised: false,
+      diving: false,
+      diveDir: 1,
+      activeHalo: false,
+    });
 
-    const strikerX = lerp(g.cx - 4, g.cx + 4, swapT);
-    const strikerY = lerp(g.bottomY - 14, g.topY + 12, swapT);
-    this.drawTacticalPlayer(
-      ctx,
-      strikerX,
-      strikerY,
-      batColor,
-      true,
-      ball ? getLastName(ball.batter).slice(0, 10) : "BATTER",
-      7.4,
-      "left",
-    );
+    this.drawStumpsWireframe(ctx, g.cx, g.bottomY + 2, 17, isBroken);
 
-    const keeperOffset =
-      ball?.isWicket && ball.wicketType === "caught"
-        ? Math.sin(clamp((progress - 0.26) / 0.16, 0, 1) * Math.PI) * 16
-        : ball?.extraType === "WD"
-          ? 18
-          : 0;
-    this.drawTacticalPlayer(
-      ctx,
-      g.cx + keeperOffset,
-      Math.min(h - 14, g.bottomY + 17),
-      bowlColor,
-      false,
-      "WK",
-      6.2,
-      "right",
-    );
+    const strikerX = lerp(g.cx - 8, g.cx + 8, swapT);
+    const strikerY = lerp(g.bottomY - 4, g.topY + 16, swapT);
+    let batAngle = -0.35;
+    if (ball && progress >= 0.2 && progress <= 0.46) {
+      const swingT = easeOutCubic(clamp((progress - 0.2) / 0.16, 0, 1));
+      if (ball.runs === 6) {
+        batAngle = lerp(-1.1, 1.35, swingT);
+      } else if (ball.runs === 4 || ball.runs >= 1) {
+        batAngle = lerp(-0.85, 0.95, swingT);
+      } else if (ball.isWicket) {
+        batAngle = lerp(-0.4, -1.15, swingT);
+      } else {
+        batAngle = lerp(-0.35, 0.25, swingT);
+      }
+    }
+    this.drawCricketer(ctx, strikerX, strikerY, batPalette, {
+      role: "striker",
+      heightPx: 26 * scale,
+      stridePhase: isRunSwap && progress > 0.34 && progress < 0.86 ? progress * 24 + 1.5 : 0,
+      batAngle,
+      bowlArmAngle: 0,
+      armsRaised: false,
+      diving: false,
+      diveDir: 1,
+      activeHalo: false,
+    });
 
-    if (ball && progress >= 0.2 && progress <= 0.42 && !ball.extraType) {
-      const swingT = easeOutCubic(clamp((progress - 0.2) / 0.14, 0, 1));
-      const arcStart = shotAngle - 1.3;
-      const arcEnd = lerp(arcStart, shotAngle + 0.7, swingT);
+    if (ball && progress >= 0.22 && progress <= 0.4 && !ball.extraType && ball.runs > 0) {
+      const swingT = easeOutCubic(clamp((progress - 0.22) / 0.14, 0, 1));
+      const arcStart = shotAngle - 1.15;
+      const arcEnd = lerp(arcStart, shotAngle + 0.65, swingT);
       ctx.strokeStyle =
-        ball.runs >= 4 ? "rgba(245,184,0,0.85)" : "rgba(243,246,250,0.75)";
-      ctx.lineWidth = 2;
+        ball.runs >= 4 ? "rgba(250,204,21,0.85)" : "rgba(243,246,250,0.68)";
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(strikerX, strikerY, 16, arcStart - Math.PI / 2, arcEnd - Math.PI / 2);
+      ctx.arc(strikerX, strikerY - 8 * scale, 18 * scale, arcStart - Math.PI / 2, arcEnd - Math.PI / 2);
       ctx.stroke();
     }
+
+    const isKeeperDive = Boolean(
+      ball?.isWicket && (ball.wicketType === "caught" || ball.wicketType === "caught behind"),
+    );
+    const keeperX =
+      g.cx +
+      (isKeeperDive
+        ? Math.sin(clamp((progress - 0.26) / 0.18, 0, 1) * Math.PI) * 20
+        : ball?.extraType === "WD"
+          ? 20
+          : 0);
+    const keeperY = Math.min(h - 14, g.bottomY + 28);
+    this.drawCricketer(ctx, keeperX, keeperY, bowlPalette, {
+      role: "keeper",
+      heightPx: 23 * scale,
+      stridePhase: 0,
+      batAngle: 0,
+      bowlArmAngle: 0,
+      armsRaised: this.celebrationKind === "wicket" && progress > 0.36,
+      diving: isKeeperDive && progress > 0.28 && progress < 0.46,
+      diveDir: 1,
+      activeHalo: false,
+    });
 
     if (ball) {
       this.drawBallJourney(
@@ -1188,13 +1238,157 @@ export class HawkEyeEngine {
         ball,
         progress,
         now,
-        { x: bowlerX, y: bowlerY },
+        { x: bowlerX + 4, y: bowlerY - 14 * scale },
         targetEnd,
         chaseIds[0] ?? null,
+        keeperY,
       );
     }
 
     this.drawParticles(ctx);
+  }
+
+  private drawCricketer(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    footY: number,
+    palette: TeamPalette,
+    pose: CricketerPose,
+  ): void {
+    const h = pose.heightPx;
+    const headR = h * 0.165;
+    const torsoH = h * 0.34;
+    const legH = h * 0.33;
+    const torsoW = h * 0.34;
+
+    ctx.save();
+    ctx.translate(x, footY);
+
+    ctx.fillStyle = "rgba(0,0,0,0.48)";
+    ctx.beginPath();
+    ctx.ellipse(0, 1, h * 0.36, h * 0.13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (pose.activeHalo) {
+      ctx.strokeStyle = "rgba(255,255,255,0.82)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, h * 0.56, h * 0.23, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (pose.diving) {
+      ctx.translate(0, -h * 0.24);
+      ctx.rotate(pose.diveDir * 1.15);
+    }
+
+    const crouch = pose.role === "keeper" ? h * 0.1 : 0;
+    const stride = Math.sin(pose.stridePhase) * h * 0.15;
+    const hipY = -legH + crouch;
+    const shoulderY = hipY - torsoH;
+    const headY = shoulderY - headR * 0.9;
+
+    ctx.strokeStyle = palette.pants;
+    ctx.lineWidth = Math.max(2.4, h * 0.135);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-torsoW * 0.26, hipY);
+    ctx.lineTo(-torsoW * 0.3 - stride * 0.55, -1);
+    ctx.moveTo(torsoW * 0.26, hipY);
+    ctx.lineTo(torsoW * 0.3 + stride * 0.55, -1);
+    ctx.stroke();
+
+    ctx.fillStyle = "#F8FAFC";
+    ctx.beginPath();
+    ctx.arc(-torsoW * 0.3 - stride * 0.55, -1, 1.8, 0, Math.PI * 2);
+    ctx.arc(torsoW * 0.3 + stride * 0.55, -1, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = palette.jersey;
+    ctx.beginPath();
+    ctx.moveTo(-torsoW * 0.55, shoulderY + 1);
+    ctx.lineTo(torsoW * 0.55, shoulderY + 1);
+    ctx.lineTo(torsoW * 0.38, hipY + 1);
+    ctx.lineTo(-torsoW * 0.38, hipY + 1);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = palette.trim;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-torsoW * 0.52, shoulderY + 1.5);
+    ctx.lineTo(torsoW * 0.52, shoulderY + 1.5);
+    ctx.stroke();
+
+    if (pose.armsRaised) {
+      ctx.strokeStyle = palette.jersey;
+      ctx.lineWidth = Math.max(2, h * 0.11);
+      ctx.beginPath();
+      ctx.moveTo(-torsoW * 0.48, shoulderY + 2);
+      ctx.lineTo(-torsoW * 0.85, headY - 4);
+      ctx.moveTo(torsoW * 0.48, shoulderY + 2);
+      ctx.lineTo(torsoW * 0.85, headY - 4);
+      ctx.stroke();
+    } else if (pose.role === "bowler") {
+      ctx.save();
+      ctx.translate(torsoW * 0.46, shoulderY + 2);
+      ctx.rotate(pose.bowlArmAngle);
+      ctx.strokeStyle = palette.jersey;
+      ctx.lineWidth = Math.max(2, h * 0.11);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -h * 0.3);
+      ctx.stroke();
+      ctx.restore();
+    } else if (pose.role === "keeper") {
+      ctx.strokeStyle = palette.jersey;
+      ctx.lineWidth = Math.max(2, h * 0.11);
+      ctx.beginPath();
+      ctx.moveTo(-torsoW * 0.5, shoulderY + 3);
+      ctx.lineTo(-torsoW * 0.88, hipY);
+      ctx.moveTo(torsoW * 0.5, shoulderY + 3);
+      ctx.lineTo(torsoW * 0.88, hipY);
+      ctx.stroke();
+      ctx.fillStyle = "#F4F4F6";
+      ctx.beginPath();
+      ctx.arc(-torsoW * 0.9, hipY, 2.7, 0, Math.PI * 2);
+      ctx.arc(torsoW * 0.9, hipY, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pose.role === "striker" || pose.role === "nonStriker") {
+      ctx.save();
+      ctx.translate(torsoW * 0.25, hipY - torsoH * 0.2);
+      ctx.rotate(pose.batAngle);
+      ctx.strokeStyle = "#5C3D24";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, h * 0.2);
+      ctx.stroke();
+      ctx.fillStyle = "#E2C08D";
+      ctx.fillRect(-2.1, h * 0.18, 4.2, h * 0.44);
+      ctx.restore();
+    }
+
+    ctx.fillStyle = "#E8C39E";
+    ctx.beginPath();
+    ctx.arc(0, headY, headR * 0.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = palette.helmet;
+    ctx.beginPath();
+    ctx.arc(0, headY - headR * 0.15, headR * 1.05, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    if (pose.role === "striker" || pose.role === "nonStriker" || pose.role === "keeper") {
+      ctx.strokeStyle = "#E2E8F0";
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(-headR * 0.7, headY + headR * 0.25);
+      ctx.lineTo(headR * 0.7, headY + headR * 0.25);
+      ctx.stroke();
+    }
+
+    ctx.restore();
   }
 
   private computeBallTargetPoint(
@@ -1224,7 +1418,7 @@ export class HawkEyeEngine {
     if (ball.extraType === "WD") {
       return { x: g.cx + g.bottomHalfW * 1.4, y: g.bottomY + 12 };
     }
-    return { x: g.cx + 8, y: g.bottomY - 12 };
+    return { x: g.cx + 8, y: g.bottomY - 6 };
   }
 
   private pickChasingFielders(
@@ -1239,61 +1433,6 @@ export class HawkEyeEngine {
     });
     scored.sort((a, b) => a.dist - b.dist);
     return scored.slice(0, count).map((entry) => entry.id);
-  }
-
-  private drawTacticalPlayer(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    ringColor: string,
-    isBatter: boolean,
-    label: string,
-    radius: number,
-    labelPos: "below" | "above" | "left" | "right" = "below",
-  ): void {
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
-    ctx.beginPath();
-    ctx.ellipse(x, y + radius * 0.65, radius * 1.05, radius * 0.48, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#090D14";
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = ringColor;
-    ctx.lineWidth = isBatter ? 2.2 : 1.8;
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.fillStyle = isBatter ? "#FFFFFF" : ringColor;
-    ctx.beginPath();
-    ctx.arc(x, y, radius * 0.36, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (label) {
-      ctx.font = "700 8px monospace";
-      const textW = ctx.measureText(label).width;
-      const padX = 4;
-      let lx = x;
-      let ly = y + radius + 9;
-      if (labelPos === "above") {
-        ly = y - radius - 5;
-      } else if (labelPos === "left") {
-        lx = x - radius - textW * 0.5 - padX - 4;
-        ly = y + 3;
-      } else if (labelPos === "right") {
-        lx = x + radius + textW * 0.5 + padX + 4;
-        ly = y + 3;
-      }
-
-      ctx.fillStyle = "rgba(6,7,9,0.78)";
-      ctx.fillRect(lx - textW * 0.5 - padX, ly - 8, textW + padX * 2, 10.5);
-      ctx.fillStyle = "rgba(243,246,250,0.9)";
-      ctx.textAlign = "center";
-      ctx.fillText(label, lx, ly);
-    }
   }
 
   private drawStumpsWireframe(
@@ -1325,7 +1464,7 @@ export class HawkEyeEngine {
     }
 
     const offsets = [-4.5, 0, 4.5];
-    ctx.strokeStyle = "rgba(243,246,250,0.85)";
+    ctx.strokeStyle = "rgba(243,246,250,0.88)";
     ctx.lineWidth = 1.4;
     for (const ox of offsets) {
       ctx.beginPath();
@@ -1350,6 +1489,7 @@ export class HawkEyeEngine {
     release: Point2D,
     targetEnd: Point2D,
     leadFielderId: number | null,
+    keeperY: number,
   ): void {
     const zone = deriveLengthZone(ball);
     const bounceY = lerp(g.topY, g.bottomY, zone.ratio);
@@ -1361,7 +1501,7 @@ export class HawkEyeEngine {
           : ((ball.seq % 5) - 2) * 5;
     const bounceX = g.cx + seamOffset * 0.4;
     const impactX = ball.isWicket ? g.cx : g.cx + seamOffset * 0.25;
-    const impactY = g.bottomY - 12;
+    const impactY = g.bottomY - 6;
 
     const pitchT = clamp((progress - 0.08) / 0.16, 0, 1);
     const seamT = clamp((progress - 0.24) / 0.07, 0, 1);
@@ -1378,8 +1518,8 @@ export class HawkEyeEngine {
     if (pitchT > 0) {
       const px = lerp(release.x, bounceX, pitchT);
       const py = lerp(release.y, bounceY, pitchT) - Math.sin(pitchT * Math.PI) * 14;
-      ctx.strokeStyle = "rgba(255,255,255,0.85)";
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = "rgba(255,255,255,0.88)";
+      ctx.lineWidth = 1.9;
       ctx.beginPath();
       ctx.moveTo(release.x, release.y);
       ctx.quadraticCurveTo(
@@ -1430,7 +1570,7 @@ export class HawkEyeEngine {
       const isSix = ball.runs === 6;
       const groundX = lerp(impactX, targetEnd.x, ease);
       const groundY = lerp(impactY, targetEnd.y, ease);
-      const arcLift = isSix ? Math.sin(ease * Math.PI) * 78 : 0;
+      const arcLift = isSix ? Math.sin(ease * Math.PI) * 76 : 0;
       const ballY = groundY - arcLift;
 
       if (isSix) {
@@ -1471,11 +1611,10 @@ export class HawkEyeEngine {
 
       if (ball.runs >= 1 && ball.runs <= 3 && progress > 0.58 && leadFielderId !== null) {
         const retT = easeOutCubic(clamp((progress - 0.58) / 0.24, 0, 1));
-        const keeperY = Math.min(this.height - 10, g.bottomY + 16);
         const rx = lerp(targetEnd.x, g.cx, retT);
-        const ry = lerp(targetEnd.y, keeperY, retT);
-        ctx.strokeStyle = "rgba(0,229,153,0.75)";
-        ctx.lineWidth = 1.4;
+        const ry = lerp(targetEnd.y, keeperY - 8, retT);
+        ctx.strokeStyle = "rgba(0,229,153,0.78)";
+        ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
         ctx.moveTo(targetEnd.x, targetEnd.y);
@@ -1536,7 +1675,7 @@ export class HawkEyeEngine {
       ctx.stroke();
     }
 
-    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.fillStyle = "rgba(255,255,255,0.52)";
     ctx.font = "600 9px monospace";
     ctx.textAlign = "left";
     ctx.fillText("30 YD", cx + radius * 0.54 + 4, cy - 4);

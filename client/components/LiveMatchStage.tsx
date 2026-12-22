@@ -301,7 +301,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
       {showCanvas && (
         <div
           className={`relative w-full bg-[#060709] ${
-            isDesktop ? "h-[330px] xl:h-[355px]" : "aspect-[16/10]"
+            isDesktop ? "h-[328px]" : "aspect-[16/10]"
           }`}
         >
           <canvas
@@ -317,43 +317,47 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
           {takeover && (
             <div
               key={takeover.id}
-              className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center overflow-hidden"
+              className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
             >
               {takeover.kind === "WICKET" && (
-                <div className="kinetic-wicket-flash absolute inset-0 bg-[#E11D48]" />
+                <div className="kinetic-wicket-flash absolute inset-0 bg-[#E11D48]/35" />
               )}
               {takeover.kind === "SIX" && (
-                <div className="floodlight-sweep absolute -inset-y-10 w-1/2 bg-gradient-to-r from-transparent via-[#F5B800]/25 to-transparent" />
+                <div className="floodlight-sweep absolute -inset-y-10 w-1/2 bg-gradient-to-r from-transparent via-[#F5B800]/22 to-transparent" />
               )}
               {takeover.kind === "FOUR" && (
-                <div className="speed-line-slice absolute right-0 bottom-5 left-0 h-0.5 bg-gradient-to-r from-transparent via-[#F5B800] to-transparent" />
+                <div className="speed-line-slice absolute right-0 bottom-0 left-0 h-0.5 bg-gradient-to-r from-transparent via-[#F5B800] to-transparent" />
               )}
 
-              <div className="kinetic-slam relative flex w-full max-w-[92%] flex-col items-center px-4 text-center">
-                {takeover.metric && (
-                  <span
-                    className={`mb-1 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.22em] uppercase ${
-                      takeover.kind === "WICKET"
-                        ? "bg-[#E11D48] text-white"
-                        : "bg-[#F5B800] text-[#060709]"
-                    }`}
-                  >
-                    {takeover.metric}
-                  </span>
-                )}
-                <div
-                  className={`font-display text-4xl font-extrabold italic tracking-tight uppercase sm:text-5xl ${
-                    takeover.kind === "WICKET"
-                      ? "text-white drop-shadow-[0_4px_24px_rgba(225,29,72,0.85)]"
-                      : takeover.kind === "OVER"
-                        ? "text-[#F3F6FA]"
-                        : "text-[#F5B800] drop-shadow-[0_4px_24px_rgba(245,184,0,0.6)]"
-                  }`}
-                >
-                  {takeover.headline}
-                </div>
-                <div className="mt-1.5 max-w-full border border-white/15 bg-[#060709]/92 px-3 py-1 font-mono text-[10.5px] font-semibold tracking-wider text-white sm:whitespace-nowrap sm:text-[11px]">
-                  {takeover.subline}
+              <div className="absolute inset-x-3 bottom-2.5 flex max-h-[62px] items-center justify-between gap-3 border border-white/15 bg-[#060709]/92 px-3 py-2 backdrop-blur-sm">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {takeover.metric && (
+                    <span
+                      className={`shrink-0 px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.18em] uppercase ${
+                        takeover.kind === "WICKET"
+                          ? "bg-[#E11D48] text-white"
+                          : "bg-[#F5B800] text-[#060709]"
+                      }`}
+                    >
+                      {takeover.metric}
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <div
+                      className={`font-display text-xl font-extrabold italic leading-none tracking-tight uppercase sm:text-2xl ${
+                        takeover.kind === "WICKET"
+                          ? "text-white"
+                          : takeover.kind === "OVER"
+                            ? "text-[#F3F6FA]"
+                            : "text-[#F5B800]"
+                      }`}
+                    >
+                      {takeover.headline}
+                    </div>
+                    <div className="mt-0.5 truncate font-mono text-[10px] font-medium tracking-wide text-zinc-200 sm:text-[11px]">
+                      {takeover.subline}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

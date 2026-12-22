@@ -100,7 +100,7 @@ export function FanChatPanel() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-260px)] min-h-[320px] max-h-[600px] flex-col overflow-hidden bg-[#0B0E14] lg:h-full lg:min-h-0 lg:max-h-none">
+    <div className="flex h-[calc(100dvh-225px)] min-h-[340px] flex-col overflow-hidden bg-[#0B0E14] lg:h-full lg:min-h-0 lg:max-h-none">
       <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
         <h3 className="font-mono text-xs font-semibold tracking-wider uppercase text-[#F3F6FA]">
           Fan Chat

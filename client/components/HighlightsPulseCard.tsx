@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
-import { Activity, Sparkles } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import { deriveOverSummaries } from "@/lib/scorecardStats";
 
 export function HighlightsPulseCard() {
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const view = useActiveMatchView();
   const { inningsSummaries, balls, scorecard, totalOvers } = view;
 
@@ -21,127 +22,93 @@ export function HighlightsPulseCard() {
 
   const pulseMetrics = useMemo(() => {
     const innBalls = balls.filter((b) => b.innings === activeInnings);
-    const boundaries = innBalls.filter((b) => b.runs === 4 || b.runs === 6).length;
     const fours = innBalls.filter((b) => b.runs === 4).length;
     const sixes = innBalls.filter((b) => b.runs === 6).length;
     const dots = innBalls.filter(
       (b) => b.isLegal && b.runs === 0 && b.extras === 0 && !b.isWicket,
     ).length;
-    const recentOvers = deriveOverSummaries(
-      balls,
-      activeInnings,
-      maxOvers,
-    ).slice(-2);
-    return { boundaries, fours, sixes, dots, recentOvers };
+    const overs = deriveOverSummaries(balls, activeInnings, maxOvers);
+    const lastOver = overs.length > 0 ? overs[overs.length - 1]! : null;
+    return { fours, sixes, dots, lastOver };
   }, [balls, activeInnings, maxOvers]);
 
-  if (latestSummary) {
-    return (
-      <article className="flex h-full flex-col bg-[#0B0E14] p-3.5">
-        <div className="mb-2.5 flex items-center justify-between border-b border-white/[0.06] pb-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
-              <Sparkles className="h-3.5 w-3.5" />
-            </span>
-            <h2 className="text-xs font-semibold tracking-wide text-[#F3F6FA]">
-              Innings {latestSummary.innings} Highlights
-            </h2>
-          </div>
-          <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-slate-400">
-            AI Summary
-          </span>
-        </div>
-        <ul className="slim-scroll flex-1 space-y-2 overflow-y-auto text-[12.5px] leading-snug text-slate-200">
-          {latestSummary.highlights.slice(0, 3).map((bullet, idx) => (
-            <li key={idx} className="flex gap-2.5">
-              <span className="mt-0.5 shrink-0 font-mono text-[11px] font-bold tabular-nums text-[#FBBF24]">
-                0{idx + 1}
-              </span>
-              <span>{bullet}</span>
-            </li>
-          ))}
-        </ul>
-      </article>
-    );
-  }
-
   return (
-    <article className="flex h-full flex-col bg-[#0B0E14] p-3.5">
-      <div className="mb-2.5 flex items-center justify-between border-b border-white/[0.06] pb-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#00E599]/12 text-[#00E599]">
-            <Activity className="h-3.5 w-3.5" />
-          </span>
-          <h2 className="text-xs font-semibold tracking-wide text-[#F3F6FA]">
-            Match Pulse
-          </h2>
-        </div>
-        <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-slate-400">
-          Live Stats
-        </span>
-      </div>
-
-      <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-2.5 py-2">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+    <div className="shrink-0 border-b border-white/[0.08] bg-[#0A0D12]">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2 px-3 py-2 text-xs sm:flex sm:items-center sm:justify-between sm:gap-4 sm:px-4">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-zinc-400">
             Boundaries
-          </div>
-          <div className="mt-0.5 font-mono text-lg font-bold leading-none tabular-nums text-[#FBBF24]">
-            {pulseMetrics.boundaries}
-          </div>
-          <div className="mt-1 font-mono text-[10px] tabular-nums text-slate-400">
+          </span>
+          <span className="font-mono text-[11.5px] font-bold tabular-nums text-[#F5B800]">
             {pulseMetrics.fours}×4 · {pulseMetrics.sixes}×6
-          </div>
+          </span>
         </div>
 
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-2.5 py-2">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-zinc-400">
             Dot Balls
-          </div>
-          <div className="mt-0.5 font-mono text-lg font-bold leading-none tabular-nums text-[#F3F6FA]">
+          </span>
+          <span className="font-mono text-[11.5px] font-bold tabular-nums text-[#F3F6FA]">
             {pulseMetrics.dots}
-          </div>
-          <div className="mt-1 text-[10px] text-slate-400">Pressure</div>
+          </span>
         </div>
 
-        <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-2.5 py-2">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-zinc-400">
             Run Rate
-          </div>
-          <div className="mt-0.5 font-mono text-lg font-bold leading-none tabular-nums text-[#00E599]">
-            {(scorecard?.runRate ?? 0).toFixed(1)}
-          </div>
-          <div className="mt-1 text-[10px] text-slate-400">
-            Inns {activeInnings}
-          </div>
+          </span>
+          <span className="font-mono text-[11.5px] font-bold tabular-nums text-[#00E599]">
+            {(scorecard?.runRate ?? 0).toFixed(2)}
+          </span>
+        </div>
+
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-zinc-400">
+            Last Over
+          </span>
+          <span className="truncate font-mono text-[11.5px] font-bold tabular-nums text-zinc-200">
+            {pulseMetrics.lastOver
+              ? `${pulseMetrics.lastOver.runs} runs · ${pulseMetrics.lastOver.wickets} wkt`
+              : "—"}
+          </span>
         </div>
       </div>
 
-      <div className="mt-3 space-y-1.5">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-          Last 2 Overs
+      {latestSummary && (
+        <div className="border-t border-white/[0.06]">
+          <button
+            type="button"
+            onClick={() => setSummaryOpen((prev) => !prev)}
+            aria-expanded={summaryOpen}
+            className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[11px] font-semibold text-[#F5B800] transition hover:bg-white/[0.03] cursor-pointer sm:px-4"
+          >
+            <span className="flex items-center gap-1.5">
+              <Sparkles className="h-3 w-3 shrink-0" />
+              <span>
+                Innings {latestSummary.innings} AI Summary (3 Highlights)
+              </span>
+            </span>
+            {summaryOpen ? (
+              <ChevronUp className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            )}
+          </button>
+
+          {summaryOpen && (
+            <ul className="space-y-1 border-t border-white/[0.05] px-3 py-2 text-xs text-zinc-200 sm:px-4">
+              {latestSummary.highlights.slice(0, 3).map((bullet, idx) => (
+                <li key={idx} className="flex items-baseline gap-2">
+                  <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-[#F5B800]">
+                    0{idx + 1}
+                  </span>
+                  <span className="min-w-0 leading-snug">{bullet}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        {pulseMetrics.recentOvers.length === 0 ? (
-          <p className="text-xs text-slate-400">
-            Summary unlocks as soon as the first over is underway.
-          </p>
-        ) : (
-          pulseMetrics.recentOvers.map((over) => (
-            <div
-              key={`${over.innings}-${over.over}`}
-              className="flex items-center justify-between rounded-lg border border-white/[0.05] bg-white/[0.025] px-2.5 py-1.5 text-xs"
-            >
-              <span className="font-medium text-slate-300">
-                Over{" "}
-                <span className="font-mono tabular-nums">{over.over + 1}</span>
-              </span>
-              <span className="font-mono tabular-nums text-slate-200">
-                {over.runs} runs · {over.wickets} wkt
-              </span>
-            </div>
-          ))
-        )}
-      </div>
-    </article>
+      )}
+    </div>
   );
 }

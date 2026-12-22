@@ -123,13 +123,13 @@ export function TopBar({
   const userInitial = user?.name.trim().charAt(0).toUpperCase() ?? "";
 
   return (
-    <header className="sticky top-0 z-30 h-12 w-full border-b border-white/[0.08] bg-[#060709]/95 backdrop-blur-md sm:h-14">
+    <header className="sticky top-0 z-30 w-full border-b border-white/[0.08] bg-[#060709]/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div
         className="h-[2px] w-full transition-colors duration-300"
         style={{ backgroundColor: topHairlineColor }}
         aria-hidden="true"
       />
-      <div className="mx-auto flex h-[calc(100%-2px)] w-full max-w-[1480px] items-center justify-between gap-2 px-3 sm:px-5">
+      <div className="mx-auto flex h-12 w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-4">
         <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
           <div className="flex shrink-0 items-baseline gap-1 font-display text-lg font-extrabold tracking-tight sm:text-2xl">
             <span className="text-[#F3F6FA]">KRIKBUZZ</span>
@@ -159,17 +159,17 @@ export function TopBar({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={onToggleAudio}
             aria-pressed={audioEnabled}
             aria-label="Audio Commentary"
             title="Audio Commentary"
-            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] lg:h-8 lg:w-8 xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
               audioEnabled
                 ? "border-[#00E599]/45 bg-[#00E599]/12 text-[#00E599] shadow-[0_0_16px_-6px_rgba(0,229,153,0.65)]"
-                : "border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white"
+                : "border-white/[0.1] bg-[#0B0E14] text-zinc-300 hover:bg-white/[0.08] hover:text-white"
             }`}
           >
             {audioEnabled ? (

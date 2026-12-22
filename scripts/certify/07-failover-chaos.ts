@@ -178,18 +178,81 @@ export async function runPhaseGFailoverChaos(
   assert(api2Healthy, "api-2 did not recover to HTTP 200 after restart");
   details.push("api-2 restored and serving HTTP 200 through Nginx");
 
+  const beforeApi1Kill = await apiJson<{ balls: Array<{ seq: number }> }>(
+    config.apiUrl,
+    "/api/matches/demo/balls?since=0",
+  );
+  const seqBeforeKill = beforeApi1Kill.data.balls.at(-1)?.seq ?? 0;
+
+  const leaderListener = await connectManaged(config.wsUrl, 999, seqBeforeKill);
+  execSync("docker compose stop api-1", { stdio: "ignore" });
+  details.push(`Stopped api-1 at seq=${seqBeforeKill} to verify Redis leader handoff to api-2`);
+
+  let handoffBalls: number[] = [];
+  try {
+    const handoffDeadline = Date.now() + 12000;
+    let cursor = seqBeforeKill;
+    while (Date.now() < handoffDeadline && handoffBalls.length < 2) {
+      await sleep(1000);
+      const bRes = await apiJson<{ balls: Array<{ seq: number }> }>(
+        config.apiUrl,
+        `/api/matches/demo/balls?since=${cursor}`,
+      );
+      for (const b of bRes.data.balls) {
+        if (b.seq > cursor) {
+          if (b.seq !== cursor + 1 && cursor > 0) {
+            throw new Error(`Leader handoff seq gap: ${cursor} -> ${b.seq}`);
+          }
+          cursor = b.seq;
+          handoffBalls.push(b.seq);
+        }
+      }
+    }
+    assert(
+      handoffBalls.length >= 2,
+      `api-2 did not emit 2 new balls within 12s after api-1 stop (got ${handoffBalls.length})`,
+    );
+    details.push(
+      `api-2 acquired simulator leadership and emitted seq [${handoffBalls.join(", ")}] with 0 gaps`,
+    );
+  } finally {
+    try {
+      leaderListener.ws.close(1000, "done");
+    } catch {
+      leaderListener.ws.terminate();
+    }
+    execSync("docker compose start api-1", { stdio: "ignore" });
+    let api1Healthy = false;
+    for (let i = 0; i < 20; i += 1) {
+      await sleep(1000);
+      try {
+        const res = await apiJson<{ status: string }>(config.apiUrl, "/api/health");
+        if (res.status === 200 && res.headers.get("x-instance-id") === "api-1") {
+          api1Healthy = true;
+          break;
+        }
+      } catch {
+        continue;
+      }
+    }
+    assert(api1Healthy, "api-1 did not recover to HTTP 200 after restart");
+    details.push("api-1 restored and serving HTTP 200 through Nginx");
+  }
+
   return {
     id: "PHASE G",
     name: "G1 Multi-Instance Failover Chaos",
     status: "PASS",
     durationMs: Date.now() - startedAt,
-    summary: `60 clients (${distSummary}) survived api-2 kill with 0 gaps, 0 dups, api-2 restored`,
+    summary: `60 clients (${distSummary}) survived api-2 kill + api-2 took simulator leadership on api-1 stop (0 gaps, 0 dups)`,
     metrics: {
       initialDistribution: distSummary,
       failedOverClients: survivors.length,
       failoverGaps: gaps,
       failoverDups: duplicates,
+      leaderHandoffSeqs: handoffBalls.join(","),
       api2Restored: "200 OK",
+      api1Restored: "200 OK",
     },
     details,
   };

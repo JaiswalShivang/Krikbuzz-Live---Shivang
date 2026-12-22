@@ -11,5 +11,9 @@
     "test": "npm --prefix server test",
     "test:load": "npm --prefix server run test:load --",
     "test:certify": "npm --prefix server exec -- tsx scripts/certify/run.ts"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1"
   }
 }

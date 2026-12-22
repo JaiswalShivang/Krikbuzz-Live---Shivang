@@ -111,9 +111,40 @@ export async function runPhaseEChatStress(
       fanoutSpreadMs < 1000,
       `Chat WS fan-out spread exceeded 1000ms: ${fanoutSpreadMs.toFixed(1)}ms`,
     );
+    assert(
+      httpMs < 900,
+      `Moderation HTTP exceeded 900ms budget: ${httpMs.toFixed(0)}ms`,
+    );
     details.push(
       `20/20 WS listeners received clean chat (WS fan-out spread ${fanoutSpreadMs.toFixed(1)}ms, moderation+HTTP ${httpMs.toFixed(0)}ms)`,
     );
+
+    const idemId = `cert-idem-${Date.now()}`;
+    const idem1 = await apiJson<{ message: { id: string } }>(
+      config.apiUrl,
+      "/api/matches/demo/chat",
+      {
+        method: "POST",
+        token: fans[3]!.token,
+        body: { text: "Idempotent retry check", clientMsgId: idemId },
+      },
+    );
+    const idem2 = await apiJson<{ message: { id: string } }>(
+      config.apiUrl,
+      "/api/matches/demo/chat",
+      {
+        method: "POST",
+        token: fans[3]!.token,
+        body: { text: "Idempotent retry check", clientMsgId: idemId },
+      },
+    );
+    assert(
+      idem1.status === 201 &&
+        idem2.status === 201 &&
+        idem1.data.message.id === idem2.data.message.id,
+      "Chat clientMsgId idempotency retry created duplicate message",
+    );
+    details.push(`Chat idempotency verified (same message id ${idem1.data.message.id} on retry)`);
 
     const burstFan = fans[1]!;
     const burstResults = await Promise.all(

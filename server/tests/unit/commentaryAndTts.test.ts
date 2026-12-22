@@ -303,4 +303,162 @@ describe("AiMatchService LLM quota protection", () => {
     await service.enrichBallCommentary(ball2);
     expect(generate).toHaveBeenCalledTimes(1);
   });
+
+  it("skips LLM calls on routine balls even with subscribers and invokes LLM on 4, 6, W", async () => {
+    const matches = new InMemoryMatchRepository();
+    const summaries = new InMemoryInningsSummaryRepository();
+    const pubSub = new InMemoryPubSubBus();
+    const calculator = new ScorecardCalculator();
+    const contextBuilder = new MatchContextBuilder(calculator);
+    const generate = vi.fn(async () => "Smashed cleanly over mid-wicket");
+    const llm: ILlmProvider = { name: "mock", generate };
+
+    const service = new AiMatchService(
+      matches,
+      summaries,
+      contextBuilder,
+      llm,
+      pubSub,
+      "api-test",
+      new SilentLogger(),
+    );
+
+    matches.seedMatch({
+      id: "demo",
+      title: "IND vs AUS",
+      teamA: "IND",
+      teamB: "AUS",
+      status: "LIVE",
+      currentInnings: 1,
+      totalOvers: 5,
+    });
+    await pubSub.subscribe("match:demo", () => {});
+
+    const routineRuns = [0, 1, 2, 3];
+    for (let i = 0; i < routineRuns.length; i += 1) {
+      const b = {
+        id: `r-${i + 1}`,
+        matchId: "demo",
+        seq: i + 1,
+        innings: 1,
+        over: 0,
+        ballInOver: i + 1,
+        isLegal: true,
+        runs: routineRuns[i]!,
+        extras: 0,
+        extraType: null,
+        isWicket: false,
+        wicketType: null,
+        batter: "V. Kohli",
+        bowler: "M. Starc",
+        commentary: null,
+        createdAt: new Date(),
+      };
+      matches.seedBall(b);
+      await service.enrichBallCommentary(b);
+    }
+    expect(generate).toHaveBeenCalledTimes(0);
+
+    const sixBall = {
+      id: "hi-5",
+      matchId: "demo",
+      seq: 5,
+      innings: 1,
+      over: 0,
+      ballInOver: 5,
+      isLegal: true,
+      runs: 6,
+      extras: 0,
+      extraType: null,
+      isWicket: false,
+      wicketType: null,
+      batter: "V. Kohli",
+      bowler: "M. Starc",
+      commentary: null,
+      createdAt: new Date(),
+    };
+    matches.seedBall(sixBall);
+    await service.enrichBallCommentary(sixBall);
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AiMatchService expanded fallback answers", () => {
+  const refusal =
+    "I can only answer questions using this match's data, and that information is not available.";
+
+  async function seedRichMatch() {
+    const matches = new InMemoryMatchRepository();
+    const summaries = new InMemoryInningsSummaryRepository();
+    const pubSub = new InMemoryPubSubBus();
+    const calculator = new ScorecardCalculator();
+    const contextBuilder = new MatchContextBuilder(calculator);
+    const llm: ILlmProvider = { name: "noop", generate: async () => null };
+
+    const service = new AiMatchService(
+      matches,
+      summaries,
+      contextBuilder,
+      llm,
+      pubSub,
+      "api-test",
+      new SilentLogger(),
+    );
+
+    matches.seedMatch({
+      id: "demo",
+      title: "IND vs AUS",
+      teamA: "IND",
+      teamB: "AUS",
+      status: "LIVE",
+      currentInnings: 1,
+      totalOvers: 5,
+    });
+
+    const sampleBalls = [
+      { id: "b1", seq: 1, over: 0, ballInOver: 1, runs: 6, extras: 0, extraType: null, isLegal: true, isWicket: false, wicketType: null, batter: "V. Kohli", bowler: "M. Starc" },
+      { id: "b2", seq: 2, over: 0, ballInOver: 2, runs: 4, extras: 0, extraType: null, isLegal: true, isWicket: false, wicketType: null, batter: "V. Kohli", bowler: "M. Starc" },
+      { id: "b3", seq: 3, over: 0, ballInOver: 2, runs: 0, extras: 1, extraType: "WD", isLegal: false, isWicket: false, wicketType: null, batter: "V. Kohli", bowler: "M. Starc" },
+      { id: "b4", seq: 4, over: 1, ballInOver: 1, runs: 6, extras: 0, extraType: null, isLegal: true, isWicket: false, wicketType: null, batter: "R. Sharma", bowler: "P. Cummins" },
+      { id: "b5", seq: 5, over: 1, ballInOver: 2, runs: 1, extras: 0, extraType: null, isLegal: true, isWicket: false, wicketType: null, batter: "R. Sharma", bowler: "P. Cummins" },
+    ];
+
+    for (const ball of sampleBalls) {
+      matches.seedBall({
+        ...ball,
+        matchId: "demo",
+        innings: 1,
+        commentary: null,
+        createdAt: new Date(),
+      });
+    }
+
+    return service;
+  }
+
+  it("answers total sixes, player strike rate, specific over runs, and refuses unknown players", async () => {
+    const service = await seedRichMatch();
+
+    const sixes = await service.askMatch("demo", "How many sixes were hit?");
+    expect(sixes).toContain("2 sixes");
+
+    const kohli = await service.askMatch("demo", "What is Kohli's strike rate?");
+    expect(kohli).toContain("V. Kohli");
+    expect(kohli).toContain("10 runs");
+    expect(kohli).toContain("SR 500");
+
+    const overTwo = await service.askMatch("demo", "Runs in over 2?");
+    expect(overTwo).toContain("7 runs");
+    expect(overTwo).toContain("over 2");
+
+    const highestOver = await service.askMatch("demo", "Which was the highest over?");
+    expect(highestOver).toContain("over 1");
+    expect(highestOver).toContain("11 runs");
+
+    const wides = await service.askMatch("demo", "How many wides bowled?");
+    expect(wides).toContain("1 wide");
+
+    const unknownPlayer = await service.askMatch("demo", "How many runs did Tendulkar score?");
+    expect(unknownPlayer).toBe(refusal);
+  });
 });

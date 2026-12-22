@@ -85,6 +85,15 @@ export function createApp(deps: AppDependencies): Express {
 
   app.use(
     (err: Error, _req: Request, res: Response, _next: NextFunction): void => {
+      if (
+        err instanceof SyntaxError &&
+        "status" in err &&
+        (err as { status?: number }).status === 400
+      ) {
+        res.status(400).json({ error: "Invalid JSON payload" });
+        return;
+      }
+
       if (err instanceof AppError) {
         res.status(err.statusCode).json({ error: err.message });
         return;

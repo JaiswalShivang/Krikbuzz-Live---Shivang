@@ -71,12 +71,16 @@ export class AiMatchService {
         extraType: ball.extraType,
       };
 
-      const activeSubscribers = await this.pubSub
-        .getSubscriberCount(`match:${ball.matchId}`)
-        .catch(() => 0);
+      const isHighImpact = ball.isWicket || ball.runs === 4 || ball.runs === 6;
+
+      const activeSubscribers = isHighImpact
+        ? await this.pubSub
+            .getSubscriberCount(`match:${ball.matchId}`)
+            .catch(() => 0)
+        : 0;
 
       const raw =
-        activeSubscribers > 0
+        isHighImpact && activeSubscribers > 0
           ? await this.generateWithBudget({
               systemPrompt: COMMENTARY_SYSTEM_PROMPT,
               userPrompt: JSON.stringify(deliveryFacts),
@@ -273,6 +277,8 @@ export class AiMatchService {
   ): string {
     const q = question.toLowerCase();
     const activeInnings = context.innings.at(-1);
+    const refusal =
+      "I can only answer questions using this match's data, and that information is not available.";
 
     const outOfScopeKeywords = [
       "weather",
@@ -296,7 +302,42 @@ export class AiMatchService {
       "coach",
     ];
     if (outOfScopeKeywords.some((kw) => q.includes(kw))) {
-      return "I can only answer questions using this match's data, and that information is not available.";
+      return refusal;
+    }
+
+    const playerAnswer = this.answerPlayerStats(context, question, q, refusal);
+    if (playerAnswer) {
+      return playerAnswer;
+    }
+
+    const overAnswer = this.answerOverQuery(context, q);
+    if (overAnswer) {
+      return overAnswer;
+    }
+
+    const boundaryOrExtraAnswer = this.answerBoundaryOrExtrasQuery(context, q);
+    if (boundaryOrExtraAnswer) {
+      return boundaryOrExtraAnswer;
+    }
+
+    if (
+      q.includes("target") ||
+      q.includes("need") ||
+      q.includes("required") ||
+      q.includes("rrr") ||
+      q.includes("chase") ||
+      q.includes("chasing")
+    ) {
+      if (context.scorecard.target === null) {
+        return `No target has been set yet. ${activeInnings?.battingTeam ?? context.match.teamA} are ${context.scorecard.runs}/${context.scorecard.wickets} in ${context.scorecard.overs} overs (CRR ${context.scorecard.runRate}).`;
+      }
+      if (context.scorecard.resultText) {
+        return `The target was ${context.scorecard.target}. Result: ${context.scorecard.resultText}.`;
+      }
+      const needed = context.scorecard.requiredRuns ?? 0;
+      const ballsLeft = context.scorecard.ballsRemaining;
+      const rrr = ballsLeft > 0 ? Number(((needed / ballsLeft) * 6).toFixed(2)) : 0;
+      return `Target is ${context.scorecard.target}. ${activeInnings?.battingTeam ?? context.match.teamB} need ${pluralize(needed, "run", "runs")} off ${pluralize(ballsLeft, "ball", "balls")} (RRR ${rrr}, CRR ${context.scorecard.runRate}).`;
     }
 
     if (
@@ -369,6 +410,188 @@ export class AiMatchService {
       return `${activeInnings?.battingTeam ?? context.match.teamA} are ${context.scorecard.runs}/${context.scorecard.wickets} in ${context.scorecard.overs} overs (RR ${context.scorecard.runRate}).${targetPart}${resultPart}`;
     }
 
-    return "I can only answer questions using this match's data, and that information is not available.";
+    return refusal;
+  }
+
+  private matchesPlayerName(query: string, playerName: string): boolean {
+    const lowerName = playerName.toLowerCase().trim();
+    if (lowerName.length > 0 && query.includes(lowerName)) {
+      return true;
+    }
+    const parts = lowerName.split(/\s+/).filter((part) => part.length >= 3);
+    const surname = parts.at(-1);
+    if (!surname) {
+      return false;
+    }
+    const escaped = surname.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`\\b${escaped}\\b`, "i").test(query);
+  }
+
+  private answerPlayerStats(
+    context: MatchGroundingContext,
+    rawQuestion: string,
+    q: string,
+    refusal: string,
+  ): string | null {
+    const allBatters = context.innings.flatMap((inn) => inn.battingStats);
+    const allBowlers = context.innings.flatMap((inn) => inn.bowlingStats);
+
+    const matchedBatter = allBatters.find((entry) =>
+      this.matchesPlayerName(q, entry.batter),
+    );
+    const matchedBowler = allBowlers.find((entry) =>
+      this.matchesPlayerName(q, entry.bowler),
+    );
+
+    if (!matchedBatter && !matchedBowler) {
+      const asksSpecificNamedPlayer =
+        /\b(?:did|does|has|have|was)\s+[A-Z][a-z]{2,}\b/.test(rawQuestion) ||
+        /\b[A-Z][a-z]{2,}(?:'s|’s)\b/.test(rawQuestion);
+      if (asksSpecificNamedPlayer) {
+        return refusal;
+      }
+      return null;
+    }
+
+    const asksBowling =
+      q.includes("wicket") ||
+      q.includes("economy") ||
+      q.includes("econ") ||
+      q.includes("bowl") ||
+      q.includes("conced") ||
+      q.includes("wide") ||
+      q.includes("no ball") ||
+      q.includes("no-ball");
+
+    if (matchedBowler && (asksBowling || !matchedBatter)) {
+      return `${matchedBowler.bowler} has bowling figures of ${matchedBowler.wickets}/${matchedBowler.runsConceded} in ${matchedBowler.overs} overs (Econ ${matchedBowler.economy}, ${pluralize(matchedBowler.wides, "wide", "wides")}, ${pluralize(matchedBowler.noBalls, "no-ball", "no-balls")}).`;
+    }
+
+    if (matchedBatter) {
+      const dismissalPart = matchedBatter.dismissal
+        ? ` Dismissed: ${matchedBatter.dismissal}.`
+        : " Currently not out.";
+      return `${matchedBatter.batter} has scored ${pluralize(matchedBatter.runs, "run", "runs")} off ${pluralize(matchedBatter.balls, "ball", "balls")} (SR ${matchedBatter.strikeRate}, ${pluralize(matchedBatter.fours, "four", "fours")}, ${pluralize(matchedBatter.sixes, "six", "sixes")}).${dismissalPart}`;
+    }
+
+    return null;
+  }
+
+  private answerOverQuery(
+    context: MatchGroundingContext,
+    q: string,
+  ): string | null {
+    const activeInnings = context.innings.at(-1);
+    const inningsMatch = q.match(/\binnings?\s+(\d+)\b/i);
+    const targetInnings = inningsMatch
+      ? context.innings.find(
+          (inn) => inn.innings === Number.parseInt(inningsMatch[1]!, 10),
+        )
+      : activeInnings;
+
+    if (!targetInnings || targetInnings.overByOver.length === 0) {
+      return null;
+    }
+
+    const specificOverMatch = q.match(/\bover\s+(\d+)\b/i);
+    if (specificOverMatch) {
+      const requestedOver = Number.parseInt(specificOverMatch[1]!, 10);
+      const found = targetInnings.overByOver.find(
+        (ov) => ov.over === requestedOver - 1,
+      );
+      if (!found) {
+        return `I can only answer questions using this match's data, and that information is not available.`;
+      }
+      return `${targetInnings.battingTeam} scored ${pluralize(found.runs, "run", "runs")} and lost ${pluralize(found.wickets, "wicket", "wickets")} in over ${requestedOver} (${pluralize(found.extras, "extra", "extras")}).`;
+    }
+
+    if (
+      q.includes("highest over") ||
+      q.includes("biggest over") ||
+      q.includes("most expensive over") ||
+      (q.includes("highest") && q.includes("over")) ||
+      (q.includes("most runs") && q.includes("over"))
+    ) {
+      const biggest = [...targetInnings.overByOver].sort(
+        (a, b) => b.runs - a.runs,
+      )[0]!;
+      return `The highest-scoring over of innings ${targetInnings.innings} was over ${biggest.over + 1} with ${pluralize(biggest.runs, "run", "runs")} and ${pluralize(biggest.wickets, "wicket", "wickets")}.`;
+    }
+
+    if (
+      q.includes("lowest over") ||
+      q.includes("quietest over") ||
+      q.includes("cheapest over") ||
+      (q.includes("lowest") && q.includes("over")) ||
+      (q.includes("fewest runs") && q.includes("over"))
+    ) {
+      const quietest = [...targetInnings.overByOver].sort(
+        (a, b) => a.runs - b.runs,
+      )[0]!;
+      return `The lowest-scoring over of innings ${targetInnings.innings} was over ${quietest.over + 1} with ${pluralize(quietest.runs, "run", "runs")} and ${pluralize(quietest.wickets, "wicket", "wickets")}.`;
+    }
+
+    return null;
+  }
+
+  private answerBoundaryOrExtrasQuery(
+    context: MatchGroundingContext,
+    q: string,
+  ): string | null {
+    const batters = context.innings.flatMap((inn) => inn.battingStats);
+    const bowlers = context.innings.flatMap((inn) => inn.bowlingStats);
+
+    if (q.includes("most sixes") || (q.includes("most") && q.includes("6s"))) {
+      const top = [...batters].sort((a, b) => b.sixes - a.sixes)[0];
+      if (!top) {
+        return "No batting data is recorded yet for this match.";
+      }
+      return `${top.batter} has hit the most sixes with ${pluralize(top.sixes, "six", "sixes")}.`;
+    }
+
+    if (q.includes("most fours") || (q.includes("most") && q.includes("4s"))) {
+      const top = [...batters].sort((a, b) => b.fours - a.fours)[0];
+      if (!top) {
+        return "No batting data is recorded yet for this match.";
+      }
+      return `${top.batter} has hit the most fours with ${pluralize(top.fours, "four", "fours")}.`;
+    }
+
+    if (q.includes("sixes") || q.includes("six") || q.includes("6s")) {
+      const totalSixes = batters.reduce((sum, b) => sum + b.sixes, 0);
+      return `${pluralize(totalSixes, "six has", "sixes have")} been hit in this match.`;
+    }
+
+    if (q.includes("fours") || q.includes("four") || q.includes("4s")) {
+      const totalFours = batters.reduce((sum, b) => sum + b.fours, 0);
+      return `${pluralize(totalFours, "four has", "fours have")} been hit in this match.`;
+    }
+
+    if (q.includes("boundar")) {
+      const totalFours = batters.reduce((sum, b) => sum + b.fours, 0);
+      const totalSixes = batters.reduce((sum, b) => sum + b.sixes, 0);
+      return `${pluralize(totalFours + totalSixes, "boundary has", "boundaries have")} been hit (${pluralize(totalFours, "four", "fours")}, ${pluralize(totalSixes, "six", "sixes")}).`;
+    }
+
+    if (q.includes("wide")) {
+      const wides = bowlers.reduce((sum, b) => sum + b.wides, 0);
+      return `${pluralize(wides, "wide has", "wides have")} been bowled in this match.`;
+    }
+
+    if (q.includes("no ball") || q.includes("no-ball") || q.includes("noball")) {
+      const noBalls = bowlers.reduce((sum, b) => sum + b.noBalls, 0);
+      return `${pluralize(noBalls, "no-ball has", "no-balls have")} been bowled in this match.`;
+    }
+
+    if (q.includes("extra")) {
+      const totalExtras = context.innings
+        .flatMap((inn) => inn.overByOver)
+        .reduce((sum, ov) => sum + ov.extras, 0);
+      const wides = bowlers.reduce((sum, b) => sum + b.wides, 0);
+      const noBalls = bowlers.reduce((sum, b) => sum + b.noBalls, 0);
+      return `${pluralize(totalExtras, "extra has", "extras have")} been conceded (${pluralize(wides, "wide", "wides")}, ${pluralize(noBalls, "no-ball", "no-balls")}).`;
+    }
+
+    return null;
   }
 }

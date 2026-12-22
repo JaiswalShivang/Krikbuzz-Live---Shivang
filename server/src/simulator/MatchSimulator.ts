@@ -2,6 +2,11 @@ import type { ILogger } from "../core/interfaces/ILogger.js";
 import type { ISimulator } from "../core/interfaces/ISimulator.js";
 import type { MatchSimulationService } from "../services/MatchSimulationService.js";
 
+export interface LeaderElector {
+  isLeader(): boolean;
+  tryAcquireOrRenew(): Promise<boolean>;
+}
+
 export class MatchSimulator implements ISimulator {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
@@ -12,6 +17,7 @@ export class MatchSimulator implements ISimulator {
     private readonly matchId: string,
     private readonly intervalMs: number,
     private readonly logger: ILogger,
+    private readonly leaderElector?: LeaderElector,
   ) {}
 
   async start(): Promise<void> {
@@ -55,6 +61,14 @@ export class MatchSimulator implements ISimulator {
     }
     this.ticking = true;
     try {
+      if (this.leaderElector) {
+        const elected = this.leaderElector.isLeader()
+          ? true
+          : await this.leaderElector.tryAcquireOrRenew();
+        if (!elected) {
+          return;
+        }
+      }
       const result = await this.simulationService.simulateNextBall(this.matchId);
       this.logger.info("simulated ball emitted", {
         matchId: this.matchId,

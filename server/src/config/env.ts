@@ -30,6 +30,8 @@ export interface AppConfig {
   readonly llmFallbackModel: string | null;
   readonly chatRateLimitMax: number;
   readonly chatRateLimitWindowMs: number;
+  readonly authRateLimitMax: number;
+  readonly authRateLimitWindowMs: number;
 }
 
 function parseFrontendUrls(raw: string | undefined): readonly string[] {
@@ -88,7 +90,9 @@ export function loadConfig(): AppConfig {
       .toLowerCase(),
     adminPassword: process.env["ADMIN_PASSWORD"] ?? "Admin@123456",
     adminName: process.env["ADMIN_NAME"] ?? "Krikbuzz Admin",
-    runSimulator: process.env["RUN_SIMULATOR"] === "true",
+    runSimulator:
+      process.env["SIMULATOR_ENABLED"] === "true" ||
+      process.env["RUN_SIMULATOR"] === "true",
     runSeed: process.env["RUN_SEED"] === "true",
     simulatorIntervalMs: parsePositiveInt(
       process.env["SIMULATOR_INTERVAL_MS"],
@@ -117,6 +121,11 @@ export function loadConfig(): AppConfig {
     chatRateLimitWindowMs: parsePositiveInt(
       process.env["CHAT_RATE_LIMIT_WINDOW_MS"],
       10000,
+    ),
+    authRateLimitMax: parsePositiveInt(process.env["AUTH_RATE_LIMIT_MAX"], 30),
+    authRateLimitWindowMs: parsePositiveInt(
+      process.env["AUTH_RATE_LIMIT_WINDOW_MS"],
+      60000,
     ),
   };
 }

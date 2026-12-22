@@ -4,20 +4,26 @@ import express, {
   type Request,
   type Response,
 } from "express";
+import helmet from "helmet";
 import { ZodError } from "zod";
 import type { AppConfig } from "../config/env.js";
 import { AppError } from "../core/errors/AppError.js";
 import type { ILogger } from "../core/interfaces/ILogger.js";
+import type { IRateLimiter } from "../core/interfaces/IRateLimiter.js";
 import type { AiMatchService } from "../services/AiMatchService.js";
 import type { AuthService } from "../services/AuthService.js";
 import type { ChatService } from "../services/ChatService.js";
 import type { MatchService } from "../services/MatchService.js";
 import type { MatchSimulationService } from "../services/MatchSimulationService.js";
 import type { PredictionService } from "../services/PredictionService.js";
+import type { RuntimeMetrics } from "../services/RuntimeMetrics.js";
 import { AiController } from "./controllers/AiController.js";
 import { AuthController } from "./controllers/AuthController.js";
 import { ChatController } from "./controllers/ChatController.js";
-import { HealthController } from "./controllers/HealthController.js";
+import {
+  HealthController,
+  type HealthDependencies,
+} from "./controllers/HealthController.js";
 import { MatchController } from "./controllers/MatchController.js";
 import { PredictionController } from "./controllers/PredictionController.js";
 import { createAuthMiddleware } from "./middleware/authMiddleware.js";
@@ -36,12 +42,16 @@ export interface AppDependencies {
   readonly chatService: ChatService;
   readonly aiService: AiMatchService;
   readonly ttsSynthesizer?: ITtsSynthesizer;
+  readonly rateLimiter?: IRateLimiter;
+  readonly healthDeps?: HealthDependencies;
+  readonly metrics?: RuntimeMetrics;
 }
 
 export function createApp(deps: AppDependencies): Express {
   const app = express();
 
   app.disable("x-powered-by");
+  app.use(helmet({ crossOriginResourcePolicy: false }));
   app.use(createCorsMiddleware(deps.config.frontendUrls));
   if (deps.ttsSynthesizer) {
     app.use(
@@ -55,7 +65,12 @@ export function createApp(deps: AppDependencies): Express {
 
   app.use(express.json({ limit: "1mb" }));
 
-  const healthController = new HealthController(deps.config.instanceId);
+  const healthController = new HealthController(
+    deps.healthDeps ?? {
+      instanceId: deps.config.instanceId,
+      metrics: deps.metrics,
+    },
+  );
   const authController = new AuthController(deps.authService);
   const matchController = new MatchController(
     deps.matchService,
@@ -76,6 +91,13 @@ export function createApp(deps: AppDependencies): Express {
       chatController,
       aiController,
       authMiddleware,
+      authRateLimit: deps.rateLimiter
+        ? {
+            rateLimiter: deps.rateLimiter,
+            maxRequests: deps.config.authRateLimitMax,
+            windowMs: deps.config.authRateLimitWindowMs,
+          }
+        : undefined,
     }),
   );
 

@@ -5,12 +5,17 @@ import type { IModerationService } from "../core/interfaces/IModerationService.j
 import type { IPubSubBus } from "../core/interfaces/IPubSubBus.js";
 import type { IRateLimiter } from "../core/interfaces/IRateLimiter.js";
 import type { ChatMessageRecord, PublicUser } from "../core/types/domain.js";
+import type { IChatIdempotencyStore } from "../infrastructure/RedisChatIdempotencyStore.js";
+import type { RuntimeMetrics } from "./RuntimeMetrics.js";
 
 export interface SendChatMessageInput {
   readonly matchId: string;
   readonly user: PublicUser;
   readonly text: string;
+  readonly clientMsgId?: string;
 }
+
+const IDEMPOTENCY_TTL_SEC = 30;
 
 export class ChatService {
   constructor(
@@ -22,9 +27,22 @@ export class ChatService {
     private readonly instanceId: string,
     private readonly maxMessages: number,
     private readonly windowMs: number,
+    private readonly idempotencyStore?: IChatIdempotencyStore,
+    private readonly metrics?: RuntimeMetrics,
   ) {}
 
   async sendMessage(input: SendChatMessageInput): Promise<ChatMessageRecord> {
+    const idemKey = input.clientMsgId
+      ? `chat:idem:${input.user.id}:${input.clientMsgId}`
+      : null;
+
+    if (idemKey && this.idempotencyStore) {
+      const existing = await this.idempotencyStore.get(idemKey).catch(() => null);
+      if (existing) {
+        return existing;
+      }
+    }
+
     const match = await this.matches.findById(input.matchId);
     if (!match) {
       throw new AppError(404, `Match not found: ${input.matchId}`);
@@ -37,6 +55,7 @@ export class ChatService {
       this.windowMs,
     );
     if (!allowed) {
+      this.metrics?.incChatRateLimited();
       throw new AppError(
         429,
         `Rate limit exceeded: max ${this.maxMessages} messages per ${Math.round(this.windowMs / 1000)} seconds`,
@@ -46,6 +65,7 @@ export class ChatService {
     const trimmed = input.text.trim();
     const verdict = await this.moderation.check(trimmed);
     if (verdict.flagged) {
+      this.metrics?.incChatBlocked();
       throw new AppError(422, "Message blocked by moderation");
     }
 
@@ -55,6 +75,12 @@ export class ChatService {
       userName: input.user.name,
       text: trimmed,
     });
+
+    if (idemKey && this.idempotencyStore) {
+      await this.idempotencyStore
+        .set(idemKey, saved, IDEMPOTENCY_TTL_SEC)
+        .catch(() => {});
+    }
 
     const event = JSON.stringify({
       type: "chat",

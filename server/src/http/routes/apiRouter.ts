@@ -6,7 +6,7 @@ import type { HealthController } from "../controllers/HealthController.js";
 import type { MatchController } from "../controllers/MatchController.js";
 import type { PredictionController } from "../controllers/PredictionController.js";
 import type { AuthMiddleware } from "../middleware/authMiddleware.js";
-import { createAuthRouter } from "./authRouter.js";
+import { createAuthRouter, type AuthRateLimitOptions } from "./authRouter.js";
 import { createMatchRouter } from "./matchRouter.js";
 
 export interface ApiRouterDependencies {
@@ -17,12 +17,15 @@ export interface ApiRouterDependencies {
   readonly chatController: ChatController;
   readonly aiController: AiController;
   readonly authMiddleware: AuthMiddleware;
+  readonly authRateLimit?: AuthRateLimitOptions;
 }
 
 export function createApiRouter(deps: ApiRouterDependencies): Router {
   const router = Router();
   router.get("/health", deps.healthController.handleHealth);
-  router.use("/auth", createAuthRouter(deps.authController));
+  router.get("/ready", deps.healthController.handleReady);
+  router.get("/metrics", deps.healthController.handleMetrics);
+  router.use("/auth", createAuthRouter(deps.authController, deps.authRateLimit));
   router.use(
     "/matches",
     createMatchRouter({

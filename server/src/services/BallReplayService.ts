@@ -2,6 +2,7 @@ import type { IBallCache } from "../core/interfaces/IBallCache.js";
 import type { ILogger } from "../core/interfaces/ILogger.js";
 import type { IMatchRepository } from "../core/interfaces/IMatchRepository.js";
 import type { BallRecord, MatchScorecard } from "../core/types/domain.js";
+import type { RuntimeMetrics } from "./RuntimeMetrics.js";
 import type { ScorecardCalculator } from "./ScorecardCalculator.js";
 
 export type ReplaySource = "redis" | "postgres";
@@ -18,6 +19,7 @@ export class BallReplayService {
     private readonly matches: IMatchRepository,
     private readonly calculator: ScorecardCalculator,
     private readonly logger: ILogger,
+    private readonly metrics?: RuntimeMetrics,
   ) {}
 
   async getMissedBalls(
@@ -30,6 +32,7 @@ export class BallReplayService {
         cached.minSeq !== null && cached.minSeq <= sinceSeq + 1;
 
       if (cacheCoversRange) {
+        this.metrics?.incRedisReplayHit();
         const scorecard = await this.ballCache.getLatestScorecard(matchId);
         if (scorecard || cached.balls.length === 0) {
           return {
@@ -66,6 +69,7 @@ export class BallReplayService {
     const allBalls = await this.matches.getBallsByMatch(matchId);
     const missedBalls = allBalls.filter((ball) => ball.seq > sinceSeq);
     const scorecard = this.calculator.calculate(match, allBalls);
+    this.metrics?.incPostgresReplayFallback();
 
     return {
       balls: missedBalls,

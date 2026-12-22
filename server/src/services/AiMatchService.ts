@@ -13,6 +13,7 @@ import type {
 import { sanitizeCommentary } from "./commentary/commentarySanitizer.js";
 import { FallbackCommentarySelector } from "./commentary/fallbackCommentaryPool.js";
 import type { MatchContextBuilder } from "./MatchContextBuilder.js";
+import type { RuntimeMetrics } from "./RuntimeMetrics.js";
 
 const COMMENTARY_BUDGET_MS = 900;
 
@@ -40,6 +41,7 @@ export class AiMatchService {
     private readonly logger: ILogger,
     private readonly fallbackSelector: FallbackCommentarySelector = new FallbackCommentarySelector(),
     private readonly commentaryBudgetMs: number = COMMENTARY_BUDGET_MS,
+    private readonly metrics?: RuntimeMetrics,
   ) {}
 
   markBallBroadcast(
@@ -95,6 +97,9 @@ export class AiMatchService {
       }
 
       const sanitized = raw ? sanitizeCommentary(raw) : null;
+      if (!sanitized) {
+        this.metrics?.incAiFallback();
+      }
       const commentary =
         sanitized ?? this.fallbackSelector.pick(ball.matchId, ball);
 
@@ -235,6 +240,7 @@ export class AiMatchService {
       return generated;
     }
 
+    this.metrics?.incAiFallback();
     return this.buildFallbackAnswer(context, question);
   }
 

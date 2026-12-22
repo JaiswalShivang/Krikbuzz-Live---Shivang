@@ -4,6 +4,8 @@ import type {
   ModerationResult,
 } from "../core/interfaces/IModerationService.js";
 
+const MODERATION_TIMEOUT_MS = 750;
+
 const BLOCKED_PATTERNS: readonly RegExp[] = [
   /\bf+[^a-z0-9]*[u*]+[^a-z0-9]*c+[^a-z0-9]*k+\w*/i,
   /\bs+[^a-z0-9]*h+[^a-z0-9]*[i1!*]+[^a-z0-9]*t+\w*/i,
@@ -50,7 +52,10 @@ const COMPACT_BLOCKED_TERMS: readonly string[] = [
 ];
 
 export class ModerationService implements IModerationService {
-  constructor(private readonly llm: ILlmProvider) {}
+  constructor(
+    private readonly llm: ILlmProvider,
+    private readonly timeoutMs: number = MODERATION_TIMEOUT_MS,
+  ) {}
 
   async check(text: string): Promise<ModerationResult> {
     const normalized = text.trim();
@@ -72,13 +77,7 @@ export class ModerationService implements IModerationService {
       };
     }
 
-    const llmVerdict = await this.llm.generate({
-      systemPrompt:
-        "You are a strict chat moderator for a live cricket platform. Reply with ONLY 'ALLOW' or 'BLOCK'. Block any abuse, hate speech, harassment, threats, slurs, or profanity. Allow normal cricket banter and cheering.",
-      userPrompt: `Classify this chat message:\n"${normalized}"`,
-      temperature: 0,
-      maxTokens: 10,
-    });
+    const llmVerdict = await this.checkLlmWithBudget(normalized);
 
     if (llmVerdict && llmVerdict.toUpperCase().includes("BLOCK")) {
       return {
@@ -91,5 +90,28 @@ export class ModerationService implements IModerationService {
       flagged: false,
       reason: null,
     };
+  }
+
+  private async checkLlmWithBudget(text: string): Promise<string | null> {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const timeoutPromise = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), this.timeoutMs);
+      });
+      const llmPromise = this.llm
+        .generate({
+          systemPrompt:
+            "You are a strict chat moderator for a live cricket platform. Reply with ONLY 'ALLOW' or 'BLOCK'. Block any abuse, hate speech, harassment, threats, slurs, or profanity. Allow normal cricket banter and cheering.",
+          userPrompt: `Classify this chat message:\n"${text}"`,
+          temperature: 0,
+          maxTokens: 10,
+        })
+        .catch(() => null);
+      return await Promise.race([llmPromise, timeoutPromise]);
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    }
   }
 }

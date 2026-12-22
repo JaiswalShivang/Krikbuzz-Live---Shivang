@@ -5,6 +5,7 @@ import type { ChatService } from "../../services/ChatService.js";
 
 const chatSchema = z.object({
   text: z.string().trim().min(1).max(500),
+  clientMsgId: z.string().trim().min(1).max(100).optional(),
 });
 
 export class ChatController {
@@ -21,6 +22,7 @@ export class ChatController {
       matchId,
       user: req.user,
       text: parsed.text,
+      clientMsgId: parsed.clientMsgId,
     });
 
     res.status(201).json({ message });

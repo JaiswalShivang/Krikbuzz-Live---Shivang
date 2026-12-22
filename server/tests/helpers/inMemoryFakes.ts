@@ -522,6 +522,8 @@ export async function createTestHarness(): Promise<TestHarness> {
     llmFallbackModel: null,
     chatRateLimitMax: 5,
     chatRateLimitWindowMs: 10000,
+    authRateLimitMax: 30,
+    authRateLimitWindowMs: 60000,
   };
 
   const logger = new SilentLogger();

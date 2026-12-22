@@ -13,6 +13,8 @@ import { PrismaMatchRepository } from "./infrastructure/PrismaMatchRepository.js
 import { PrismaPredictionRepository } from "./infrastructure/PrismaPredictionRepository.js";
 import { PrismaUserRepository } from "./infrastructure/PrismaUserRepository.js";
 import { RedisBallCache } from "./infrastructure/RedisBallCache.js";
+import { RedisChatIdempotencyStore } from "./infrastructure/RedisChatIdempotencyStore.js";
+import { RedisLeaderElection } from "./infrastructure/RedisLeaderElection.js";
 import { RedisPubSubBus } from "./infrastructure/RedisPubSubBus.js";
 import { RedisSlidingWindowRateLimiter } from "./infrastructure/RedisSlidingWindowRateLimiter.js";
 import { EdgeTtsSynthesizer } from "./infrastructure/tts/EdgeTtsSynthesizer.js";
@@ -34,6 +36,7 @@ import { AiCommentaryObserver } from "./services/observers/AiCommentaryObserver.
 import { InningsSummaryObserver } from "./services/observers/InningsSummaryObserver.js";
 import { OverScoringObserver } from "./services/observers/OverScoringObserver.js";
 import { PredictionService } from "./services/PredictionService.js";
+import { RuntimeMetrics } from "./services/RuntimeMetrics.js";
 import { ScorecardCalculator } from "./services/ScorecardCalculator.js";
 import { SeedService } from "./services/SeedService.js";
 import { MatchSimulator } from "./simulator/MatchSimulator.js";
@@ -52,6 +55,19 @@ async function bootstrap(): Promise<void> {
     config.redisUrl,
     logger,
   );
+  const chatIdempotency = new RedisChatIdempotencyStore(
+    config.redisUrl,
+    logger,
+  );
+  const leaderElection = config.runSimulator
+    ? new RedisLeaderElection(
+        config.redisUrl,
+        "match:demo:leader",
+        config.instanceId,
+        logger,
+      )
+    : null;
+  const metrics = new RuntimeMetrics();
 
   const userRepository = new PrismaUserRepository(database.client);
   const matchRepository = new PrismaMatchRepository(database.client);
@@ -77,6 +93,7 @@ async function bootstrap(): Promise<void> {
     matchRepository,
     scorecardCalculator,
     logger,
+    metrics,
   );
   const matchService = new MatchService(matchRepository, scorecardCalculator);
   const predictionService = new PredictionService(
@@ -97,6 +114,8 @@ async function bootstrap(): Promise<void> {
     config.instanceId,
     config.chatRateLimitMax,
     config.chatRateLimitWindowMs,
+    chatIdempotency,
+    metrics,
   );
   const aiService = new AiMatchService(
     matchRepository,
@@ -106,6 +125,9 @@ async function bootstrap(): Promise<void> {
     pubSub,
     config.instanceId,
     logger,
+    undefined,
+    undefined,
+    metrics,
   );
 
   const observers = [
@@ -150,6 +172,7 @@ async function bootstrap(): Promise<void> {
         "demo",
         config.simulatorIntervalMs,
         logger,
+        leaderElection ?? undefined,
       )
     : null;
 
@@ -157,6 +180,11 @@ async function bootstrap(): Promise<void> {
   await pubSub.connect();
   await ballCache.connect();
   await rateLimiter.connect();
+  await chatIdempotency.connect();
+  if (leaderElection) {
+    await leaderElection.connect();
+    await leaderElection.start();
+  }
 
   if (config.runSeed || config.runSimulator) {
     await seedService.seed();
@@ -172,6 +200,16 @@ async function bootstrap(): Promise<void> {
     chatService,
     aiService,
     ttsSynthesizer,
+    rateLimiter,
+    metrics,
+    healthDeps: {
+      instanceId: config.instanceId,
+      checkDatabase: () => database.isHealthy(),
+      checkRedis: () => pubSub.isHealthy(),
+      isSimulatorLeader: () => leaderElection?.isLeader() ?? false,
+      getActiveWsConnections: () => gateway.getConnectedCount(),
+      metrics,
+    },
   });
   const httpServer = createServer(app);
 
@@ -205,10 +243,14 @@ async function bootstrap(): Promise<void> {
     if (simulator) {
       await simulator.stop();
     }
+    if (leaderElection) {
+      await leaderElection.disconnect();
+    }
     await gateway.close();
     await new Promise<void>((resolve) => {
       httpServer.close(() => resolve());
     });
+    await chatIdempotency.disconnect();
     await rateLimiter.disconnect();
     await ballCache.disconnect();
     await pubSub.disconnect();

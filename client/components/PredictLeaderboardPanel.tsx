@@ -7,6 +7,7 @@ import { MATCH_ID } from "@/lib/config";
 import {
   deriveInningsBattingStats,
   deriveInningsBowlingStats,
+  deriveOverSummaries,
 } from "@/lib/scorecardStats";
 import { hasPredictedOver, useMatchStore } from "@/store/useMatchStore";
 import type { PredictionBucket } from "@/types/krikbuzz";
@@ -74,6 +75,11 @@ export function PredictLeaderboardPanel() {
       [...bowlers].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0] ?? null;
     return { topBatter, bestBowler };
   }, [visibleBalls, displayInnings, displayedScorecard?.currentBatter]);
+
+  const overBreakdown = useMemo(
+    () => deriveOverSummaries(visibleBalls, displayInnings, maxOvers),
+    [visibleBalls, displayInnings, maxOvers],
+  );
 
   const isOverLocked = (innings: number, over: number): boolean => {
     if (scorecard?.status === "COMPLETED") {
@@ -461,7 +467,7 @@ export function PredictLeaderboardPanel() {
         </div>
 
         {leaderboard.length === 0 ? (
-          <div className="flex flex-1 flex-col justify-between gap-3 px-4 py-3">
+          <div className="flex flex-1 flex-col gap-3 px-4 py-3">
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded border border-[#00E599]/30 bg-[#00E599]/[0.07] p-2 text-center">
                 <div className="font-mono text-sm font-extrabold tabular-nums text-[#00E599]">
@@ -518,6 +524,47 @@ export function PredictLeaderboardPanel() {
                 </div>
               </div>
             </div>
+
+            <div className="rounded border border-white/[0.08] bg-[#080B10] p-2.5">
+              <div className="mb-2 flex items-center justify-between font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-400">
+                <span>Innings {displayInnings} Over Breakdown</span>
+                <span>{overBreakdown.length}/{maxOvers} ov</span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {Array.from({ length: maxOvers }, (_, overIdx) => {
+                  const summary = overBreakdown.find((o) => o.over === overIdx);
+                  const isLiveOver = overIdx === currentOver && Boolean(summary);
+                  return (
+                    <div
+                      key={overIdx}
+                      className={`rounded border px-1.5 py-1.5 text-center font-mono ${
+                        summary
+                          ? isLiveOver
+                            ? "border-[#00E599]/40 bg-[#00E599]/[0.08]"
+                            : summary.runs >= 11
+                              ? "border-[#F5B800]/35 bg-[#F5B800]/[0.07]"
+                              : "border-white/[0.1] bg-white/[0.04]"
+                          : "border-white/[0.06] bg-white/[0.02]"
+                      }`}
+                    >
+                      <div className="text-[9px] text-zinc-400">
+                        OV {overIdx + 1}
+                      </div>
+                      <div className="mt-0.5 text-xs font-bold tabular-nums text-white">
+                        {summary ? `${summary.runs}` : "—"}
+                      </div>
+                      <div className="text-[9px] tabular-nums text-zinc-400">
+                        {summary ? `${summary.wickets}w` : ""}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <p className="text-center text-[11px] text-zinc-400">
+              Lock predictions before an over begins to score live and appear on the board.
+            </p>
           </div>
         ) : (
           <div className="slim-scroll flex-1 overflow-y-auto overflow-x-auto">

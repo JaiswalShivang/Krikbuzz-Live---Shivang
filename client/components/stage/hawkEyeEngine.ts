@@ -534,12 +534,12 @@ export class HawkEyeEngine {
     const h = this.height;
     const cx = w * 0.5;
     const cy = h * 0.625;
-    const ovalRx = w * 0.495;
     const ovalRy = h * 0.415;
+    const ovalRx = Math.min(w * 0.495, ovalRy * 2.95);
     const topY = cy - ovalRy * 0.36;
     const bottomY = cy + ovalRy * 0.32;
-    const topHalfW = Math.max(22, w * 0.036);
-    const bottomHalfW = Math.max(36, w * 0.068);
+    const topHalfW = Math.min(48, Math.max(22, ovalRx * 0.072));
+    const bottomHalfW = Math.min(82, Math.max(36, ovalRx * 0.138));
     return { cx, cy, ovalRx, ovalRy, topY, bottomY, topHalfW, bottomHalfW };
   }
 

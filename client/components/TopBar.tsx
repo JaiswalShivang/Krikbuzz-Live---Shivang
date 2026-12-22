@@ -129,7 +129,7 @@ export function TopBar({
         style={{ backgroundColor: topHairlineColor }}
         aria-hidden="true"
       />
-      <div className="mx-auto flex h-12 w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-4">
+      <div className="flex h-12 w-full items-center justify-between gap-2 px-3 sm:px-5">
         <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
           <div className="flex shrink-0 items-baseline gap-1 font-display text-lg font-extrabold tracking-tight sm:text-2xl">
             <span className="text-[#F3F6FA]">KRIKBUZZ</span>
@@ -271,7 +271,7 @@ export function TopBar({
               <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#00E599]/20 text-[10px] font-bold text-[#00E599]">
                 {userInitial}
               </span>
-              <span className="hidden max-w-[80px] truncate xl:inline">
+              <span className="hidden max-w-[160px] truncate xl:inline">
                 {user.name}
               </span>
               <LogOut className="h-3 w-3 shrink-0 text-slate-400" />

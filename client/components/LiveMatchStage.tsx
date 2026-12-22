@@ -307,7 +307,7 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
       {showCanvas && (
         <div
           className={`relative w-full bg-[#05080D] ${
-            isDesktop ? "h-[345px] xl:h-[365px]" : "aspect-[16/10]"
+            isDesktop ? "h-[clamp(320px,44vh,460px)]" : "aspect-[16/10]"
           }`}
         >
           <canvas

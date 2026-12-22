@@ -99,9 +99,9 @@ export function CommandDeck() {
   const compactOvers = view.scorecard?.overs ?? "0.0";
 
   return (
-    <div className="studio-canvas min-h-screen w-full overflow-x-hidden text-[#F3F6FA]">
+    <div className="studio-canvas min-h-screen w-full overflow-x-hidden text-[#F3F6FA] lg:h-dvh lg:overflow-hidden">
       <div className="studio-grain fixed inset-0 z-0" aria-hidden="true" />
-      <div className="relative z-10">
+      <div className="relative z-10 flex min-h-screen w-full flex-col lg:h-dvh lg:min-h-0">
         <PwaRegistrar />
         <TopBar
           onSimulateOffline={simulateOffline}
@@ -145,7 +145,7 @@ export function CommandDeck() {
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-[1440px] border-x border-white/[0.08] bg-[#060709] pb-[calc(env(safe-area-inset-bottom)+56px)] lg:pb-0">
+        <main className="flex w-full flex-1 flex-col bg-[#060709] pb-[calc(env(safe-area-inset-bottom)+56px)] lg:min-h-0 lg:overflow-hidden lg:pb-0">
           <BroadcastScorebug />
 
           <div ref={mobileContentRef} className="scroll-mt-14 lg:hidden">
@@ -161,8 +161,8 @@ export function CommandDeck() {
             {activeTab === "ASK AI" && <AskAiPanel />}
           </div>
 
-          <div className="hidden lg:grid lg:h-[660px] lg:grid-cols-12 lg:border-b lg:border-white/[0.08] xl:h-[676px]">
-            <div className="flex h-[660px] min-w-0 flex-col border-r border-white/[0.08] lg:col-span-8 xl:h-[676px]">
+          <div className="hidden w-full lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-12">
+            <div className="flex min-h-0 min-w-0 flex-col border-r border-white/[0.08] lg:col-span-8">
               <div className="shrink-0">
                 <LiveMatchStage variant="desktop" isSpeaking={audio.isSpeaking} />
               </div>
@@ -174,7 +174,7 @@ export function CommandDeck() {
               />
             </div>
 
-            <aside className="flex h-[660px] min-w-0 flex-col bg-[#0B0E14] lg:col-span-4 xl:h-[676px]">
+            <aside className="flex min-h-0 min-w-0 flex-col bg-[#0B0E14] lg:col-span-4">
               <div
                 className="relative grid h-[44px] shrink-0 grid-cols-3 border-b border-white/[0.08] bg-[#060709]"
                 role="tablist"

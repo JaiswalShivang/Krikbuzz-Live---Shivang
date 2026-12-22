@@ -86,9 +86,9 @@ export function LiveFeedPanel({
         </article>
       ))}
 
-      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
-          <h2 className="text-xs font-semibold tracking-wide text-[#F3F6FA]">
+      <div className="overflow-hidden bg-[#0B0E14]">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
+          <h2 className="font-mono text-xs font-semibold tracking-wider uppercase text-[#F3F6FA]">
             Ball-by-Ball Feed
           </h2>
           <div className="flex items-center gap-2 text-xs text-slate-400">

@@ -22,14 +22,18 @@ export interface CommentaryAudioState {
   readonly setEnabled: (next: boolean) => void;
   readonly isSpeaking: boolean;
   readonly speakingSeq: number | null;
+  readonly audioLevels: readonly number[];
   readonly notifyBall: (ball: BallRecord) => void;
   readonly notifyCommentaryPatch: (seq: number, commentary: string) => void;
   readonly reset: () => void;
 }
 
+const IDLE_LEVELS: readonly number[] = [0.22, 0.22, 0.22, 0.22, 0.22];
+
 export function useLiveCommentaryAudio(): CommentaryAudioState {
   const [enabled, setEnabledState] = useState(false);
   const [speakingSeq, setSpeakingSeq] = useState<number | null>(null);
+  const [audioLevels, setAudioLevels] = useState<readonly number[]>(IDLE_LEVELS);
 
   const enabledRef = useRef(false);
   const sfxRef = useRef<StadiumSfxEngine | null>(null);
@@ -43,6 +47,9 @@ export function useLiveCommentaryAudio(): CommentaryAudioState {
   const activePriorityRef = useRef<SpeechPriority | null>(null);
   const activeSpeechSeqRef = useRef<number | null>(null);
   const pendingCommentaryBySeqRef = useRef<Map<number, string>>(new Map());
+  const analyserCtxRef = useRef<AudioContext | null>(null);
+  const analyserNodeRef = useRef<AnalyserNode | null>(null);
+  const levelRafRef = useRef<number | null>(null);
 
   const revokeAllObjectUrls = useCallback(() => {
     for (const url of activeObjectUrlsRef.current) {
@@ -113,11 +120,54 @@ export function useLiveCommentaryAudio(): CommentaryAudioState {
   }, [enabled, refreshVoice]);
 
   useEffect(() => {
+    if (speakingSeq === null) {
+      if (levelRafRef.current !== null) {
+        cancelAnimationFrame(levelRafRef.current);
+        levelRafRef.current = null;
+      }
+      return;
+    }
+
+    const bins = new Uint8Array(16);
+    const sample = (now: number) => {
+      const analyser = analyserNodeRef.current;
+      if (analyser && activeAudioRef.current) {
+        analyser.getByteFrequencyData(bins);
+        const next = [0, 1, 2, 3, 4].map((idx) => {
+          const v = (bins[idx + 1] ?? 0) / 255;
+          return Math.max(0.22, Math.min(1, v * 1.35));
+        });
+        setAudioLevels(next);
+      } else {
+        const next = [0, 1, 2, 3, 4].map((idx) => {
+          const wave = Math.abs(Math.sin(now * 0.011 + idx * 1.15));
+          return 0.25 + wave * 0.72;
+        });
+        setAudioLevels(next);
+      }
+      levelRafRef.current = requestAnimationFrame(sample);
+    };
+    levelRafRef.current = requestAnimationFrame(sample);
+
+    return () => {
+      if (levelRafRef.current !== null) {
+        cancelAnimationFrame(levelRafRef.current);
+        levelRafRef.current = null;
+      }
+    };
+  }, [speakingSeq]);
+
+  useEffect(() => {
     return () => {
       enabledRef.current = false;
       stopPlayback(true);
       sfxRef.current?.dispose();
       sfxRef.current = null;
+      if (analyserCtxRef.current) {
+        void analyserCtxRef.current.close().catch(() => {});
+        analyserCtxRef.current = null;
+        analyserNodeRef.current = null;
+      }
     };
   }, [stopPlayback]);
 
@@ -226,6 +276,26 @@ export function useLiveCommentaryAudio(): CommentaryAudioState {
 
         const audio = new Audio(objectUrl);
         activeAudioRef.current = audio;
+        try {
+          const AudioCtx = window.AudioContext;
+          if (AudioCtx) {
+            if (!analyserCtxRef.current) {
+              analyserCtxRef.current = new AudioCtx();
+            }
+            const ctx = analyserCtxRef.current;
+            if (ctx.state === "suspended") {
+              void ctx.resume().catch(() => {});
+            }
+            const source = ctx.createMediaElementSource(audio);
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 32;
+            source.connect(analyser);
+            analyser.connect(ctx.destination);
+            analyserNodeRef.current = analyser;
+          }
+        } catch {
+          analyserNodeRef.current = null;
+        }
         activePriorityRef.current = priority;
         activeSpeechSeqRef.current = seq;
         setSpeakingSeq(seq);
@@ -402,6 +472,7 @@ export function useLiveCommentaryAudio(): CommentaryAudioState {
     setEnabled,
     isSpeaking: speakingSeq !== null,
     speakingSeq,
+    audioLevels: speakingSeq === null ? IDLE_LEVELS : audioLevels,
     notifyBall,
     notifyCommentaryPatch,
     reset,

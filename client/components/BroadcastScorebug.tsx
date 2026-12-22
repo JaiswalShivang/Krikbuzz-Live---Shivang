@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { InningsWormSparkline } from "@/components/InningsWormSparkline";
 import { RollingNumber } from "@/components/RollingNumber";
 import { ScorecardDrawer } from "@/components/ScorecardDrawer";
 import { TeamCrest } from "@/components/TeamCrest";
@@ -84,9 +85,9 @@ export function BroadcastScorebug() {
   return (
     <section
       aria-label="Match scorecard"
-      className="relative w-full overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] p-3 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] sm:p-4"
+      className="relative w-full overflow-hidden border-b border-white/[0.08] bg-[#0B0E14] px-3 py-3 sm:px-5 sm:py-3.5"
     >
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_auto_auto] lg:items-center lg:gap-6">
         <div
           className="flex min-w-0 items-center gap-2.5 sm:gap-3"
           aria-live="polite"
@@ -160,17 +161,26 @@ export function BroadcastScorebug() {
           </div>
         </div>
 
-        <div className="flex w-full flex-col gap-1.5 lg:w-auto lg:min-w-[290px] lg:items-end">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold tracking-wide uppercase lg:justify-end">
-            <span className="text-amber-300">{view.primaryStatusLabel}</span>
+        <div className="hidden items-center justify-center border-x border-white/[0.08] px-5 lg:flex">
+          <InningsWormSparkline
+            balls={balls}
+            totalOvers={scorecard?.totalOvers ?? view.totalOvers}
+            currentInnings={activeInnings}
+            battingTeam={battingTeam}
+          />
+        </div>
+
+        <div className="flex w-full flex-col gap-1.5 lg:w-auto lg:min-w-[270px] lg:items-end">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] font-semibold tracking-wider uppercase lg:justify-end">
+            <span className="text-[#F5B800]">{view.primaryStatusLabel}</span>
             <span className="text-white/20">·</span>
-            <span className="font-mono tabular-nums text-slate-300">
+            <span className="tabular-nums text-slate-300">
               {view.secondaryMetricLabel}
             </span>
           </div>
 
           <div
-            className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08] lg:max-w-[320px]"
+            className="h-1 w-full overflow-hidden bg-white/[0.08] lg:max-w-[300px]"
             role="progressbar"
             aria-valuenow={view.progressCurrent}
             aria-valuemin={0}
@@ -178,7 +188,7 @@ export function BroadcastScorebug() {
             aria-label="Match progress"
           >
             <div
-              className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-500 ease-out ${getProgressBarGradient(view.progressTone)}`}
+              className={`h-full bg-gradient-to-r transition-[width] duration-500 ease-out ${getProgressBarGradient(view.progressTone)}`}
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -223,7 +233,7 @@ export function BroadcastScorebug() {
                   <span
                     key={`${meta.id}-${ball.seq}`}
                     title={`Over ${ball.over}.${ball.ballInOver} · SEQ #${ball.seq}`}
-                    className={`ball-pop-in inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-md px-1 font-mono text-[11px] font-bold tabular-nums ${getBallChipClasses(tone)} ${getChipBorderClass(tone)}`}
+                    className={`ball-pop-in inline-flex h-[24px] min-w-[24px] items-center justify-center px-1 font-mono text-[11px] font-bold tabular-nums ${getBallChipClasses(tone)} ${getChipBorderClass(tone)}`}
                   >
                     {getBallChipLabel(ball)}
                   </span>

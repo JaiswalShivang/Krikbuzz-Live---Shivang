@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   BellOff,
@@ -20,6 +20,7 @@ interface TopBarProps {
   readonly onSimulateOffline: () => void;
   readonly audioEnabled: boolean;
   readonly audioSpeaking: boolean;
+  readonly audioLevels: readonly number[];
   readonly onToggleAudio: () => void;
 }
 
@@ -27,11 +28,16 @@ export function TopBar({
   onSimulateOffline,
   audioEnabled,
   audioSpeaking,
+  audioLevels,
   onToggleAudio,
 }: TopBarProps) {
   const [simLoading, setSimLoading] = useState(false);
+  const [wicketFlash, setWicketFlash] = useState(false);
+  const lastWicketSeqRef = useRef<number>(0);
 
   const lastSeq = useMatchStore((state) => state.lastSeq);
+  const balls = useMatchStore((state) => state.balls);
+  const scorecard = useMatchStore((state) => state.scorecard);
   const connectionStatus = useMatchStore((state) => state.connectionStatus);
   const wsLatencyMs = useMatchStore((state) => state.wsLatencyMs);
   const offlineCountdown = useMatchStore((state) => state.offlineCountdown);
@@ -43,6 +49,24 @@ export function TopBar({
   const setWicketAlertsEnabled = useMatchStore(
     (state) => state.setWicketAlertsEnabled,
   );
+
+  useEffect(() => {
+    const latest = balls.length > 0 ? balls[balls.length - 1]! : null;
+    if (!latest || !latest.isWicket || latest.seq <= lastWicketSeqRef.current) {
+      return;
+    }
+    lastWicketSeqRef.current = latest.seq;
+    setWicketFlash(true);
+    const timer = setTimeout(() => setWicketFlash(false), 2000);
+    return () => clearTimeout(timer);
+  }, [balls]);
+
+  const battingTeam = (scorecard?.battingTeam ?? "IND").toUpperCase();
+  const topHairlineColor = wicketFlash
+    ? "#E11D48"
+    : battingTeam === "IND"
+      ? "#0066FF"
+      : "#F5B800";
 
   const statusColor =
     connectionStatus === "LIVE"
@@ -99,8 +123,13 @@ export function TopBar({
   const userInitial = user?.name.trim().charAt(0).toUpperCase() ?? "";
 
   return (
-    <header className="sticky top-0 z-30 h-12 w-full border-b border-white/[0.07] bg-[#0A0E14]/95 backdrop-blur-md sm:h-14">
-      <div className="mx-auto flex h-full w-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
+    <header className="sticky top-0 z-30 h-12 w-full border-b border-white/[0.08] bg-[#060709]/95 backdrop-blur-md sm:h-14">
+      <div
+        className="h-[2px] w-full transition-colors duration-300"
+        style={{ backgroundColor: topHairlineColor }}
+        aria-hidden="true"
+      />
+      <div className="mx-auto flex h-[calc(100%-2px)] w-full max-w-[1480px] items-center justify-between gap-2 px-3 sm:px-5">
         <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
           <div className="flex shrink-0 items-baseline gap-1 font-display text-lg font-extrabold tracking-tight sm:text-2xl">
             <span className="text-[#F3F6FA]">KRIKBUZZ</span>
@@ -152,17 +181,17 @@ export function TopBar({
               {audioEnabled ? "Audio Commentary" : "Audio"}
             </span>
             {audioEnabled && (
-              <span className="hidden items-center gap-1 rounded bg-[#00E599]/18 px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase text-[#00E599] xl:inline-flex">
-                <span className="flex h-2.5 items-end gap-[1.5px]" aria-hidden="true">
-                  <span
-                    className={`h-2 w-[1.5px] rounded-full bg-[#00E599] ${audioSpeaking ? "eq-bar" : ""}`}
-                  />
-                  <span
-                    className={`h-2.5 w-[1.5px] rounded-full bg-[#00E599] ${audioSpeaking ? "eq-bar eq-bar-2" : ""}`}
-                  />
-                  <span
-                    className={`h-1.5 w-[1.5px] rounded-full bg-[#00E599] ${audioSpeaking ? "eq-bar eq-bar-3" : ""}`}
-                  />
+              <span className="hidden items-center gap-1.5 border-l border-[#00E599]/30 pl-2 text-[9px] font-bold tracking-wider uppercase text-[#00E599] xl:inline-flex">
+                <span className="flex h-3 items-end gap-[2px]" aria-hidden="true">
+                  {audioLevels.map((lvl, idx) => (
+                    <span
+                      key={idx}
+                      className="w-[1.5px] bg-[#00E599] transition-[height] duration-75"
+                      style={{
+                        height: `${Math.round(Math.max(2, (audioSpeaking ? lvl : 0.22) * 11))}px`,
+                      }}
+                    />
+                  ))}
                 </span>
                 <span>ON AIR</span>
               </span>

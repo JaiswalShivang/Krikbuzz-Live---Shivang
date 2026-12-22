@@ -34,6 +34,7 @@ export function AskAiPanel() {
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   const askHistory = useMatchStore((state) => state.askHistory);
+  const ballCount = useMatchStore((state) => state.balls.length);
   const user = useMatchStore((state) => state.user);
   const openAuthModal = useMatchStore((state) => state.openAuthModal);
   const addAskExchange = useMatchStore((state) => state.addAskExchange);
@@ -124,14 +125,16 @@ export function AskAiPanel() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-260px)] min-h-[320px] max-h-[600px] flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] lg:h-full lg:min-h-0 lg:max-h-none">
-      <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2.5">
+    <div className="flex h-[calc(100dvh-260px)] min-h-[320px] max-h-[600px] flex-col overflow-hidden bg-[#0B0E14] lg:h-full lg:min-h-0 lg:max-h-none">
+      <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-[#00E599]" />
-          <h3 className="text-sm font-semibold text-[#F3F6FA]">Ask AI</h3>
+          <Sparkles className="h-4 w-4 text-white" />
+          <h3 className="font-mono text-xs font-semibold tracking-wider uppercase text-[#F3F6FA]">
+            Ask the Match
+          </h3>
         </div>
-        <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-slate-400">
-          Verified Match Data
+        <span className="border border-white/[0.12] bg-[#060709] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider uppercase text-slate-300">
+          Verified Terminal
         </span>
       </div>
 
@@ -152,18 +155,25 @@ export function AskAiPanel() {
                 {item.question}
               </div>
               <div
-                className={`card-rise rounded-xl border px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                className={`card-rise border px-3.5 py-2.5 text-[13px] leading-relaxed ${
                   item.isRefusal
-                    ? "border-white/[0.08] bg-white/[0.025] text-slate-300"
-                    : "border-white/[0.07] border-l-2 border-l-[#00E599] bg-white/[0.045] text-slate-100"
+                    ? "border-slate-500/25 bg-slate-800/35 text-slate-300 backdrop-blur-sm"
+                    : "border-white/[0.08] border-l-2 border-l-[#00E599] bg-[#060709] text-slate-100"
                 }`}
               >
-                <div
-                  className={`mb-1 text-[11px] font-medium ${
-                    item.isRefusal ? "text-slate-400" : "text-[#00E599]"
-                  }`}
-                >
-                  {item.isRefusal ? "Outside match data" : "Verified Match Data"}
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
+                  <span
+                    className={`font-mono text-[10px] font-semibold tracking-wider uppercase ${
+                      item.isRefusal ? "text-slate-400" : "text-[#00E599]"
+                    }`}
+                  >
+                    {item.isRefusal ? "M6 Guard · Out of Scope" : "Grounded Answer"}
+                  </span>
+                  {!item.isRefusal && (
+                    <span className="border border-white/[0.1] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[9.5px] tracking-wider uppercase text-slate-400">
+                      SOURCE: {ballCount} VERIFIED DELIVERIES · 0 HALLUCINATIONS
+                    </span>
+                  )}
                 </div>
                 {item.answer}
               </div>

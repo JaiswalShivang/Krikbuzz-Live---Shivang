@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   MessageSquare,
@@ -19,6 +19,7 @@ import { LiveMatchStage } from "@/components/LiveMatchStage";
 import { PredictLeaderboardPanel } from "@/components/PredictLeaderboardPanel";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
 import { TopBar } from "@/components/TopBar";
+import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import { useLiveCommentaryAudio } from "@/hooks/useLiveCommentaryAudio";
 import { useMatchRealtime } from "@/hooks/useMatchRealtime";
 import { useMatchStore } from "@/store/useMatchStore";
@@ -48,7 +49,9 @@ const DESKTOP_RIGHT_TABS: readonly {
 
 export function CommandDeck() {
   const mobileContentRef = useRef<HTMLDivElement | null>(null);
+  const [mobileScrolled, setMobileScrolled] = useState(false);
   const audio = useLiveCommentaryAudio();
+  const view = useActiveMatchView();
   const realtimeListeners = useMemo(
     () => ({
       onLiveBall: audio.notifyBall,
@@ -58,6 +61,14 @@ export function CommandDeck() {
     [audio.notifyBall, audio.notifyCommentaryPatch, audio.reset],
   );
   const { simulateOffline } = useMatchRealtime(realtimeListeners);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setMobileScrolled(window.scrollY > 140);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const activeTab = useMatchStore((state) => state.activeTab);
   const setActiveTab = useMatchStore((state) => state.setActiveTab);
@@ -72,10 +83,6 @@ export function CommandDeck() {
     0,
     DESKTOP_RIGHT_TABS.findIndex((tab) => tab.id === desktopRightTab),
   );
-  const mobileTabIndex = Math.max(
-    0,
-    MOBILE_TABS.findIndex((tab) => tab.id === activeTab),
-  );
 
   const handleMobileTabSelect = (tab: ActiveTab) => {
     setActiveTab(tab);
@@ -87,6 +94,11 @@ export function CommandDeck() {
     }
   };
 
+  const compactTeam = view.scorecard?.battingTeam ?? view.teamA;
+  const compactRuns = view.scorecard?.runs ?? 0;
+  const compactWickets = view.scorecard?.wickets ?? 0;
+  const compactOvers = view.scorecard?.overs ?? "0.0";
+
   return (
     <div className="studio-canvas min-h-screen w-full overflow-x-hidden text-[#F3F6FA]">
       <div className="studio-grain fixed inset-0 z-0" aria-hidden="true" />
@@ -96,8 +108,24 @@ export function CommandDeck() {
           onSimulateOffline={simulateOffline}
           audioEnabled={audio.enabled}
           audioSpeaking={audio.isSpeaking}
+          audioLevels={audio.audioLevels}
           onToggleAudio={() => audio.setEnabled(!audio.enabled)}
         />
+
+        {mobileScrolled && (
+          <div className="fixed top-[50px] right-3 left-3 z-20 flex h-10 items-center justify-between border border-white/[0.12] bg-[#0B0E14]/95 px-3 backdrop-blur-md lg:hidden">
+            <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
+              <span className="font-display text-sm font-bold tracking-tight text-white">
+                {compactTeam} {compactRuns}/{compactWickets}
+              </span>
+              <span className="text-white/25">·</span>
+              <span className="text-slate-300">{compactOvers} ov</span>
+            </div>
+            <span className="truncate font-mono text-[10px] font-semibold tracking-wider uppercase text-[#F5B800]">
+              {view.primaryStatusLabel}
+            </span>
+          </div>
+        )}
 
         {syncToast && (
           <div
@@ -118,8 +146,8 @@ export function CommandDeck() {
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-[1440px] px-3 pt-3 pb-24 sm:px-5 lg:py-3">
-          <div className="space-y-3 lg:hidden">
+        <main className="mx-auto w-full max-w-[1480px] border-x border-white/[0.08] bg-[#060709] pb-16 lg:pb-0">
+          <div className="lg:hidden">
             <BroadcastScorebug />
             {activeTab === "LIVE FEED" && (
               <LiveMatchStage variant="mobile" isSpeaking={audio.isSpeaking} />
@@ -127,7 +155,7 @@ export function CommandDeck() {
 
             <div
               ref={mobileContentRef}
-              className="scroll-mt-14 slim-scroll flex gap-1.5 overflow-x-auto pb-0.5"
+              className="scroll-mt-14 slim-scroll grid grid-cols-4 border-b border-white/[0.08] bg-[#0B0E14]"
               role="tablist"
               aria-label="Mobile match sections"
             >
@@ -140,16 +168,16 @@ export function CommandDeck() {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => handleMobileTabSelect(id)}
-                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition cursor-pointer active:scale-[0.97] ${
+                    className={`inline-flex h-10 items-center justify-center gap-1 border-r border-white/[0.06] last:border-r-0 px-1.5 text-[11px] font-semibold transition cursor-pointer ${
                       isActive
-                        ? "border-[#00E599]/40 bg-[#00E599]/14 text-[#00E599]"
-                        : "border-white/[0.08] bg-[#111722] text-slate-300"
+                        ? "border-b-2 border-b-white bg-white/[0.04] text-white"
+                        : "text-slate-400 hover:text-slate-200"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span>{label}</span>
+                    <span className="truncate">{label}</span>
                     {id === "CHAT" && chatCount > 0 && (
-                      <span className="rounded-full bg-white/[0.1] px-1.5 font-mono text-[10px] tabular-nums">
+                      <span className="font-mono text-[10px] tabular-nums text-slate-300">
                         {chatCount > 99 ? "99+" : chatCount}
                       </span>
                     )}
@@ -166,12 +194,12 @@ export function CommandDeck() {
             {activeTab === "ASK AI" && <AskAiPanel />}
           </div>
 
-          <div className="hidden lg:grid lg:grid-cols-12 lg:items-start lg:gap-4">
-            <div className="flex min-w-0 flex-col gap-3.5 lg:col-span-8">
+          <div className="hidden lg:grid lg:grid-cols-12 lg:items-stretch">
+            <div className="flex min-w-0 flex-col border-r border-white/[0.08] lg:col-span-8">
               <BroadcastScorebug />
               <LiveMatchStage variant="desktop" isSpeaking={audio.isSpeaking} />
-              <div className="grid grid-cols-1 items-stretch gap-3.5 xl:grid-cols-12">
-                <div className="min-w-0 xl:col-span-5">
+              <div className="grid grid-cols-1 items-stretch border-b border-white/[0.08] xl:grid-cols-12">
+                <div className="min-w-0 border-b border-white/[0.08] xl:col-span-5 xl:border-r xl:border-b-0">
                   <HighlightsPulseCard />
                 </div>
                 <div className="min-w-0 xl:col-span-7">
@@ -184,14 +212,14 @@ export function CommandDeck() {
               </div>
             </div>
 
-            <aside className="sticky top-[68px] flex min-w-0 flex-col gap-3 lg:col-span-4 lg:h-[calc(100vh-88px)] lg:min-h-[640px] lg:max-h-[780px]">
+            <aside className="sticky top-[56px] flex min-w-0 flex-col bg-[#0B0E14] lg:col-span-4 lg:h-[calc(100vh-56px)]">
               <div
-                className="relative grid shrink-0 grid-cols-3 rounded-xl border border-white/[0.08] bg-[#111722] p-1"
+                className="relative grid shrink-0 grid-cols-3 border-b border-white/[0.08] bg-[#060709]"
                 role="tablist"
                 aria-label="Match tools"
               >
                 <span
-                  className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-lg bg-white/[0.09] shadow-sm transition-transform duration-200 ease-out"
+                  className="pointer-events-none absolute bottom-0 left-0 h-[2px] w-1/3 bg-white transition-transform duration-200 ease-out"
                   style={{
                     transform: `translateX(${desktopTabIndex * 100}%)`,
                   }}
@@ -206,20 +234,20 @@ export function CommandDeck() {
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => setActiveTab(id)}
-                      className={`relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                      className={`relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap border-r border-white/[0.06] last:border-r-0 px-2 py-2.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                         isActive
-                          ? "text-[#F3F6FA]"
+                          ? "bg-white/[0.04] text-[#F3F6FA]"
                           : "text-slate-400 hover:text-slate-200"
                       }`}
                     >
                       <Icon
                         className={`h-3.5 w-3.5 shrink-0 transition-colors ${
-                          isActive ? "text-[#00E599]" : "text-slate-400"
+                          isActive ? "text-white" : "text-slate-400"
                         }`}
                       />
                       <span className="truncate">{label}</span>
                       {id === "CHAT" && chatCount > 0 && (
-                        <span className="rounded-full bg-[#00E599]/18 px-1.5 font-mono text-[10px] font-bold tabular-nums text-[#00E599]">
+                        <span className="font-mono text-[10px] font-bold tabular-nums text-slate-300">
                           {chatCount > 99 ? "99+" : chatCount}
                         </span>
                       )}
@@ -238,17 +266,10 @@ export function CommandDeck() {
         </main>
 
         <nav
-          className="fixed right-0 bottom-0 left-0 z-30 border-t border-white/[0.08] bg-[#0B0F17]/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
+          className="fixed right-0 bottom-0 left-0 z-30 border-t border-white/[0.08] bg-[#060709]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
           aria-label="Primary navigation"
         >
-          <div className="relative mx-auto grid max-w-md grid-cols-4 px-2 py-1.5">
-            <span
-              className="pointer-events-none absolute top-1.5 bottom-1.5 left-2 w-[calc((100%-16px)/4)] rounded-xl bg-[#00E599]/14 transition-transform duration-200 ease-out"
-              style={{
-                transform: `translateX(${mobileTabIndex * 100}%)`,
-              }}
-              aria-hidden="true"
-            />
+          <div className="mx-auto grid h-12 max-w-md grid-cols-4">
             {MOBILE_TABS.map(({ id, dockLabel, Icon }) => {
               const isActive = activeTab === id;
               return (
@@ -257,10 +278,10 @@ export function CommandDeck() {
                   type="button"
                   onClick={() => handleMobileTabSelect(id)}
                   aria-current={isActive ? "page" : undefined}
-                  className={`relative z-10 flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10.5px] font-semibold transition-colors cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                  className={`relative flex h-12 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold tracking-wide transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                     isActive
-                      ? "text-[#00E599]"
-                      : "text-slate-400 hover:text-slate-200"
+                      ? "border-t-2 border-t-white text-white"
+                      : "border-t-2 border-t-transparent text-slate-400 hover:text-slate-200"
                   }`}
                 >
                   <Icon className="h-4 w-4" />

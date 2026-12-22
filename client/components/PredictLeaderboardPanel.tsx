@@ -93,6 +93,13 @@ export function PredictLeaderboardPanel() {
         : delta >= 3
           ? "ADJACENT HIT"
           : "POINTS EARNED";
+    if (
+      delta >= 10 &&
+      typeof navigator !== "undefined" &&
+      typeof navigator.vibrate === "function"
+    ) {
+      navigator.vibrate([20, 30, 20, 30, 40]);
+    }
     const completedOver = Math.max(1, currentOver);
     setScoreToast(`+${delta} PTS · ${hitLabel} · OVER ${completedOver}`);
     setFlashUserId(user.id);
@@ -189,17 +196,15 @@ export function PredictLeaderboardPanel() {
         </div>
       )}
 
-      <div className="rounded-2xl border border-white/[0.08] bg-[#111722] p-4 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
+      <div className="border-b border-white/[0.08] bg-[#0B0E14] p-4">
         <div className="mb-3.5 flex items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-[#F3F6FA]">
+            <h3 className="font-mono text-xs font-semibold tracking-wider uppercase text-[#F3F6FA]">
               Predict Next Over
             </h3>
-            <p className="mt-0.5 text-xs text-slate-400">
-              Innings{" "}
-              <span className="font-mono tabular-nums">{targetInnings}</span> ·
-              Over{" "}
-              <span className="font-mono tabular-nums">{targetOver + 1}</span>
+            <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+              INN <span className="tabular-nums">{targetInnings}</span> · OVER{" "}
+              <span className="tabular-nums">{targetOver + 1}</span>
             </p>
           </div>
 
@@ -208,24 +213,22 @@ export function PredictLeaderboardPanel() {
               ballsLeftBeforeLock > 0 &&
               targetOver === currentOver + 1 && (
                 <span
-                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
-                    ballsLeftBeforeLock === 1
-                      ? "countdown-pulse border-[#FFB020]/60 bg-amber-500/12 text-amber-300"
-                      : "border-white/[0.08] bg-white/[0.04] text-slate-300"
+                  className={`inline-flex items-center border px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider uppercase tabular-nums ${
+                    ballsLeftBeforeLock <= 2
+                      ? "countdown-pulse border-[#F5B800]/60 bg-[#F5B800]/12 text-[#F5B800]"
+                      : "border-white/[0.1] bg-[#060709] text-slate-300"
                   }`}
                 >
-                  <span className="font-mono">{ballsLeftBeforeLock}</span>
-                  <span className="ml-1">
-                    {ballsLeftBeforeLock === 1 ? "ball left" : "balls left"}
-                  </span>
+                  LOCKING IN {ballsLeftBeforeLock}{" "}
+                  {ballsLeftBeforeLock === 1 ? "BALL" : "BALLS"}
                 </span>
               )}
 
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+              className={`inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider uppercase ${
                 targetLocked
-                  ? "bg-rose-500/15 text-rose-400"
-                  : "bg-[#00E599]/12 text-[#00E599]"
+                  ? "border-[#E11D48]/40 bg-[#E11D48]/12 text-rose-400"
+                  : "border-[#00E599]/35 bg-[#00E599]/10 text-[#00E599]"
               }`}
             >
               {targetLocked && <Lock className="h-3 w-3" />}
@@ -233,6 +236,16 @@ export function PredictLeaderboardPanel() {
             </span>
           </div>
         </div>
+        {!targetLocked &&
+          ballsLeftBeforeLock > 0 &&
+          targetOver === currentOver + 1 && (
+            <div className="mb-3 h-[2px] w-full bg-white/[0.08]">
+              <div
+                className="h-full bg-[#F5B800] transition-[width] duration-300"
+                style={{ width: `${(ballsLeftBeforeLock / 6) * 100}%` }}
+              />
+            </div>
+          )}
 
         <div
           className="mb-3.5 grid grid-cols-5 gap-1.5"

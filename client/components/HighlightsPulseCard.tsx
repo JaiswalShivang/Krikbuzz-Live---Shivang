@@ -37,7 +37,7 @@ export function HighlightsPulseCard() {
 
   if (latestSummary) {
     return (
-      <article className="flex h-full flex-col rounded-2xl border border-amber-500/20 bg-[#111722] p-3.5 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
+      <article className="flex h-full flex-col bg-[#0B0E14] p-3.5">
         <div className="mb-2.5 flex items-center justify-between border-b border-white/[0.06] pb-2">
           <div className="flex items-center gap-2">
             <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
@@ -66,7 +66,7 @@ export function HighlightsPulseCard() {
   }
 
   return (
-    <article className="flex h-full flex-col rounded-2xl border border-white/[0.08] bg-[#111722] p-3.5 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]">
+    <article className="flex h-full flex-col bg-[#0B0E14] p-3.5">
       <div className="mb-2.5 flex items-center justify-between border-b border-white/[0.06] pb-2">
         <div className="flex items-center gap-2">
           <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#00E599]/12 text-[#00E599]">

@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
-  StadiumEngine,
-  type StageLowerThird,
-} from "@/components/stage/stadiumEngine";
+  HawkEyeEngine,
+  type HawkEyeMode,
+  type KineticTakeover,
+} from "@/components/stage/hawkEyeEngine";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { BallRecord } from "@/types/krikbuzz";
@@ -15,14 +16,14 @@ interface LiveMatchStageProps {
   readonly isSpeaking: boolean;
 }
 
-type PreviewChip = "4" | "6" | "W" | "1";
+type PreviewChip = "4" | "6" | "W";
 
 function buildPreviewBall(
   chip: PreviewChip,
   base: BallRecord | null,
   seq: number,
 ): BallRecord {
-  const runs = chip === "6" ? 6 : chip === "4" ? 4 : chip === "1" ? 1 : 0;
+  const runs = chip === "6" ? 6 : chip === "4" ? 4 : 0;
   return {
     id: `preview-${chip}-${seq}`,
     matchId: base?.matchId ?? "demo",
@@ -43,67 +44,30 @@ function buildPreviewBall(
   };
 }
 
-function getBannerStyles(kind: StageLowerThird["kind"]): {
-  readonly container: string;
-  readonly badge: string;
-  readonly bar: string;
-} {
-  if (kind === "WICKET") {
-    return {
-      container:
-        "border-[#FF2E4C]/70 bg-[#1B090D]/94 text-[#FFE3E7] shadow-[0_0_28px_-6px_rgba(255,46,76,0.7)]",
-      badge: "bg-[#FF2E4C] text-white",
-      bar: "bg-[#FF2E4C]",
-    };
+function triggerHaptic(ball: BallRecord): void {
+  if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") {
+    return;
   }
-  if (kind === "OVER") {
-    return {
-      container:
-        "border-[#00E599]/55 bg-[#071C15]/94 text-[#D1FAE5] shadow-[0_0_24px_-8px_rgba(0,229,153,0.6)]",
-      badge: "bg-[#00E599] text-[#042116]",
-      bar: "bg-[#00E599]",
-    };
+  if (ball.isWicket) {
+    navigator.vibrate([60, 40, 90]);
+  } else if (ball.runs === 4 || ball.runs === 6) {
+    navigator.vibrate([15, 40, 15]);
   }
-  return {
-    container:
-      "border-[#FBBF24]/70 bg-[#1D1506]/94 text-[#FEF3C7] shadow-[0_0_28px_-6px_rgba(251,191,36,0.68)]",
-    badge: "bg-[#FBBF24] text-[#1C1202]",
-    bar: "bg-[#FBBF24]",
-  };
-}
-
-function computeOverStats(
-  balls: readonly BallRecord[],
-  ball: BallRecord | null,
-): { overRuns: number; overWickets: number } {
-  if (!ball) {
-    return { overRuns: 0, overWickets: 0 };
-  }
-  let overRuns = 0;
-  let overWickets = 0;
-  for (const entry of balls) {
-    if (entry.innings === ball.innings && entry.over === ball.over) {
-      overRuns += entry.runs + entry.extras;
-      if (entry.isWicket) {
-        overWickets += 1;
-      }
-    }
-  }
-  return { overRuns, overWickets };
 }
 
 export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
   const view = useActiveMatchView();
   const reducedMotion = usePrefersReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const engineRef = useRef<StadiumEngine | null>(null);
+  const engineRef = useRef<HawkEyeEngine | null>(null);
   const previewSeqRef = useRef<number>(800000);
   const lastMatchIdRef = useRef<string>(view.meta.id);
   const lastSeqRef = useRef<number>(0);
 
+  const [mode, setMode] = useState<HawkEyeMode>("pitch");
   const [mobileOpen, setMobileOpen] = useState(true);
-  const [lowerThird, setLowerThird] = useState<StageLowerThird | null>(null);
-  const [activeOutcome, setActiveOutcome] = useState<string | null>(null);
+  const [takeover, setTakeover] = useState<KineticTakeover | null>(null);
+  const [telemetryLabel, setTelemetryLabel] = useState<string | null>(null);
   const [activePreviewChip, setActivePreviewChip] = useState<PreviewChip | null>(
     null,
   );
@@ -125,9 +89,9 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
       return;
     }
 
-    const engine = new StadiumEngine(canvasRef.current, {
-      onLowerThird: (banner) => setLowerThird(banner),
-      onActiveOutcome: (label) => setActiveOutcome(label),
+    const engine = new HawkEyeEngine(canvasRef.current, {
+      onTakeover: (next) => setTakeover(next),
+      onTelemetryLabel: (label) => setTelemetryLabel(label),
     });
     engineRef.current = engine;
 
@@ -139,6 +103,10 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
       }
     };
   }, [showCanvas]);
+
+  useEffect(() => {
+    engineRef.current?.setMode(mode);
+  }, [mode]);
 
   useEffect(() => {
     engineRef.current?.setReducedMotion(reducedMotion);
@@ -162,29 +130,23 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
     if (!engine) {
       return;
     }
-    if (!latestBall) {
+    if (view.balls.length === 0) {
       lastSeqRef.current = 0;
       engine.resetSequence();
       return;
     }
-    if (latestBall.seq < lastSeqRef.current) {
-      lastSeqRef.current = 0;
-      engine.resetSequence();
-    }
-    if (latestBall.seq === lastSeqRef.current) {
-      if (latestBall.commentary) {
-        engine.updateBallCommentary(latestBall.seq, latestBall.commentary);
-      }
+
+    const latest = view.balls[view.balls.length - 1]!;
+    if (latest.seq <= lastSeqRef.current) {
       return;
     }
-    lastSeqRef.current = latestBall.seq;
-    const stats = computeOverStats(view.balls, latestBall);
-    engine.playBall(latestBall, {
-      overRuns: stats.overRuns,
-      overWickets: stats.overWickets,
-      scoreText,
-    });
-  }, [latestBall, view.balls, scoreText]);
+    const isInitialHydration = lastSeqRef.current === 0 && view.balls.length > 1;
+    lastSeqRef.current = latest.seq;
+    engine.enqueueBall(latest, isInitialHydration);
+    if (!isInitialHydration) {
+      triggerHaptic(latest);
+    }
+  }, [view.balls]);
 
   const handlePreview = (chip: PreviewChip) => {
     const engine = engineRef.current;
@@ -192,157 +154,186 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
       return;
     }
     previewSeqRef.current += 1;
-    const synthetic = buildPreviewBall(chip, latestBall, previewSeqRef.current);
+    const previewBall = buildPreviewBall(
+      chip,
+      latestBall,
+      previewSeqRef.current,
+    );
     setActivePreviewChip(chip);
     if (previewChipTimerRef.current) {
       clearTimeout(previewChipTimerRef.current);
     }
     previewChipTimerRef.current = setTimeout(() => {
       setActivePreviewChip(null);
-    }, 2200);
-    engine.playBall(synthetic, {
-      force: true,
-      scoreText,
-    });
+    }, 1800);
+    engine.enqueueBall(previewBall, false);
   };
 
-  const bannerStyles = lowerThird ? getBannerStyles(lowerThird.kind) : null;
-  const headerTag = activeOutcome ?? (latestBall ? `${latestBall.over}.${latestBall.ballInOver}` : "READY");
+  const containerShakeClass =
+    takeover?.kind === "WICKET" || takeover?.kind === "SIX"
+      ? "micro-shake"
+      : "";
 
-  const headerContent = (
-    <div className="flex h-[42px] items-center justify-between gap-2 px-3 sm:px-4">
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-[#00E599] animate-pulse" />
-        <span className="shrink-0 text-[11px] font-bold tracking-wider uppercase text-[#F3F6FA]">
-          Live Pitch
-        </span>
-        <span className="truncate rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-slate-300">
-          {headerTag}
-        </span>
-        {isSpeaking && (
-          <span className="hidden items-center gap-1 rounded-full border border-[#00E599]/35 bg-[#00E599]/12 px-2 py-0.5 text-[9.5px] font-bold tracking-wider uppercase text-[#00E599] sm:inline-flex">
-            <span className="flex h-2.5 items-end gap-[1.5px]" aria-hidden="true">
-              <span className="eq-bar h-2 w-[1.5px] rounded-full bg-[#00E599]" />
-              <span className="eq-bar eq-bar-2 h-2.5 w-[1.5px] rounded-full bg-[#00E599]" />
-              <span className="eq-bar eq-bar-3 h-1.5 w-[1.5px] rounded-full bg-[#00E599]" />
-            </span>
-            <span>ON AIR</span>
-          </span>
-        )}
-      </div>
-
-      <div className="flex shrink-0 items-center gap-1">
-        {(["4", "6", "W", "1"] as const).map((chip) => {
-          const active = activePreviewChip === chip;
-          const activeClass =
-            chip === "W"
-              ? "border-[#FF2E4C]/70 bg-[#FF2E4C]/25 text-[#FFD5DA]"
-              : chip === "1"
-                ? "border-[#00E599]/60 bg-[#00E599]/20 text-[#C8FCE9]"
-                : "border-[#FBBF24]/70 bg-[#FBBF24]/25 text-[#FEF08A]";
-          return (
-            <button
-              key={chip}
-              type="button"
-              onClick={() => handlePreview(chip)}
-              title={`Preview ${chip === "W" ? "WICKET" : chip === "1" ? "SINGLE" : chip === "4" ? "FOUR" : "SIX"} animation`}
-              aria-label={`Preview ${chip === "W" ? "wicket" : chip} animation`}
-              className={`inline-flex h-6 min-w-6 items-center justify-center rounded-md border px-1.5 font-mono text-[10px] font-bold transition cursor-pointer active:scale-[0.94] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
-                active
-                  ? activeClass
-                  : "border-white/[0.12] bg-white/[0.05] text-slate-200 hover:border-white/30 hover:bg-white/[0.1]"
-              }`}
-            >
-              {chip}
-            </button>
-          );
-        })}
-
-        {!isDesktop && (
-          <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-expanded={mobileOpen}
-            aria-label={mobileOpen ? "Collapse pitch stage" : "Expand pitch stage"}
-            className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.1] bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.1] cursor-pointer"
-          >
-            {mobileOpen ? (
-              <ChevronUp className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
-            )}
-          </button>
-        )}
-      </div>
-    </div>
-  );
+  const mobileSummary = latestBall
+    ? `${latestBall.isWicket ? "WICKET" : latestBall.runs === 6 ? "SIX" : latestBall.runs === 4 ? "FOUR" : `${latestBall.runs + latestBall.extras}R`} · ${latestBall.batter}`
+    : `${battingTeam} ${scoreText}`;
 
   return (
     <section
-      aria-label="Live stadium pitch stage"
-      className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111722] shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]"
+      aria-label="Hawk-Eye telemetry stage"
+      className={`relative w-full overflow-hidden border-b border-white/[0.08] bg-[#060709] ${containerShakeClass}`}
     >
-      <div className={showCanvas ? "border-b border-white/[0.06]" : ""}>
-        {headerContent}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0B0E14] px-3 py-2 sm:px-4">
+        <div className="flex items-center gap-2">
+          <div
+            className="inline-flex border border-white/[0.1] bg-[#060709] p-0.5"
+            role="tablist"
+            aria-label="Stage telemetry mode"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "pitch"}
+              onClick={() => setMode("pitch")}
+              className={`px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider uppercase transition-colors cursor-pointer ${
+                mode === "pitch"
+                  ? "bg-white text-[#060709]"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              PITCH MAP
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "wagon"}
+              onClick={() => setMode("wagon")}
+              className={`px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider uppercase transition-colors cursor-pointer ${
+                mode === "wagon"
+                  ? "bg-white text-[#060709]"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              WAGON WHEEL
+            </button>
+          </div>
+
+          {telemetryLabel && (
+            <span className="hidden font-mono text-[10px] tracking-wider uppercase text-slate-400 sm:inline">
+              {telemetryLabel}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {isSpeaking && (
+            <span className="hidden font-mono text-[10px] font-semibold tracking-wider uppercase text-[#00E599] sm:inline">
+              ON AIR
+            </span>
+          )}
+          <div className="flex items-center gap-1" role="group" aria-label="Replay event">
+            {(["4", "6", "W"] as const).map((chip) => {
+              const isHighlighted = activePreviewChip === chip;
+              const activeCls =
+                chip === "W"
+                  ? "border-[#E11D48] bg-[#E11D48] text-white"
+                  : "border-[#F5B800] bg-[#F5B800] text-[#060709]";
+              return (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => handlePreview(chip)}
+                  title={`Simulate ${chip === "W" ? "Wicket" : `${chip} Runs`}`}
+                  aria-label={`Simulate ${chip === "W" ? "Wicket" : `${chip} Runs`}`}
+                  className={`inline-flex h-6 w-6 items-center justify-center border font-mono text-[10px] font-bold transition cursor-pointer ${
+                    isHighlighted
+                      ? activeCls
+                      : "border-white/[0.12] bg-[#060709] text-slate-300 hover:border-white/30 hover:text-white"
+                  }`}
+                >
+                  {chip}
+                </button>
+              );
+            })}
+          </div>
+
+          {!isDesktop && (
+            <button
+              type="button"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              aria-expanded={mobileOpen}
+              aria-label={mobileOpen ? "Collapse telemetry stage" : "Expand telemetry stage"}
+              className="inline-flex h-6 items-center gap-1 border border-white/[0.12] bg-[#060709] px-2 font-mono text-[10px] text-slate-300 cursor-pointer"
+            >
+              <span>{mobileOpen ? "HIDE" : mobileSummary}</span>
+              {mobileOpen ? (
+                <ChevronUp className="h-3 w-3" />
+              ) : (
+                <ChevronDown className="h-3 w-3" />
+              )}
+            </button>
+          )}
+        </div>
       </div>
 
       {showCanvas && (
-        <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#060B12] lg:aspect-auto lg:h-[322px] xl:h-[346px]">
+        <div className="relative aspect-[16/10] w-full bg-[#060709] sm:aspect-[16/9]">
           <canvas
             ref={canvasRef}
             className="block h-full w-full"
-            role="img"
-            aria-label="Animated 2.5D night cricket stadium pitch and spectators"
+            aria-label={
+              mode === "pitch"
+                ? "Hawk-Eye 3D pitch ball-tracking map"
+                : "360-degree wagon-wheel shot radar"
+            }
           />
 
-          {lowerThird && bannerStyles && (
+          {takeover && (
             <div
-              key={`${lowerThird.kind}-${lowerThird.headline}`}
-              className={`pointer-events-none absolute right-0 bottom-3 left-0 mx-auto w-[88%] max-w-[460px] overflow-hidden -skew-x-6 rounded-xl border px-3 py-1.5 backdrop-blur-md sm:px-4 sm:py-2 ${
-                reducedMotion ? "" : "card-rise"
-              } ${bannerStyles.container}`}
-              role="status"
-              aria-live="polite"
+              key={takeover.id}
+              className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center overflow-hidden"
             >
-              {(lowerThird.kind === "FOUR" || lowerThird.kind === "SIX") &&
-                !reducedMotion && (
-                  <div
-                    className="sheen-sweep pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-amber-200/25 to-transparent"
-                    aria-hidden="true"
-                  />
-                )}
-              <div className="relative flex skew-x-6 items-center justify-between gap-2.5">
-                <div className="min-w-0">
-                  <div className="truncate font-display text-sm font-extrabold tracking-wider uppercase sm:text-lg">
-                    {lowerThird.headline}
-                  </div>
-                  <div className="truncate text-[10.5px] font-medium text-slate-200/90 sm:text-xs">
-                    {lowerThird.subline}
-                  </div>
-                </div>
-                {lowerThird.badge && (
+              {takeover.kind === "WICKET" && (
+                <div className="kinetic-wicket-flash absolute inset-0 bg-[#E11D48]" />
+              )}
+              {takeover.kind === "SIX" && (
+                <div className="floodlight-sweep absolute -inset-y-10 w-1/2 bg-gradient-to-r from-transparent via-[#F5B800]/25 to-transparent" />
+              )}
+              {takeover.kind === "FOUR" && (
+                <div className="speed-line-slice absolute right-0 bottom-5 left-0 h-0.5 bg-gradient-to-r from-transparent via-[#F5B800] to-transparent" />
+              )}
+
+              <div className="kinetic-slam relative flex flex-col items-center px-4 text-center">
+                {takeover.metric && (
                   <span
-                    className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-[10px] font-extrabold tracking-wide sm:text-xs ${bannerStyles.badge}`}
+                    className={`mb-1 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.22em] uppercase ${
+                      takeover.kind === "WICKET"
+                        ? "bg-[#E11D48] text-white"
+                        : "bg-[#F5B800] text-[#060709]"
+                    }`}
                   >
-                    {lowerThird.badge}
+                    {takeover.metric}
                   </span>
                 )}
-              </div>
-              {!reducedMotion && (
                 <div
-                  className={`sting-progress mt-1 h-[2px] w-full rounded-full ${bannerStyles.bar}`}
-                />
-              )}
+                  className={`font-display text-5xl font-extrabold italic tracking-tight uppercase sm:text-6xl ${
+                    takeover.kind === "WICKET"
+                      ? "text-white drop-shadow-[0_4px_24px_rgba(225,29,72,0.85)]"
+                      : takeover.kind === "OVER"
+                        ? "text-[#F3F6FA]"
+                        : "text-[#F5B800] drop-shadow-[0_4px_24px_rgba(245,184,0,0.6)]"
+                  }`}
+                >
+                  {takeover.headline}
+                </div>
+                <div className="mt-1.5 max-w-[92%] truncate bg-[#060709]/92 px-3 py-1 font-mono text-[11px] font-semibold tracking-wider text-white border border-white/15">
+                  {takeover.subline}
+                </div>
+              </div>
             </div>
           )}
         </div>
       )}
-
-      <p className="sr-only" aria-live="polite" aria-atomic="true">
-        {lowerThird
-          ? `${lowerThird.headline}. ${lowerThird.subline}`
-          : headerTag}
-      </p>
     </section>
   );
 }

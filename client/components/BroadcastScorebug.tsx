@@ -109,13 +109,13 @@ export function BroadcastScorebug() {
             aria-atomic="true"
           >
             <TeamCrest team={battingTeam} size="sm" />
-            <div className="flex min-w-0 items-baseline gap-1.5">
+            <div className="flex h-[40px] min-w-0 items-center gap-1.5 overflow-hidden">
               <span className="font-display text-xl font-extrabold leading-none tracking-tight text-white">
                 {battingTeam}
               </span>
-              <span className="inline-flex items-baseline font-display text-3xl font-extrabold leading-none tracking-tight text-white tabular-nums">
+              <span className="inline-flex h-[32px] items-center overflow-hidden font-display text-3xl font-extrabold leading-none tracking-tight text-white tabular-nums">
                 <RollingNumber value={runs} />
-                <span className="mx-0.5 text-zinc-400">/</span>
+                <span className="mx-0.5 leading-none text-zinc-400">/</span>
                 <RollingNumber value={wickets} />
               </span>
               <span className="whitespace-nowrap rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-zinc-300">
@@ -230,13 +230,13 @@ export function BroadcastScorebug() {
           <div className="flex items-center gap-3">
             <TeamCrest team={battingTeam} size="md" />
             <div className="min-w-0">
-              <div className="flex items-baseline gap-2.5">
+              <div className="flex h-[52px] items-center gap-2.5 overflow-hidden">
                 <span className="font-display text-3xl font-extrabold leading-none tracking-tight text-white">
                   {battingTeam}
                 </span>
-                <span className="inline-flex items-baseline font-display text-[48px] font-extrabold leading-none tracking-tight text-white tabular-nums">
+                <span className="inline-flex h-[48px] items-center overflow-hidden font-display text-[48px] font-extrabold leading-none tracking-tight text-white tabular-nums">
                   <RollingNumber value={runs} />
-                  <span className="mx-0.5 text-zinc-500">/</span>
+                  <span className="mx-0.5 leading-none text-zinc-500">/</span>
                   <RollingNumber value={wickets} />
                 </span>
                 <span className="whitespace-nowrap rounded border border-white/[0.1] bg-white/[0.05] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-zinc-200">

@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   HawkEyeEngine,
   type KineticTakeover,
 } from "@/components/stage/hawkEyeEngine";
-import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { useMatchStore } from "@/store/useMatchStore";
 import type { BallRecord } from "@/types/krikbuzz";
 
 interface LiveMatchStageProps {
@@ -65,7 +65,10 @@ function buildPreviewBall(
 }
 
 function triggerHaptic(ball: BallRecord): void {
-  if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") {
+  if (
+    typeof navigator === "undefined" ||
+    typeof navigator.vibrate !== "function"
+  ) {
     return;
   }
   const nav = navigator as Navigator & {
@@ -81,35 +84,54 @@ function triggerHaptic(ball: BallRecord): void {
   }
 }
 
-export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
-  const view = useActiveMatchView();
+function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
+  const selectedMatchId = useMatchStore((state) => state.selectedMatchId);
+  const latestSeq = useMatchStore(
+    (state) => state.balls.at(-1)?.seq ?? 0,
+  );
+  const latestCommentary = useMatchStore(
+    (state) => state.balls.at(-1)?.commentary ?? null,
+  );
+  const battingTeam = useMatchStore(
+    (state) => state.scorecard?.battingTeam ?? state.teamA,
+  );
+  const bowlingTeam = useMatchStore(
+    (state) => state.scorecard?.bowlingTeam ?? state.teamB,
+  );
+  const scoreRuns = useMatchStore((state) => state.scorecard?.runs ?? 0);
+  const scoreWickets = useMatchStore((state) => state.scorecard?.wickets ?? 0);
+
   const reducedMotion = usePrefersReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<HawkEyeEngine | null>(null);
   const previewSeqRef = useRef<number>(800000);
-  const lastMatchIdRef = useRef<string>(view.meta.id);
+  const lastMatchIdRef = useRef<string>(selectedMatchId);
   const lastSeqRef = useRef<number>(0);
   const reactionIdRef = useRef<number>(0);
+  const previewChipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [mobileOpen, setMobileOpen] = useState(true);
+  const [matchesDesktop, setMatchesDesktop] = useState<boolean | null>(null);
   const [takeover, setTakeover] = useState<KineticTakeover | null>(null);
   const [telemetryLabel, setTelemetryLabel] = useState<string | null>(null);
   const [reactions, setReactions] = useState<readonly FloatingReaction[]>([]);
   const [activePreviewChip, setActivePreviewChip] = useState<PreviewChip | null>(
     null,
   );
-  const previewChipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setMatchesDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const isDesktop = variant === "desktop";
+  const isViewportActive =
+    matchesDesktop !== null && (isDesktop ? matchesDesktop : !matchesDesktop);
   const showCanvas = isDesktop || mobileOpen;
-
-  const latestBall =
-    view.balls.length > 0 ? view.balls[view.balls.length - 1]! : null;
-  const battingTeam = view.scorecard?.battingTeam ?? view.teamA;
-  const bowlingTeam = view.scorecard?.bowlingTeam ?? view.teamB;
-  const scoreText = view.scorecard
-    ? `${view.scorecard.runs}/${view.scorecard.wickets}`
-    : "0/0";
+  const shouldRunEngine = showCanvas && isViewportActive;
 
   const spawnReaction = useCallback(
     (emoji: string) => {
@@ -128,7 +150,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
   );
 
   useEffect(() => {
-    if (!showCanvas || !canvasRef.current) {
+    if (!shouldRunEngine || !canvasRef.current) {
       return;
     }
 
@@ -138,14 +160,26 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
     });
     engineRef.current = engine;
 
+    const initialState = useMatchStore.getState();
+    engine.setTeams(
+      initialState.scorecard?.battingTeam ?? initialState.teamA,
+      initialState.scorecard?.bowlingTeam ?? initialState.teamB,
+    );
+    const latestInitial = initialState.balls.at(-1);
+    if (latestInitial) {
+      lastSeqRef.current = latestInitial.seq;
+      engine.triggerBall(latestInitial, true);
+    }
+
     return () => {
       engine.destroy();
       engineRef.current = null;
       if (previewChipTimerRef.current) {
         clearTimeout(previewChipTimerRef.current);
+        previewChipTimerRef.current = null;
       }
     };
-  }, [showCanvas]);
+  }, [shouldRunEngine]);
 
   useEffect(() => {
     engineRef.current?.setReducedMotion(reducedMotion);
@@ -156,32 +190,37 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
     if (!engine) {
       return;
     }
-    if (lastMatchIdRef.current !== view.meta.id) {
-      lastMatchIdRef.current = view.meta.id;
+    if (lastMatchIdRef.current !== selectedMatchId) {
+      lastMatchIdRef.current = selectedMatchId;
       lastSeqRef.current = 0;
       engine.resetSequence();
     }
-    engine.setMatchContext(battingTeam, bowlingTeam, view.balls);
-  }, [view.meta.id, battingTeam, bowlingTeam, view.balls]);
+    engine.setTeams(battingTeam, bowlingTeam);
+  }, [selectedMatchId, battingTeam, bowlingTeam]);
 
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) {
       return;
     }
-    if (view.balls.length === 0) {
+    if (latestSeq === 0) {
       lastSeqRef.current = 0;
       engine.resetSequence();
       return;
     }
-
-    const latest = view.balls[view.balls.length - 1]!;
-    if (latest.seq <= lastSeqRef.current) {
+    if (latestSeq <= lastSeqRef.current) {
       return;
     }
-    const isInitialHydration = lastSeqRef.current === 0 && view.balls.length > 1;
+
+    const stateBalls = useMatchStore.getState().balls;
+    const latest = stateBalls.at(-1);
+    if (!latest) {
+      return;
+    }
+
+    const isInitialHydration = lastSeqRef.current === 0 && stateBalls.length > 1;
     lastSeqRef.current = latest.seq;
-    engine.enqueueBall(latest, isInitialHydration);
+    engine.triggerBall(latest, isInitialHydration);
     if (!isInitialHydration) {
       triggerHaptic(latest);
       if (latest.isWicket) {
@@ -192,40 +231,54 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
         spawnReaction("🔥");
       }
     }
-  }, [view.balls, spawnReaction]);
+  }, [latestSeq, spawnReaction]);
 
-  const handlePreview = (chip: PreviewChip) => {
-    const engine = engineRef.current;
-    if (!engine) {
+  useEffect(() => {
+    if (!latestCommentary || latestSeq === 0) {
       return;
     }
-    previewSeqRef.current += 1;
-    const previewBall = buildPreviewBall(
-      chip,
-      latestBall,
-      previewSeqRef.current,
-    );
-    setActivePreviewChip(chip);
-    if (previewChipTimerRef.current) {
-      clearTimeout(previewChipTimerRef.current);
-    }
-    previewChipTimerRef.current = setTimeout(() => {
-      setActivePreviewChip(null);
-    }, 1800);
-    engine.enqueueBall(previewBall, false);
-    if (chip === "6") spawnReaction("💥");
-    if (chip === "4") spawnReaction("🔥");
-    if (chip === "W") spawnReaction("🎯");
-  };
+    engineRef.current?.updateBallCommentary(latestSeq, latestCommentary);
+  }, [latestSeq, latestCommentary]);
+
+  const handlePreview = useCallback(
+    (chip: PreviewChip) => {
+      const engine = engineRef.current;
+      if (!engine) {
+        return;
+      }
+      previewSeqRef.current += 1;
+      const latestBall = useMatchStore.getState().balls.at(-1) ?? null;
+      const previewBall = buildPreviewBall(
+        chip,
+        latestBall,
+        previewSeqRef.current,
+      );
+      setActivePreviewChip(chip);
+      if (previewChipTimerRef.current) {
+        clearTimeout(previewChipTimerRef.current);
+      }
+      previewChipTimerRef.current = setTimeout(() => {
+        setActivePreviewChip(null);
+      }, 1700);
+      engine.triggerBall(previewBall, false, true);
+      if (chip === "6") spawnReaction("💥");
+      if (chip === "4") spawnReaction("🔥");
+      if (chip === "W") spawnReaction("🎯");
+    },
+    [spawnReaction],
+  );
 
   const containerShakeClass =
     takeover?.kind === "WICKET" || takeover?.kind === "SIX"
       ? "micro-shake"
       : "";
 
-  const mobileSummary = latestBall
-    ? `${latestBall.isWicket ? "WICKET" : latestBall.runs === 6 ? "SIX" : latestBall.runs === 4 ? "FOUR" : `${latestBall.runs + latestBall.extras}R`} · ${latestBall.batter}`
-    : `${battingTeam} ${scoreText}`;
+  const latestBallForMobile = useMatchStore((state) =>
+    mobileOpen ? null : (state.balls.at(-1) ?? null),
+  );
+  const mobileSummary = latestBallForMobile
+    ? `${latestBallForMobile.isWicket ? "WICKET" : latestBallForMobile.runs === 6 ? "SIX" : latestBallForMobile.runs === 4 ? "FOUR" : `${latestBallForMobile.runs + latestBallForMobile.extras}R`} · ${latestBallForMobile.batter}`
+    : `${battingTeam} ${scoreRuns}/${scoreWickets}`;
 
   return (
     <section
@@ -373,22 +426,22 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
                 <div className="speed-line-slice absolute right-0 bottom-0 left-0 h-0.5 bg-gradient-to-r from-transparent via-[#F5B800] to-transparent" />
               )}
 
-              <div className="absolute inset-x-0 bottom-0 flex min-h-[62px] max-h-[34%] items-center bg-gradient-to-t from-[#05080D]/95 via-[#05080D]/80 to-transparent px-3 pt-3 pb-2 pr-32 sm:min-h-[78px] sm:px-4 sm:pt-5 sm:pb-3 sm:pr-36">
-                <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                  {takeover.metric && (
-                    <span
-                      className={`shrink-0 rounded px-2 py-0.5 font-mono text-[9.5px] font-extrabold tracking-[0.16em] uppercase sm:px-2.5 sm:text-[10px] sm:tracking-[0.18em] ${
-                        takeover.kind === "WICKET"
-                          ? "bg-[#E11D48] text-white"
-                          : "bg-[#F5B800] text-[#060709]"
-                      }`}
-                    >
-                      {takeover.metric}
-                    </span>
-                  )}
-                  <div className="min-w-0">
+              <div className="absolute inset-x-0 bottom-0 flex min-h-[60px] max-h-[34%] items-end bg-gradient-to-t from-[#05080D]/95 via-[#05080D]/82 to-transparent px-3 pt-4 pb-2 pr-30 sm:min-h-[72px] sm:items-center sm:px-4 sm:pt-4 sm:pb-2.5 sm:pr-36">
+                <div className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+                  <div className="flex min-w-0 items-center gap-2 sm:hidden">
+                    {takeover.metric && (
+                      <span
+                        className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-extrabold tracking-[0.14em] uppercase ${
+                          takeover.kind === "WICKET"
+                            ? "bg-[#E11D48] text-white"
+                            : "bg-[#F5B800] text-[#060709]"
+                        }`}
+                      >
+                        {takeover.metric}
+                      </span>
+                    )}
                     <div
-                      className={`whitespace-nowrap font-display text-2xl font-extrabold italic leading-none tracking-tight uppercase sm:text-4xl ${
+                      className={`truncate font-display text-xl font-extrabold italic leading-none tracking-tight uppercase ${
                         takeover.kind === "WICKET"
                           ? "text-white drop-shadow-[0_2px_18px_rgba(225,29,72,0.85)]"
                           : takeover.kind === "OVER"
@@ -398,7 +451,35 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
                     >
                       {takeover.headline}
                     </div>
-                    <div className="mt-0.5 truncate font-mono text-[10px] font-semibold tracking-wide text-zinc-200 sm:text-xs">
+                  </div>
+                  <div className="truncate font-mono text-[10px] font-semibold tracking-wide text-zinc-200 sm:hidden">
+                    {takeover.subline}
+                  </div>
+
+                  {takeover.metric && (
+                    <span
+                      className={`hidden shrink-0 rounded px-2.5 py-0.5 font-mono text-[10px] font-extrabold tracking-[0.18em] uppercase sm:inline ${
+                        takeover.kind === "WICKET"
+                          ? "bg-[#E11D48] text-white"
+                          : "bg-[#F5B800] text-[#060709]"
+                      }`}
+                    >
+                      {takeover.metric}
+                    </span>
+                  )}
+                  <div className="hidden min-w-0 sm:block">
+                    <div
+                      className={`whitespace-nowrap font-display text-4xl font-extrabold italic leading-none tracking-tight uppercase ${
+                        takeover.kind === "WICKET"
+                          ? "text-white drop-shadow-[0_2px_18px_rgba(225,29,72,0.85)]"
+                          : takeover.kind === "OVER"
+                            ? "text-white"
+                            : "text-[#F5B800] drop-shadow-[0_2px_18px_rgba(245,184,0,0.6)]"
+                      }`}
+                    >
+                      {takeover.headline}
+                    </div>
+                    <div className="mt-0.5 truncate font-mono text-xs font-semibold tracking-wide text-zinc-200">
                       {takeover.subline}
                     </div>
                   </div>
@@ -411,3 +492,5 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
     </section>
   );
 }
+
+export const LiveMatchStage = memo(LiveMatchStageInner);

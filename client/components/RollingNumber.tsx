@@ -15,6 +15,7 @@ function RollingDigit({ digit }: { readonly digit: string }) {
   }>({ prev: digit, curr: digit, rolling: false });
   const prevDigitRef = useRef(digit);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
     const previous = prevDigitRef.current;
@@ -25,31 +26,58 @@ function RollingDigit({ digit }: { readonly digit: string }) {
 
     if (timerRef.current) {
       clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
     }
 
-    const startId = requestAnimationFrame(() => {
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
       setStrip({ prev: previous, curr: digit, rolling: true });
       timerRef.current = setTimeout(() => {
+        timerRef.current = null;
         setStrip({ prev: digit, curr: digit, rolling: false });
-      }, 230);
+      }, 240);
     });
 
     return () => {
-      cancelAnimationFrame(startId);
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
       if (timerRef.current) {
         clearTimeout(timerRef.current);
+        timerRef.current = null;
       }
     };
   }, [digit]);
 
+  const handleTransitionEnd = () => {
+    if (!strip.rolling) {
+      return;
+    }
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setStrip({ prev: strip.curr, curr: strip.curr, rolling: false });
+  };
+
   return (
-    <span className="relative inline-flex h-[1em] overflow-hidden leading-none tabular-nums">
+    <span className="relative inline-block h-[1em] overflow-hidden align-middle leading-none tabular-nums">
       <span
-        className={`flex flex-col leading-none ${
-          strip.rolling
-            ? "transition-transform duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] -translate-y-1/2"
-            : "translate-y-0"
-        }`}
+        onTransitionEnd={handleTransitionEnd}
+        className="flex flex-col will-change-transform leading-none"
+        style={{
+          transform: strip.rolling
+            ? "translate3d(0, -50%, 0)"
+            : "translate3d(0, 0, 0)",
+          transition: strip.rolling
+            ? "transform 200ms cubic-bezier(0.22, 1, 0.36, 1)"
+            : "none",
+        }}
       >
         <span className="flex h-[1em] items-center justify-center leading-none">
           {strip.rolling ? strip.prev : strip.curr}
@@ -69,7 +97,9 @@ export function RollingNumber({ value, className = "" }: RollingNumberProps) {
   const text = String(value);
 
   return (
-    <span className={`inline-flex items-baseline align-bottom tabular-nums ${className}`}>
+    <span
+      className={`inline-flex h-[1em] items-center overflow-hidden leading-none tabular-nums ${className}`}
+    >
       {text.split("").map((digit, index) => (
         <RollingDigit key={text.length - index} digit={digit} />
       ))}

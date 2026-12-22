@@ -4,3 +4,7 @@ dist
 server/src/generated
 .next
 *.log
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/

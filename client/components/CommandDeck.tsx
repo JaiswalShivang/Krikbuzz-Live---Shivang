@@ -161,8 +161,8 @@ export function CommandDeck() {
             {activeTab === "ASK AI" && <AskAiPanel />}
           </div>
 
-          <div className="hidden lg:grid lg:h-[640px] lg:grid-cols-12 lg:border-b lg:border-white/[0.08]">
-            <div className="flex h-[640px] min-w-0 flex-col border-r border-white/[0.08] lg:col-span-8">
+          <div className="hidden lg:grid lg:h-[660px] lg:grid-cols-12 lg:border-b lg:border-white/[0.08] xl:h-[676px]">
+            <div className="flex h-[660px] min-w-0 flex-col border-r border-white/[0.08] lg:col-span-8 xl:h-[676px]">
               <div className="shrink-0">
                 <LiveMatchStage variant="desktop" isSpeaking={audio.isSpeaking} />
               </div>
@@ -174,7 +174,7 @@ export function CommandDeck() {
               />
             </div>
 
-            <aside className="flex h-[640px] min-w-0 flex-col bg-[#0B0E14] lg:col-span-4">
+            <aside className="flex h-[660px] min-w-0 flex-col bg-[#0B0E14] lg:col-span-4 xl:h-[676px]">
               <div
                 className="relative grid h-[44px] shrink-0 grid-cols-3 border-b border-white/[0.08] bg-[#060709]"
                 role="tablist"

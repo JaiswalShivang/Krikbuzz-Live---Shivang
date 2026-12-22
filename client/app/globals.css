@@ -468,6 +468,25 @@ body {
   animation: floodlightSweep 1300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes floatReaction {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.7);
+    opacity: 0;
+  }
+  15% {
+    transform: translate3d(-4px, -22px, 0) scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(8px, -170px, 0) scale(0.9);
+    opacity: 0;
+  }
+}
+
+.float-reaction {
+  animation: floatReaction 1900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .eq-bar,
   .voice-bar {

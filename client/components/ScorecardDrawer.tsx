@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { BarChart3, ListOrdered } from "lucide-react";
+import { InningsWormSparkline } from "@/components/InningsWormSparkline";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import {
   deriveInningsBattingStats,
@@ -379,6 +380,18 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
                   );
                 })}
               </svg>
+
+              <div className="mt-3 border-t border-white/[0.06] pt-3">
+                <div className="mb-1.5 font-mono text-[10px] font-semibold tracking-wider uppercase text-zinc-400">
+                  Innings Worm Progression
+                </div>
+                <InningsWormSparkline
+                  balls={balls}
+                  totalOvers={maxOvers}
+                  currentInnings={activeInnings}
+                  battingTeam={battingTeam}
+                />
+              </div>
             </div>
           )}
         </div>

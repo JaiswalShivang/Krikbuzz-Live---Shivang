@@ -199,6 +199,7 @@ export function LiveFeedPanel({
 
                       {ball.commentaryPending ? (
                         <div
+                          role="status"
                           className="mt-1.5 h-4 w-4/5 rounded-md bg-white/[0.06] animate-pulse"
                           aria-label="Updating commentary"
                         />

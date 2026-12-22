@@ -16,14 +16,22 @@ interface LiveMatchStageProps {
   readonly isSpeaking: boolean;
 }
 
-type PreviewChip = "4" | "6" | "W";
+type PreviewChip = "4" | "6" | "W" | "1";
 
 function buildPreviewBall(
   chip: PreviewChip,
   base: BallRecord | null,
   seq: number,
 ): BallRecord {
-  const runs = chip === "6" ? 6 : chip === "4" ? 4 : 0;
+  const runs = chip === "6" ? 6 : chip === "4" ? 4 : chip === "1" ? 1 : 0;
+  const commentary =
+    chip === "6"
+      ? "Smashed over deep mid-wicket into the stands"
+      : chip === "4"
+        ? "Cracked through cover past the diving fielder"
+        : chip === "W"
+          ? "Yorker crashes straight into the middle stump"
+          : "Pushed cleanly into the cover gap for one";
   return {
     id: `preview-${chip}-${seq}`,
     matchId: base?.matchId ?? "demo",
@@ -39,13 +47,19 @@ function buildPreviewBall(
     wicketType: chip === "W" ? "bowled" : null,
     batter: base?.batter ?? "S. Smith",
     bowler: base?.bowler ?? "K. Yadav",
-    commentary: null,
+    commentary,
     createdAt: new Date().toISOString(),
   };
 }
 
 function triggerHaptic(ball: BallRecord): void {
   if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") {
+    return;
+  }
+  const nav = navigator as Navigator & {
+    userActivation?: { readonly hasBeenActive: boolean };
+  };
+  if (nav.userActivation && !nav.userActivation.hasBeenActive) {
     return;
   }
   if (ball.isWicket) {
@@ -183,7 +197,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
       aria-label="Hawk-Eye telemetry stage"
       className={`relative w-full overflow-hidden border-b border-white/[0.08] bg-[#060709] ${containerShakeClass}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0B0E14] px-3 py-2 sm:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0B0E14] px-3 py-1.5 sm:px-4">
         <div className="flex items-center gap-2">
           <div
             className="inline-flex border border-white/[0.1] bg-[#060709] p-0.5"
@@ -232,19 +246,27 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
             </span>
           )}
           <div className="flex items-center gap-1" role="group" aria-label="Replay event">
-            {(["4", "6", "W"] as const).map((chip) => {
+            {(["4", "6", "W", "1"] as const).map((chip) => {
               const isHighlighted = activePreviewChip === chip;
               const activeCls =
                 chip === "W"
                   ? "border-[#E11D48] bg-[#E11D48] text-white"
-                  : "border-[#F5B800] bg-[#F5B800] text-[#060709]";
+                  : chip === "1"
+                    ? "border-[#00E599] bg-[#00E599] text-[#060709]"
+                    : "border-[#F5B800] bg-[#F5B800] text-[#060709]";
+              const ariaLabel =
+                chip === "W"
+                  ? "Simulate Wicket"
+                  : chip === "1"
+                    ? "Simulate 1 Run"
+                    : `Simulate ${chip} Runs`;
               return (
                 <button
                   key={chip}
                   type="button"
                   onClick={() => handlePreview(chip)}
-                  title={`Simulate ${chip === "W" ? "Wicket" : `${chip} Runs`}`}
-                  aria-label={`Simulate ${chip === "W" ? "Wicket" : `${chip} Runs`}`}
+                  title={ariaLabel}
+                  aria-label={ariaLabel}
                   className={`inline-flex h-6 w-6 items-center justify-center border font-mono text-[10px] font-bold transition cursor-pointer ${
                     isHighlighted
                       ? activeCls
@@ -277,13 +299,17 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
       </div>
 
       {showCanvas && (
-        <div className="relative aspect-[16/10] w-full bg-[#060709] sm:aspect-[16/9]">
+        <div
+          className={`relative w-full bg-[#060709] ${
+            isDesktop ? "h-[330px] xl:h-[355px]" : "aspect-[16/10]"
+          }`}
+        >
           <canvas
             ref={canvasRef}
             className="block h-full w-full"
             aria-label={
               mode === "pitch"
-                ? "Hawk-Eye 3D pitch ball-tracking map"
+                ? "Hawk-Eye stadium pitch tracking map"
                 : "360-degree wagon-wheel shot radar"
             }
           />
@@ -303,7 +329,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
                 <div className="speed-line-slice absolute right-0 bottom-5 left-0 h-0.5 bg-gradient-to-r from-transparent via-[#F5B800] to-transparent" />
               )}
 
-              <div className="kinetic-slam relative flex flex-col items-center px-4 text-center">
+              <div className="kinetic-slam relative flex w-full max-w-[92%] flex-col items-center px-4 text-center">
                 {takeover.metric && (
                   <span
                     className={`mb-1 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.22em] uppercase ${
@@ -316,7 +342,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
                   </span>
                 )}
                 <div
-                  className={`font-display text-5xl font-extrabold italic tracking-tight uppercase sm:text-6xl ${
+                  className={`font-display text-4xl font-extrabold italic tracking-tight uppercase sm:text-5xl ${
                     takeover.kind === "WICKET"
                       ? "text-white drop-shadow-[0_4px_24px_rgba(225,29,72,0.85)]"
                       : takeover.kind === "OVER"
@@ -326,7 +352,7 @@ export function LiveMatchStage({ variant, isSpeaking }: LiveMatchStageProps) {
                 >
                   {takeover.headline}
                 </div>
-                <div className="mt-1.5 max-w-[92%] truncate bg-[#060709]/92 px-3 py-1 font-mono text-[11px] font-semibold tracking-wider text-white border border-white/15">
+                <div className="mt-1.5 max-w-full border border-white/15 bg-[#060709]/92 px-3 py-1 font-mono text-[10.5px] font-semibold tracking-wider text-white sm:whitespace-nowrap sm:text-[11px]">
                   {takeover.subline}
                 </div>
               </div>

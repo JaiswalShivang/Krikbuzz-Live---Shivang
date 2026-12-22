@@ -9,6 +9,7 @@
     "docker:up": "docker compose up --build -d",
     "docker:down": "docker compose down",
     "test": "npm --prefix server test",
-    "test:load": "npm --prefix server run test:load --"
+    "test:load": "npm --prefix server run test:load --",
+    "test:certify": "npm --prefix server exec -- tsx scripts/certify/run.ts"
   }
 }

@@ -3,6 +3,10 @@
 import { useEffect, useRef } from "react";
 import { apiClient } from "@/lib/apiClient";
 import { MATCH_ID, WS_URL } from "@/lib/config";
+import {
+  installUserInteractionTracker,
+  summarizeMissedBalls,
+} from "@/lib/formatHelpers";
 import { MatchWebSocketClient } from "@/lib/wsClient";
 import { useMatchStore } from "@/store/useMatchStore";
 import type {
@@ -43,6 +47,8 @@ export function useMatchRealtime(
   const revealTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(
     new Map(),
   );
+  const hiddenSinceSeqRef = useRef<number | null>(null);
+  const recapIdRef = useRef<number>(0);
   const listenersRef = useRef<MatchRealtimeListeners | undefined>(listeners);
 
   useEffect(() => {
@@ -89,6 +95,33 @@ export function useMatchRealtime(
   useEffect(() => {
     const store = useMatchStore.getState();
     store.hydrateFromStorage();
+    const uninstallInteractionTracker = installUserInteractionTracker();
+
+    const handleVisibility = () => {
+      const current = useMatchStore.getState();
+      if (document.hidden) {
+        hiddenSinceSeqRef.current = current.lastSeq;
+        return;
+      }
+      const since = hiddenSinceSeqRef.current;
+      hiddenSinceSeqRef.current = null;
+      if (since === null) {
+        return;
+      }
+      const missed = current.balls.filter((ball) => ball.seq > since);
+      if (missed.length >= 2) {
+        recapIdRef.current += 1;
+        const summary = summarizeMissedBalls(
+          missed,
+          current.scorecard,
+          recapIdRef.current,
+        );
+        if (summary) {
+          current.setRecapSummary(summary);
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
 
     void Promise.allSettled([
       apiClient.getMatches(),
@@ -143,10 +176,41 @@ export function useMatchRealtime(
         }
         current.ingestReplayBatch(entries);
       },
-      onReplayComplete: ({ replayedCount, fromSeq, toSeq, isReconnect }) => {
-        useMatchStore
-          .getState()
-          .setReplaySummary(replayedCount, fromSeq, toSeq, isReconnect);
+      onReplayComplete: ({
+        replayedCount,
+        fromSeq,
+        toSeq,
+        isReconnect,
+        replayedEvents,
+      }) => {
+        const current = useMatchStore.getState();
+        if (isReconnect && replayedCount >= 2) {
+          const missedBalls: BallRecord[] = [];
+          for (const env of replayedEvents) {
+            const payload = env.payload as { ball?: BallRecord } | undefined;
+            if (payload?.ball) {
+              missedBalls.push(payload.ball);
+            }
+          }
+          const sourceBalls =
+            missedBalls.length >= 2
+              ? missedBalls
+              : fromSeq !== null
+                ? current.balls.filter((ball) => ball.seq >= fromSeq)
+                : [];
+          recapIdRef.current += 1;
+          const summary = summarizeMissedBalls(
+            sourceBalls,
+            current.scorecard,
+            recapIdRef.current,
+          );
+          if (summary) {
+            current.setRecapSummary(summary);
+            current.setReplaySummary(replayedCount, fromSeq, toSeq, false);
+            return;
+          }
+        }
+        current.setReplaySummary(replayedCount, fromSeq, toSeq, isReconnect);
       },
       onEvent: (envelope, { isReplaying }) => {
         const current = useMatchStore.getState();
@@ -264,6 +328,8 @@ export function useMatchRealtime(
     client.start();
 
     return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      uninstallInteractionTracker();
       client.stop();
       clientRef.current = null;
       for (const timer of commentaryTimers.values()) {

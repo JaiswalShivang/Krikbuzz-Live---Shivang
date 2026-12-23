@@ -195,6 +195,52 @@ export function AuthModal() {
                 ? "Continue"
                 : "Create account"}
           </button>
+
+          {mode === "login" && (
+            <div className="mt-3 rounded-lg border border-dashed border-white/[0.18] bg-[#0B0F17] p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-bold tracking-wider uppercase text-zinc-300">
+                  Quick Demo Access
+                </span>
+                <span className="text-[10px] text-zinc-400">
+                  Local / Demo emails
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmail("demo.fan@krikbuzz.live");
+                    setError(null);
+                  }}
+                  className="rounded border border-white/[0.1] bg-white/[0.04] px-2 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:bg-white/[0.1] cursor-pointer"
+                >
+                  Fill Demo Fan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmail("admin@krikbuzz.live");
+                    setError(null);
+                  }}
+                  className="rounded border border-amber-400/30 bg-amber-500/10 px-2 py-1.5 text-[11px] font-medium text-amber-200 transition hover:bg-amber-500/18 cursor-pointer"
+                >
+                  Fill Demo Admin
+                </button>
+              </div>
+              <p className="mt-2 text-[10px] leading-snug text-zinc-400">
+                Enter your seeded or signed-up password to continue.
+              </p>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={closeAuthModal}
+            className="w-full rounded-lg border border-white/[0.1] bg-transparent py-2 text-xs font-medium text-zinc-300 transition hover:bg-white/[0.05] hover:text-white cursor-pointer"
+          >
+            Continue as guest
+          </button>
         </form>
       </div>
     </div>

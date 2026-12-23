@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Send, ShieldAlert, Timer } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { MATCH_ID } from "@/lib/config";
@@ -22,20 +22,57 @@ function getAvatarTone(seed: string): string {
   return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length]!;
 }
 
+const POLL_STORAGE_KEY = "krikbuzz_fan_poll_v1";
+
+function loadStoredPollVote(): "IND" | "AUS" | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    const val = window.localStorage.getItem(POLL_STORAGE_KEY);
+    return val === "IND" || val === "AUS" ? val : null;
+  } catch {
+    return null;
+  }
+}
+
 export function FanChatPanel() {
+  const inputId = useId();
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [moderationError, setModerationError] = useState<string | null>(null);
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [recentSendTimes, setRecentSendTimes] = useState<readonly number[]>([]);
   const [genericError, setGenericError] = useState<string | null>(null);
+  const [pollVote, setPollVote] = useState<"IND" | "AUS" | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const chat = useMatchStore((state) => state.chat);
   const user = useMatchStore((state) => state.user);
   const token = useMatchStore((state) => state.token);
+  const teamA = useMatchStore((state) => state.teamA);
+  const teamB = useMatchStore((state) => state.teamB);
   const openAuthModal = useMatchStore((state) => state.openAuthModal);
   const addChatMessage = useMatchStore((state) => state.addChatMessage);
+
+  useEffect(() => {
+    const saved = loadStoredPollVote();
+    if (saved) {
+      queueMicrotask(() => setPollVote(saved));
+    }
+  }, []);
+
+  const handlePollVote = (team: "IND" | "AUS") => {
+    setPollVote(team);
+    try {
+      window.localStorage.setItem(POLL_STORAGE_KEY, team);
+    } catch {
+      return;
+    }
+  };
+
+  const indPct = pollVote === "IND" ? 64 : pollVote === "AUS" ? 56 : 60;
+  const ausPct = 100 - indPct;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -100,17 +137,58 @@ export function FanChatPanel() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-225px)] min-h-[340px] flex-col overflow-hidden bg-[#0B0E14] lg:h-full lg:min-h-0 lg:max-h-none">
-      <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
+    <div className="flex h-[calc(100dvh-268px)] min-h-[340px] flex-col overflow-hidden bg-[#0B0E14] lg:h-full lg:min-h-0 lg:max-h-none">
+      <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
         <h3 className="font-mono text-xs font-semibold tracking-wider uppercase text-[#F3F6FA]">
           Fan Chat
         </h3>
-        <span className="border border-white/[0.12] bg-[#060709] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider uppercase text-slate-300">
+        <span className="border border-white/[0.12] bg-[#060709] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider uppercase text-zinc-300">
           Moderated
         </span>
       </div>
 
-      <div className="slim-scroll flex-1 space-y-2.5 overflow-y-auto px-4 py-3.5">
+      <div className="shrink-0 border-b border-white/[0.06] bg-[#080B10] px-4 py-2">
+        <div className="mb-1.5 flex items-center justify-between gap-2 text-[10.5px]">
+          <span className="font-medium text-zinc-300">Who wins from here?</span>
+          <div className="flex items-center gap-1.5">
+            {(["IND", "AUS"] as const).map((team) => {
+              const code = team === "IND" ? teamA : teamB;
+              const selected = pollVote === team;
+              return (
+                <button
+                  key={team}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => handlePollVote(team)}
+                  className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold transition cursor-pointer ${
+                    selected
+                      ? team === "IND"
+                        ? "border-blue-400/60 bg-blue-500/20 text-blue-200"
+                        : "border-amber-400/60 bg-amber-500/20 text-amber-200"
+                      : "border-white/[0.1] bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]"
+                  }`}
+                >
+                  {code} {team === "IND" ? `${indPct}%` : `${ausPct}%`}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+          <div
+            className="h-full bg-[#2563EB] transition-[width] duration-300"
+            style={{ width: `${indPct}%` }}
+          />
+          <div className="h-full flex-1 bg-[#EAB308]" />
+        </div>
+      </div>
+
+      <div className="relative min-h-0 flex-1">
+        <div
+          className="pointer-events-none absolute top-0 right-0 left-0 z-10 h-5 bg-gradient-to-b from-[#0B0E14] to-transparent"
+          aria-hidden="true"
+        />
+        <div className="slim-scroll h-full space-y-2.5 overflow-y-auto px-4 py-3.5">
         {chat.length === 0 ? (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
             No messages yet. Say hello to fellow fans.
@@ -170,6 +248,7 @@ export function FanChatPanel() {
           })
         )}
         <div ref={endRef} />
+        </div>
       </div>
 
       {rateLimitSeconds > 0 && (
@@ -210,8 +289,8 @@ export function FanChatPanel() {
           className="flex gap-2"
         >
           <input
-            id="fan-chat-input"
-            name="message"
+            id={inputId}
+            name="chatMessage"
             type="text"
             autoComplete="off"
             value={draft}
@@ -219,23 +298,33 @@ export function FanChatPanel() {
             placeholder={
               user ? "Write a message..." : "Sign in to chat with fans..."
             }
-            maxLength={500}
-            className="min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-sm text-[#F3F6FA] placeholder-slate-500 transition focus:border-white/25 focus:outline-none"
+            maxLength={280}
+            className="min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-sm text-[#F3F6FA] placeholder-zinc-400 transition focus:border-white/25 focus:outline-none"
           />
           <button
             type="submit"
             disabled={sending || rateLimitSeconds > 0}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#00E599] px-3.5 text-xs font-semibold text-[#052016] transition hover:bg-[#19EB9F] disabled:bg-white/[0.05] disabled:text-slate-500 cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E599]/60"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#00E599] px-3.5 text-xs font-semibold text-[#052016] transition hover:bg-[#19EB9F] disabled:bg-white/[0.05] disabled:text-zinc-400 cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E599]/60"
           >
             <Send className="h-3.5 w-3.5" />
             <span>Send</span>
           </button>
         </form>
-        <div className="mt-2 flex items-center justify-between text-[10px] text-slate-500">
-          <span className="rounded-full bg-white/[0.04] px-2 py-0.5 font-mono tabular-nums text-slate-400">
-            {Math.min(5, recentSendTimes.length)}/5 Messages · 10s limit
+        <div className="mt-2 flex items-center justify-between text-[10px] text-zinc-400">
+          <span className="rounded-full bg-white/[0.04] px-2 py-0.5 font-mono tabular-nums text-zinc-300">
+            {Math.min(5, recentSendTimes.length)}/5 · 10s limit
           </span>
-          <span>AI moderated</span>
+          <span
+            className={`font-mono font-semibold tabular-nums ${
+              draft.length >= 280
+                ? "text-rose-400"
+                : draft.length > 240
+                  ? "text-amber-400"
+                  : "text-zinc-400"
+            }`}
+          >
+            {draft.length}/280
+          </span>
         </div>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Lock, Trophy, X } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { MATCH_ID } from "@/lib/config";
+import { pluralize, safeVibrate } from "@/lib/formatHelpers";
 import {
   deriveInningsBattingStats,
   deriveInningsBowlingStats,
@@ -11,6 +12,23 @@ import {
 } from "@/lib/scorecardStats";
 import { hasPredictedOver, useMatchStore } from "@/store/useMatchStore";
 import type { PredictionBucket } from "@/types/krikbuzz";
+
+function scoreLocalBucket(
+  bucket: PredictionBucket,
+  runs: number,
+): { readonly label: "EXACT" | "ADJACENT" | "MISS"; readonly points: number } {
+  const actualBucket: PredictionBucket =
+    runs <= 5 ? "0-5" : runs <= 10 ? "6-10" : "11+";
+  if (bucket === actualBucket) {
+    return { label: "EXACT", points: 10 };
+  }
+  const order: readonly PredictionBucket[] = ["0-5", "6-10", "11+"];
+  const diff = Math.abs(order.indexOf(bucket) - order.indexOf(actualBucket));
+  if (diff === 1) {
+    return { label: "ADJACENT", points: 3 };
+  }
+  return { label: "MISS", points: 0 };
+}
 
 const BUCKETS: readonly {
   value: PredictionBucket;
@@ -108,6 +126,7 @@ export function PredictLeaderboardPanel() {
     over: number;
   } | null>(null);
   const [selectedBucket, setSelectedBucket] = useState<PredictionBucket>("6-10");
+  const [boardView, setBoardView] = useState<"LEADERBOARD" | "MY_PICKS">("LEADERBOARD");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{
     kind: "success" | "error";
@@ -140,17 +159,8 @@ export function PredictLeaderboardPanel() {
         : delta >= 3
           ? "ADJACENT HIT"
           : "POINTS EARNED";
-    if (
-      delta >= 10 &&
-      typeof navigator !== "undefined" &&
-      typeof navigator.vibrate === "function"
-    ) {
-      const nav = navigator as Navigator & {
-        userActivation?: { readonly hasBeenActive: boolean };
-      };
-      if (!nav.userActivation || nav.userActivation.hasBeenActive) {
-        navigator.vibrate([20, 30, 20, 30, 40]);
-      }
+    if (delta >= 10) {
+      safeVibrate([20, 30, 20, 30, 40]);
     }
     const completedOver = Math.max(1, currentOver);
     setScoreToast(`+${delta} PTS · ${hitLabel} · OVER ${completedOver}`);
@@ -227,9 +237,55 @@ export function PredictLeaderboardPanel() {
   };
 
   const liveProgressPct = Math.min(100, (liveOverRuns / 15) * 100);
+  const ringRadius = 15;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringRatio = Math.max(0, Math.min(1, ballsLeftBeforeLock / 6));
+  const ringOffset = ringCircumference * (1 - ringRatio);
+  const ringColor =
+    ballsLeftBeforeLock <= 1
+      ? "#E11D48"
+      : ballsLeftBeforeLock <= 3
+        ? "#F5B800"
+        : "#00E599";
+
+  const myPicksList = useMemo(() => {
+    return Object.values(predictionsByKey)
+      .sort((a, b) => b.innings - a.innings || b.over - a.over)
+      .map((pick) => {
+        const overBalls = visibleBalls.filter(
+          (b) => b.innings === pick.innings && b.over === pick.over,
+        );
+        const legalInOver = overBalls.filter((b) => b.isLegal).length;
+        const actualRuns = overBalls.reduce(
+          (sum, b) => sum + b.runs + b.extras,
+          0,
+        );
+        const isSettled = pick.scored || legalInOver >= 6;
+        const computed = isSettled
+          ? scoreLocalBucket(pick.bucket, actualRuns)
+          : null;
+        const finalPoints = pick.points ?? computed?.points ?? null;
+        const statusLabel = isSettled
+          ? finalPoints === 10
+            ? "EXACT"
+            : finalPoints === 3
+              ? "ADJACENT"
+              : "MISS"
+          : overBalls.length > 0
+            ? "LIVE"
+            : "PENDING";
+        return {
+          pick,
+          actualRuns: overBalls.length > 0 ? actualRuns : null,
+          isSettled,
+          finalPoints,
+          statusLabel,
+        };
+      });
+  }, [predictionsByKey, visibleBalls]);
 
   return (
-    <div className="flex flex-col bg-[#0B0E14] pb-20 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pb-0 slim-scroll">
+    <div className="slim-scroll flex flex-col bg-[#0B0E14] pb-[102px] lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pb-0">
       {scoreToast && (
         <div
           className="toast-pop fixed top-16 right-4 z-40 flex items-center gap-2 rounded-full border border-[#00E599]/35 bg-[#0C1C17]/95 px-4 py-2 text-xs font-semibold tracking-wide text-[#00E599] shadow-[0_0_24px_-6px_rgba(0,229,153,0.45)] backdrop-blur-md"
@@ -258,8 +314,8 @@ export function PredictLeaderboardPanel() {
             </span>
           </div>
           <span className="font-mono text-[10.5px] font-semibold tabular-nums text-zinc-400">
-            <strong className="text-white">{liveOverRuns}</strong> runs ·{" "}
-            {ballsLeftBeforeLock} left
+            <strong className="text-white">{liveOverRuns}</strong>{" "}
+            {liveOverRuns === 1 ? "run" : "runs"} · {ballsLeftBeforeLock} left
           </span>
         </div>
 
@@ -303,7 +359,7 @@ export function PredictLeaderboardPanel() {
         </div>
       </div>
 
-      <div className="border-b border-white/[0.08] bg-[#0B0E14] px-4 py-3.5">
+      <div className="border-b border-white/[0.08] bg-[#0B0E14] px-4 py-3">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div>
             <h3 className="font-mono text-[11px] font-bold tracking-wider uppercase text-white">
@@ -311,31 +367,71 @@ export function PredictLeaderboardPanel() {
             </h3>
             <p className="mt-0.5 font-mono text-[10px] text-zinc-400">
               INN {targetInnings} ·{" "}
-              {!targetLocked && ballsLeftBeforeLock > 0
-                ? `LOCKING IN ${ballsLeftBeforeLock} ${ballsLeftBeforeLock === 1 ? "BALL" : "BALLS"}`
-                : targetLocked
-                  ? "OVER LOCKED"
-                  : "OPEN"}
+              {targetLocked
+                ? "OVER LOCKED"
+                : ballsLeftBeforeLock === 1
+                  ? "LOCKING!"
+                  : ballsLeftBeforeLock > 0
+                    ? `LOCKING IN ${pluralize(ballsLeftBeforeLock, "BALL").toUpperCase()}`
+                    : "OPEN"}
             </p>
           </div>
 
-          <span
-            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase ${
-              targetLocked
-                ? "border-[#E11D48]/45 bg-[#E11D48]/15 text-rose-300"
-                : "border-[#00E599]/35 bg-[#00E599]/12 text-[#00E599]"
-            }`}
-          >
-            {targetLocked && <Lock className="h-3 w-3" />}
-            {targetLocked ? "Locked" : "Open"}
-          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            {!targetLocked && ballsLeftBeforeLock > 0 && (
+              <div
+                className={`relative inline-flex h-[38px] w-[38px] items-center justify-center ${
+                  ballsLeftBeforeLock === 1 ? "animate-pulse" : ""
+                }`}
+                aria-label={`${pluralize(ballsLeftBeforeLock, "ball")} left before lock`}
+              >
+                <svg viewBox="0 0 38 38" className="h-[38px] w-[38px] -rotate-90">
+                  <circle
+                    cx="19"
+                    cy="19"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.1)"
+                    strokeWidth="2.8"
+                  />
+                  <circle
+                    cx="19"
+                    cy="19"
+                    r={ringRadius}
+                    fill="none"
+                    stroke={ringColor}
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringOffset}
+                    style={{ transition: "stroke-dashoffset 280ms ease, stroke 200ms ease" }}
+                  />
+                </svg>
+                <span className="absolute font-mono text-[10px] font-bold tabular-nums text-white">
+                  {ballsLeftBeforeLock}b
+                </span>
+              </div>
+            )}
+
+            <span
+              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase ${
+                targetLocked
+                  ? "border-[#E11D48]/45 bg-[#E11D48]/15 text-rose-300"
+                  : "border-[#00E599]/35 bg-[#00E599]/12 text-[#00E599]"
+              }`}
+            >
+              {targetLocked && <Lock className="h-3 w-3" />}
+              {targetLocked ? "Locked" : "Open"}
+            </span>
+          </div>
         </div>
 
-        <div
-          className="mb-3 grid grid-cols-5 gap-1.5"
-          role="group"
-          aria-label="Select over"
-        >
+        <div className="relative mb-2.5">
+          <div
+            className="slim-scroll grid grid-flow-col auto-cols-[minmax(54px,1fr)] gap-1.5 overflow-x-auto sm:grid-flow-row sm:grid-cols-5"
+            role="group"
+            aria-label="Select over"
+          >
           {Array.from({ length: maxOvers }, (_, overIdx) => {
             const locked = isOverLocked(activeInnings, overIdx);
             const isSelected =
@@ -374,6 +470,11 @@ export function PredictLeaderboardPanel() {
               </button>
             );
           })}
+          </div>
+          <div
+            className="pointer-events-none absolute top-0 right-0 bottom-0 w-5 bg-gradient-to-l from-[#0B0E14] to-transparent sm:hidden"
+            aria-hidden="true"
+          />
         </div>
 
         <div
@@ -454,19 +555,92 @@ export function PredictLeaderboardPanel() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col bg-[#0B0E14]">
-        <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-4 py-2">
-          <div className="flex items-center gap-2">
-            <Trophy className="h-3.5 w-3.5 text-[#F5B800]" />
-            <h3 className="font-mono text-[11px] font-bold tracking-wider uppercase text-white">
-              {leaderboard.length > 0 ? "Leaderboard" : "Scoring & Leaders"}
-            </h3>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-2">
+          <div
+            className="inline-flex rounded-md border border-white/[0.08] bg-[#060709] p-0.5"
+            role="tablist"
+            aria-label="Prediction board views"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={boardView === "LEADERBOARD"}
+              onClick={() => setBoardView("LEADERBOARD")}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase transition cursor-pointer ${
+                boardView === "LEADERBOARD"
+                  ? "bg-white/[0.14] text-white"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <Trophy className="h-3 w-3 text-[#F5B800]" />
+              <span>Leaderboard</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={boardView === "MY_PICKS"}
+              onClick={() => setBoardView("MY_PICKS")}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase transition cursor-pointer ${
+                boardView === "MY_PICKS"
+                  ? "bg-white/[0.14] text-white"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <span>My Picks ({myPicksList.length})</span>
+            </button>
           </div>
           <span className="font-mono text-[10.5px] tabular-nums text-zinc-400">
-            {leaderboard.length} ranked
+            {boardView === "LEADERBOARD"
+              ? `${leaderboard.length} ranked`
+              : `${myPicksList.filter((item) => item.isSettled).length} scored`}
           </span>
         </div>
 
-        {leaderboard.length === 0 ? (
+        {boardView === "MY_PICKS" ? (
+          <div className="slim-scroll flex-1 overflow-y-auto px-4 py-2.5">
+            {myPicksList.length === 0 ? (
+              <div className="rounded border border-white/[0.08] bg-[#080B10] px-3 py-5 text-center text-xs text-zinc-400">
+                No picks locked yet. Select an open over above to play.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {myPicksList.map((item) => (
+                  <div
+                    key={`${item.pick.innings}:${item.pick.over}`}
+                    className="flex items-center justify-between gap-2 rounded border border-white/[0.08] bg-[#080B10] px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-mono text-[11px] font-bold text-white">
+                        Over {item.pick.over + 1} · Picked {item.pick.bucket}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[10px] text-zinc-400">
+                        Inn {item.pick.innings}
+                        {item.actualRuns !== null
+                          ? ` · Actual ${pluralize(item.actualRuns, "run")}`
+                          : " · Waiting"}
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                        item.statusLabel === "EXACT"
+                          ? "bg-[#00E599]/18 text-[#00E599]"
+                          : item.statusLabel === "ADJACENT"
+                            ? "bg-[#F5B800]/18 text-[#F5B800]"
+                            : item.statusLabel === "MISS"
+                              ? "bg-white/[0.08] text-zinc-300"
+                              : "bg-sky-500/18 text-sky-300"
+                      }`}
+                    >
+                      {item.isSettled
+                        ? `+${item.finalPoints ?? 0} ${item.statusLabel}`
+                        : item.statusLabel}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : leaderboard.length === 0 ? (
           <div className="flex flex-1 flex-col gap-2.5 px-4 py-2.5">
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded border border-[#00E599]/30 bg-[#00E599]/[0.07] p-2 text-center">

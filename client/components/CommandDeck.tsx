@@ -19,6 +19,7 @@ import { LiveMatchStage } from "@/components/LiveMatchStage";
 import { PredictLeaderboardPanel } from "@/components/PredictLeaderboardPanel";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
 import { TopBar } from "@/components/TopBar";
+import { WhileYouWereAwayBanner } from "@/components/WhileYouWereAwayBanner";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import { useLiveCommentaryAudio } from "@/hooks/useLiveCommentaryAudio";
 import { useMatchRealtime } from "@/hooks/useMatchRealtime";
@@ -49,6 +50,7 @@ const DESKTOP_RIGHT_TABS: readonly {
 export function CommandDeck() {
   const mobileContentRef = useRef<HTMLDivElement | null>(null);
   const [mobileScrolled, setMobileScrolled] = useState(false);
+  const [feedJumpSignal, setFeedJumpSignal] = useState(0);
   const audio = useLiveCommentaryAudio();
   const view = useActiveMatchView();
   const realtimeListeners = useMemo(
@@ -97,6 +99,17 @@ export function CommandDeck() {
   const compactRuns = view.scorecard?.runs ?? 0;
   const compactWickets = view.scorecard?.wickets ?? 0;
   const compactOvers = view.scorecard?.overs ?? "0.0";
+  const compactChase =
+    view.scorecard?.currentInnings === 2 &&
+    view.scorecard.requiredRuns !== null &&
+    view.scorecard.ballsRemaining > 0
+      ? `Need ${view.scorecard.requiredRuns} off ${view.scorecard.ballsRemaining}`
+      : view.primaryStatusLabel;
+
+  const handleJumpToLatest = () => {
+    setActiveTab("LIVE FEED");
+    setFeedJumpSignal((prev) => prev + 1);
+  };
 
   return (
     <div className="studio-canvas min-h-screen w-full overflow-x-hidden text-[#F3F6FA] lg:h-dvh lg:overflow-hidden">
@@ -145,15 +158,26 @@ export function CommandDeck() {
           </div>
         )}
 
-        <main className="flex w-full flex-1 flex-col bg-[#060709] pb-[calc(env(safe-area-inset-bottom)+56px)] lg:min-h-0 lg:overflow-hidden lg:pb-0">
+        <main
+          className={`flex w-full flex-1 flex-col bg-[#060709] lg:min-h-0 lg:overflow-hidden lg:pb-0 ${
+            activeTab === "LIVE FEED"
+              ? "pb-[calc(env(safe-area-inset-bottom)+56px)]"
+              : "pb-[calc(env(safe-area-inset-bottom)+94px)]"
+          }`}
+        >
           <BroadcastScorebug />
+          <WhileYouWereAwayBanner onJumpToLatest={handleJumpToLatest} />
 
           <div ref={mobileContentRef} className="scroll-mt-14 lg:hidden">
             {activeTab === "LIVE FEED" && (
               <>
                 <LiveMatchStage variant="mobile" isSpeaking={audio.isSpeaking} />
                 <HighlightsPulseCard />
-                <LiveFeedPanel speakingSeq={audio.speakingSeq} showSummaries={false} />
+                <LiveFeedPanel
+                  speakingSeq={audio.speakingSeq}
+                  showSummaries={false}
+                  jumpSignal={feedJumpSignal}
+                />
               </>
             )}
             {activeTab === "PREDICT" && <PredictLeaderboardPanel />}
@@ -171,6 +195,7 @@ export function CommandDeck() {
                 speakingSeq={audio.speakingSeq}
                 showSummaries={false}
                 compactDesktop
+                jumpSignal={feedJumpSignal}
               />
             </div>
 
@@ -227,6 +252,27 @@ export function CommandDeck() {
           </div>
         </main>
 
+        {activeTab !== "LIVE FEED" && (
+          <button
+            type="button"
+            onClick={handleJumpToLatest}
+            aria-label={`Live score ${compactTeam} ${compactRuns}/${compactWickets}, jump to Live tab`}
+            className="fixed right-0 bottom-[calc(env(safe-area-inset-bottom)+56px)] left-0 z-30 flex h-[34px] w-full items-center justify-between gap-2 border-t border-white/[0.1] bg-[#0B0E14]/95 px-3 text-left backdrop-blur-md cursor-pointer lg:hidden"
+          >
+            <span className="flex min-w-0 items-center gap-2 font-mono text-[11px] font-bold tabular-nums text-white">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#00E599] animate-pulse" />
+              <span>LIVE</span>
+              <span className="text-white/25">·</span>
+              <span>
+                {compactTeam} {compactRuns}/{compactWickets} ({compactOvers} ov)
+              </span>
+            </span>
+            <span className="shrink-0 truncate font-mono text-[10px] font-semibold uppercase text-[#F5B800]">
+              {compactChase}
+            </span>
+          </button>
+        )}
+
         <nav
           className="fixed right-0 bottom-0 left-0 z-30 border-t border-white/[0.08] bg-[#060709]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
           aria-label="Primary navigation"
@@ -240,10 +286,10 @@ export function CommandDeck() {
                   type="button"
                   onClick={() => handleMobileTabSelect(id)}
                   aria-current={isActive ? "page" : undefined}
-                  className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold tracking-wide transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                  className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[10.5px] tracking-wide transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                     isActive
-                      ? "border-t-2 border-t-white text-white"
-                      : "border-t-2 border-t-transparent text-zinc-400 hover:text-zinc-200"
+                      ? "border-t-2 border-t-white font-semibold text-white"
+                      : "border-t-2 border-t-transparent font-medium text-zinc-400 hover:text-zinc-200"
                   }`}
                 >
                   <Icon className="h-4 w-4" />

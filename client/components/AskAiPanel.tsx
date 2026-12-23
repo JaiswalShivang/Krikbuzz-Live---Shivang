@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { Mic, MicOff, Send, Sparkles } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { isRefusalAnswer } from "@/lib/ballFormat";
 import { MATCH_ID } from "@/lib/config";
+import { pluralize } from "@/lib/formatHelpers";
 import { useMatchStore } from "@/store/useMatchStore";
 
 const QUICK_PROMPTS = [
@@ -27,6 +28,7 @@ interface SpeechRecognitionInstance {
 type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
 
 export function AskAiPanel() {
+  const inputId = useId();
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
@@ -125,7 +127,7 @@ export function AskAiPanel() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-225px)] min-h-[340px] flex-col overflow-hidden bg-[#0B0E14] lg:h-full lg:min-h-0 lg:max-h-none">
+    <div className="flex h-[calc(100dvh-268px)] min-h-[340px] flex-col overflow-hidden bg-[#0B0E14] lg:h-full lg:min-h-0 lg:max-h-none">
       <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-white" />
@@ -164,14 +166,18 @@ export function AskAiPanel() {
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
                   <span
                     className={`font-mono text-[10px] font-semibold tracking-wider uppercase ${
-                      item.isRefusal ? "text-slate-400" : "text-[#00E599]"
+                      item.isRefusal ? "text-zinc-300" : "text-[#00E599]"
                     }`}
                   >
-                    {item.isRefusal ? "M6 Guard · Out of Scope" : "Grounded Answer"}
+                    {item.isRefusal
+                      ? "GUARDRAIL · OUT OF MATCH SCOPE"
+                      : "Grounded Answer"}
                   </span>
                   {!item.isRefusal && (
-                    <span className="border border-white/[0.1] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[9.5px] tracking-wider uppercase text-slate-400">
-                      SOURCE: {ballCount} VERIFIED DELIVERIES · 0 HALLUCINATIONS
+                    <span className="border border-white/[0.1] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[9.5px] tracking-wider uppercase text-zinc-400">
+                      SOURCE:{" "}
+                      {pluralize(ballCount, "VERIFIED DELIVERY", "VERIFIED DELIVERIES")}{" "}
+                      · 0 HALLUCINATIONS
                     </span>
                   )}
                 </div>
@@ -206,22 +212,28 @@ export function AskAiPanel() {
       )}
 
       <div className="border-t border-white/[0.06] px-3 pt-2.5 pb-3">
-        <div className="mb-2.5 flex flex-wrap gap-1.5">
-          {QUICK_PROMPTS.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              onClick={() => void submitQuestion(prompt)}
-              className="rounded-full bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/[0.08] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
-            >
-              {prompt}
-            </button>
-          ))}
+        <div className="relative mb-2.5">
+          <div className="slim-scroll flex gap-1.5 overflow-x-auto pr-5 sm:flex-wrap sm:overflow-visible sm:pr-0">
+            {QUICK_PROMPTS.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                onClick={() => void submitQuestion(prompt)}
+                className="shrink-0 whitespace-nowrap rounded-full bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-white/[0.08] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+          <div
+            className="pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-[#0B0E14] to-transparent sm:hidden"
+            aria-hidden="true"
+          />
         </div>
 
         <form onSubmit={handleSubmit} className="flex gap-1.5">
           <input
-            id="ask-question-input"
+            id={inputId}
             name="question"
             type="text"
             autoComplete="off"

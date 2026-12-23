@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
+import { pluralize } from "@/lib/formatHelpers";
 import { deriveOverSummaries } from "@/lib/scorecardStats";
 
 export function HighlightsPulseCard() {
@@ -19,6 +20,13 @@ export function HighlightsPulseCard() {
     }
     return [...inningsSummaries].sort((a, b) => b.innings - a.innings)[0]!;
   }, [inningsSummaries]);
+
+  const latestSummaryBallCount = useMemo(() => {
+    if (!latestSummary) {
+      return 0;
+    }
+    return balls.filter((b) => b.innings === latestSummary.innings).length;
+  }, [balls, latestSummary]);
 
   const pulseMetrics = useMemo(() => {
     const innBalls = balls.filter((b) => b.innings === activeInnings);
@@ -84,10 +92,13 @@ export function HighlightsPulseCard() {
             aria-expanded={summaryOpen}
             className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[11px] font-semibold text-[#F5B800] transition hover:bg-white/[0.03] cursor-pointer sm:px-4"
           >
-            <span className="flex items-center gap-1.5">
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
               <Sparkles className="h-3 w-3 shrink-0" />
               <span>
                 Innings {latestSummary.innings} AI Summary (3 Highlights)
+              </span>
+              <span className="rounded border border-[#F5B800]/30 bg-[#F5B800]/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold tracking-wider text-amber-200">
+                Based on {pluralize(latestSummaryBallCount, "verified delivery", "verified deliveries")}
               </span>
             </span>
             <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] font-semibold tracking-wider uppercase text-[#F5B800]">

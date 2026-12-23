@@ -11,6 +11,7 @@ export interface MatchWsCallbacks {
     fromSeq: number | null;
     toSeq: number | null;
     isReconnect: boolean;
+    replayedEvents: readonly WsEnvelope[];
   }) => void;
   readonly onOfflineCountdown: (seconds: number) => void;
 }
@@ -152,9 +153,10 @@ export class MatchWebSocketClient {
             ? payload.replayedCount
             : this.replaySeqs.length;
 
-        if (this.replayBallEvents.length > 0) {
-          const batched = this.replayBallEvents;
-          this.replayBallEvents = [];
+        const batched = this.replayBallEvents;
+        this.replayBallEvents = [];
+
+        if (batched.length > 0) {
           if (this.callbacks.onReplayBatch) {
             this.callbacks.onReplayBatch(batched);
           } else {
@@ -170,9 +172,9 @@ export class MatchWebSocketClient {
           fromSeq,
           toSeq,
           isReconnect,
+          replayedEvents: batched,
         });
         this.replaySeqs = [];
-        this.replayBallEvents = [];
         return;
       }
 

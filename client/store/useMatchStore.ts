@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import type { RecapSummary } from "@/lib/formatHelpers";
 import type { MatchFormatId } from "@/lib/matchFormats";
 import {
   loadMatchSnapshot,
@@ -42,6 +43,7 @@ interface MatchState {
   readonly serverInstanceId: string | null;
   readonly replayedCount: number;
   readonly syncToast: string | null;
+  readonly recapSummary: RecapSummary | null;
   readonly chat: readonly ChatMessage[];
   readonly leaderboard: readonly LeaderboardEntry[];
   readonly inningsSummaries: readonly InningsSummary[];
@@ -89,6 +91,8 @@ interface MatchState {
     showToast: boolean,
   ) => void;
   dismissSyncToast: () => void;
+  setRecapSummary: (summary: RecapSummary | null) => void;
+  dismissRecapSummary: () => void;
   addChatMessage: (message: ChatMessage) => void;
   setLeaderboard: (entries: readonly LeaderboardEntry[]) => void;
   addInningsSummary: (summary: InningsSummary) => void;
@@ -125,6 +129,7 @@ export const useMatchStore = create<MatchState>((set) => ({
   serverInstanceId: null,
   replayedCount: 0,
   syncToast: null,
+  recapSummary: null,
   chat: [],
   leaderboard: [],
   inningsSummaries: [],
@@ -467,6 +472,7 @@ export const useMatchStore = create<MatchState>((set) => ({
       displayedScorecard: null,
       displayedLastSeq: 0,
       pendingScorecardsBySeq: {},
+      recapSummary: null,
       chat: [],
       inningsSummaries: [],
       predictionsByKey: {},
@@ -508,6 +514,14 @@ export const useMatchStore = create<MatchState>((set) => ({
 
   dismissSyncToast: () => {
     set({ syncToast: null });
+  },
+
+  setRecapSummary: (summary) => {
+    set({ recapSummary: summary });
+  },
+
+  dismissRecapSummary: () => {
+    set({ recapSummary: null });
   },
 
   addChatMessage: (message) => {

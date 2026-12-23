@@ -6,6 +6,7 @@ import {
   HawkEyeEngine,
   type KineticTakeover,
 } from "@/components/stage/hawkEyeEngine";
+import { safeVibrate } from "@/lib/formatHelpers";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useMatchStore } from "@/store/useMatchStore";
 import type { BallRecord } from "@/types/krikbuzz";
@@ -65,22 +66,10 @@ function buildPreviewBall(
 }
 
 function triggerHaptic(ball: BallRecord): void {
-  if (
-    typeof navigator === "undefined" ||
-    typeof navigator.vibrate !== "function"
-  ) {
-    return;
-  }
-  const nav = navigator as Navigator & {
-    userActivation?: { readonly hasBeenActive: boolean };
-  };
-  if (nav.userActivation && !nav.userActivation.hasBeenActive) {
-    return;
-  }
   if (ball.isWicket) {
-    navigator.vibrate([60, 40, 90]);
+    safeVibrate([60, 40, 90]);
   } else if (ball.runs === 4 || ball.runs === 6) {
-    navigator.vibrate([15, 40, 15]);
+    safeVibrate([15, 40, 15]);
   }
 }
 

@@ -1,16 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BarChart3, ListOrdered } from "lucide-react";
-import { InningsWormSparkline } from "@/components/InningsWormSparkline";
+import { BarChart3, Layers, ListOrdered } from "lucide-react";
+import { MatchGraphs } from "@/components/MatchGraphs";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
+import { getBallChipClasses, getBallChipLabel, getBallTone } from "@/lib/ballFormat";
+import { pluralize } from "@/lib/formatHelpers";
 import {
   deriveInningsBattingStats,
   deriveInningsBowlingStats,
   deriveOverSummaries,
 } from "@/lib/scorecardStats";
 
-type DrawerTab = "SCORECARD" | "OVER_CHART";
+type DrawerTab = "SCORECARD" | "GRAPHS" | "OVERS";
 
 interface ScorecardDrawerProps {
   readonly open: boolean;
@@ -18,7 +20,6 @@ interface ScorecardDrawerProps {
 
 export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("SCORECARD");
-  const [selectedOver, setSelectedOver] = useState<number | null>(null);
 
   const view = useActiveMatchView();
   const { balls, scorecard, totalOvers, teamA } = view;
@@ -47,26 +48,21 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
     [balls, activeInnings, maxOvers],
   );
 
-  const maxOverRuns = useMemo(() => {
-    const highest = overSummaries.reduce(
-      (max, entry) => Math.max(max, entry.runs),
-      0,
-    );
-    return Math.max(highest, 12);
-  }, [overSummaries]);
-
-  const peakRuns = useMemo(
-    () =>
-      overSummaries.reduce((max, entry) => Math.max(max, entry.runs), 0),
-    [overSummaries],
-  );
-
-  const activeTooltipOver = useMemo(() => {
-    if (selectedOver === null) {
-      return null;
-    }
-    return overSummaries.find((entry) => entry.over === selectedOver) ?? null;
-  }, [selectedOver, overSummaries]);
+  const overCards = useMemo(() => {
+    return overSummaries
+      .map((summary) => {
+        const overBalls = balls
+          .filter((b) => b.innings === activeInnings && b.over === summary.over)
+          .sort((a, b) => a.seq - b.seq);
+        const bowlers = Array.from(new Set(overBalls.map((b) => b.bowler)));
+        return {
+          ...summary,
+          bowlerLabel: bowlers.join(" / ") || "Bowler",
+          overBalls,
+        };
+      })
+      .reverse();
+  }, [overSummaries, balls, activeInnings]);
 
   return (
     <div
@@ -102,16 +98,31 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
                 type="button"
                 role="tab"
                 tabIndex={open ? 0 : -1}
-                aria-selected={drawerTab === "OVER_CHART"}
-                onClick={() => setDrawerTab("OVER_CHART")}
+                aria-selected={drawerTab === "GRAPHS"}
+                onClick={() => setDrawerTab("GRAPHS")}
                 className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-                  drawerTab === "OVER_CHART"
+                  drawerTab === "GRAPHS"
                     ? "bg-white/[0.1] text-[#F3F6FA] shadow-sm"
-                    : "text-slate-400 hover:text-slate-200"
+                    : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 <BarChart3 className="h-3.5 w-3.5" />
-                <span>Over Chart</span>
+                <span>Graphs</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                tabIndex={open ? 0 : -1}
+                aria-selected={drawerTab === "OVERS"}
+                onClick={() => setDrawerTab("OVERS")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
+                  drawerTab === "OVERS"
+                    ? "bg-white/[0.1] text-[#F3F6FA] shadow-sm"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>Overs</span>
               </button>
             </div>
 
@@ -245,153 +256,50 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
                 </table>
               </div>
             </div>
+          ) : drawerTab === "GRAPHS" ? (
+            <MatchGraphs
+              balls={balls}
+              totalOvers={maxOvers}
+              currentInnings={activeInnings}
+              battingTeam={battingTeam}
+            />
           ) : (
-            <div className="rounded-lg border border-white/[0.05] bg-[#0B0F17]/60 px-3 py-3">
-              <div className="mb-2 flex items-center justify-between text-[11px] text-slate-400">
-                <span>Runs per over</span>
-                {activeTooltipOver ? (
-                  <span className="font-medium text-slate-200">
-                    Ov{" "}
-                    <span className="font-mono tabular-nums">
-                      {activeTooltipOver.over + 1}
-                    </span>
-                    :{" "}
-                    <span className="font-mono tabular-nums text-[#FFB020]">
-                      {activeTooltipOver.runs}
-                    </span>{" "}
-                    runs ·{" "}
-                    <span className="font-mono tabular-nums text-[#FF3B4E]">
-                      {activeTooltipOver.wickets}
-                    </span>{" "}
-                    wkt
-                  </span>
-                ) : (
-                  <span className="text-slate-500">
-                    Hover or tap a bar for details
-                  </span>
-                )}
-              </div>
-
-              <svg
-                viewBox="0 0 420 140"
-                className="h-36 w-full select-none"
-                role="img"
-                aria-label="Runs per over chart"
-              >
-                {[0.25, 0.5, 0.75, 1].map((ratio) => {
-                  const y = 112 - ratio * 84;
-                  return (
-                    <line
-                      key={ratio}
-                      x1="20"
-                      y1={y}
-                      x2="404"
-                      y2={y}
-                      stroke="rgba(255,255,255,0.05)"
-                      strokeWidth="1"
-                    />
-                  );
-                })}
-
-                {Array.from({ length: maxOvers }, (_, overIdx) => {
-                  const summary = overSummaries.find(
-                    (entry) => entry.over === overIdx,
-                  );
-                  const runs = summary?.runs ?? 0;
-                  const wickets = summary?.wickets ?? 0;
-                  const isPeak =
-                    summary !== undefined && peakRuns > 0 && runs === peakRuns;
-                  const slotWidth = 384 / Math.max(maxOvers, 1);
-                  const barWidth = Math.min(44, slotWidth * 0.58);
-                  const x = 20 + overIdx * slotWidth + (slotWidth - barWidth) / 2;
-                  const barHeight =
-                    runs > 0 ? Math.max(6, (runs / maxOverRuns) * 82) : 2;
-                  const y = 112 - barHeight;
-                  const fill = !summary
-                    ? "rgba(255,255,255,0.06)"
-                    : isPeak
-                      ? "#FFB020"
-                      : "#00E599";
-
-                  return (
-                    <g
-                      key={overIdx}
-                      className="cursor-pointer"
-                      onMouseEnter={() =>
-                        summary ? setSelectedOver(overIdx) : setSelectedOver(null)
-                      }
-                      onMouseLeave={() => setSelectedOver(null)}
-                      onClick={() =>
-                        summary
-                          ? setSelectedOver((prev) =>
-                              prev === overIdx ? null : overIdx,
-                            )
-                          : undefined
-                      }
-                    >
-                      <rect
-                        x={x}
-                        y={y}
-                        width={barWidth}
-                        height={barHeight}
-                        rx="4"
-                        fill={fill}
-                        opacity={summary ? (isPeak ? 0.92 : 0.72) : 0.4}
-                      />
-
-                      {summary &&
-                        Array.from({ length: wickets }, (_, wIdx) => (
-                          <circle
-                            key={wIdx}
-                            cx={x + barWidth / 2}
-                            cy={y - 9 - wIdx * 10}
-                            r="3.6"
-                            fill="#FF3B4E"
-                            stroke="#090C10"
-                            strokeWidth="1"
-                          />
-                        ))}
-
-                      <text
-                        x={x + barWidth / 2}
-                        y="129"
-                        textAnchor="middle"
-                        fill="#8B98A9"
-                        fontSize="10"
-                        fontFamily="var(--font-jetbrains-mono), monospace"
-                      >
-                        Ov {overIdx + 1}
-                      </text>
-
-                      {summary && (
-                        <text
-                          x={x + barWidth / 2}
-                          y={Math.min(y + 14, 107)}
-                          textAnchor="middle"
-                          fill={barHeight >= 18 ? "#090C10" : "#E2E8F0"}
-                          fontSize="9.5"
-                          fontWeight="700"
-                          fontFamily="var(--font-jetbrains-mono), monospace"
-                        >
-                          {runs}
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-              </svg>
-
-              <div className="mt-3 border-t border-white/[0.06] pt-3">
-                <div className="mb-1.5 font-mono text-[10px] font-semibold tracking-wider uppercase text-zinc-400">
-                  Innings Worm Progression
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {overCards.length === 0 ? (
+                <div className="col-span-full rounded-lg border border-white/[0.06] bg-[#0B0F17]/60 px-4 py-6 text-center text-xs text-zinc-400">
+                  Over summaries appear once bowling begins.
                 </div>
-                <InningsWormSparkline
-                  balls={balls}
-                  totalOvers={maxOvers}
-                  currentInnings={activeInnings}
-                  battingTeam={battingTeam}
-                />
-              </div>
+              ) : (
+                overCards.map((card) => (
+                  <div
+                    key={`${card.innings}-${card.over}`}
+                    className="rounded-lg border border-white/[0.06] bg-[#0B0F17]/65 px-3 py-2.5"
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-mono font-bold uppercase text-white">
+                        Over {card.over + 1} · {card.bowlerLabel}
+                      </span>
+                      <span className="shrink-0 font-mono tabular-nums text-zinc-300">
+                        {pluralize(card.runs, "run")} ·{" "}
+                        {pluralize(card.wickets, "wkt")}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {card.overBalls.map((ball) => {
+                        const tone = getBallTone(ball);
+                        return (
+                          <span
+                            key={ball.seq}
+                            className={`inline-flex h-6 min-w-6 items-center justify-center rounded px-1 font-mono text-[10.5px] font-bold tabular-nums ${getBallChipClasses(tone)}`}
+                          >
+                            {getBallChipLabel(ball)}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           )}
         </div>

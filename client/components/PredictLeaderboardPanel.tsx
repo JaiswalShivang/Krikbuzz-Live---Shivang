@@ -467,7 +467,7 @@ export function PredictLeaderboardPanel() {
         </div>
 
         {leaderboard.length === 0 ? (
-          <div className="flex flex-1 flex-col gap-3 px-4 py-3">
+          <div className="flex flex-1 flex-col gap-2.5 px-4 py-2.5">
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded border border-[#00E599]/30 bg-[#00E599]/[0.07] p-2 text-center">
                 <div className="font-mono text-sm font-extrabold tabular-nums text-[#00E599]">
@@ -525,8 +525,8 @@ export function PredictLeaderboardPanel() {
               </div>
             </div>
 
-            <div className="rounded border border-white/[0.08] bg-[#080B10] p-2.5">
-              <div className="mb-2 flex items-center justify-between font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-400">
+            <div className="rounded border border-white/[0.08] bg-[#080B10] px-2.5 py-2">
+              <div className="mb-1.5 flex items-center justify-between font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-400">
                 <span>Innings {displayInnings} Over Breakdown</span>
                 <span>{overBreakdown.length}/{maxOvers} ov</span>
               </div>
@@ -537,7 +537,7 @@ export function PredictLeaderboardPanel() {
                   return (
                     <div
                       key={overIdx}
-                      className={`rounded border px-1.5 py-1.5 text-center font-mono ${
+                      className={`rounded border px-1.5 py-1 text-center font-mono ${
                         summary
                           ? isLiveOver
                             ? "border-[#00E599]/40 bg-[#00E599]/[0.08]"
@@ -561,10 +561,6 @@ export function PredictLeaderboardPanel() {
                 })}
               </div>
             </div>
-
-            <p className="text-center text-[11px] text-zinc-400">
-              Lock predictions before an over begins to score live and appear on the board.
-            </p>
           </div>
         ) : (
           <div className="slim-scroll flex-1 overflow-y-auto overflow-x-auto">

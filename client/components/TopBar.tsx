@@ -271,7 +271,7 @@ export function TopBar({
               <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#00E599]/20 text-[10px] font-bold text-[#00E599]">
                 {userInitial}
               </span>
-              <span className="hidden max-w-[160px] truncate xl:inline">
+              <span className="hidden max-w-[140px] truncate xl:inline">
                 {user.name}
               </span>
               <LogOut className="h-3 w-3 shrink-0 text-slate-400" />

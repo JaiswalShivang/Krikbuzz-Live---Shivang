@@ -22,14 +22,16 @@ export function HighlightsPulseCard() {
 
   const pulseMetrics = useMemo(() => {
     const innBalls = balls.filter((b) => b.innings === activeInnings);
+    const legalBalls = innBalls.filter((b) => b.isLegal).length;
+    const currentOver = Math.min(maxOvers - 1, Math.floor(legalBalls / 6));
     const fours = innBalls.filter((b) => b.runs === 4).length;
     const sixes = innBalls.filter((b) => b.runs === 6).length;
     const dots = innBalls.filter(
       (b) => b.isLegal && b.runs === 0 && b.extras === 0 && !b.isWicket,
     ).length;
     const overs = deriveOverSummaries(balls, activeInnings, maxOvers);
-    const lastOver = overs.length > 0 ? overs[overs.length - 1]! : null;
-    return { fours, sixes, dots, lastOver };
+    const thisOver = overs.find((o) => o.over === currentOver) ?? null;
+    return { fours, sixes, dots, thisOver };
   }, [balls, activeInnings, maxOvers]);
 
   return (
@@ -64,11 +66,11 @@ export function HighlightsPulseCard() {
 
         <div className="flex min-w-0 items-baseline gap-2">
           <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-zinc-400">
-            Last Over
+            This Over
           </span>
           <span className="truncate font-mono text-[11.5px] font-bold tabular-nums text-zinc-200">
-            {pulseMetrics.lastOver
-              ? `${pulseMetrics.lastOver.runs} runs · ${pulseMetrics.lastOver.wickets} wkt`
+            {pulseMetrics.thisOver
+              ? `${pulseMetrics.thisOver.runs} runs · ${pulseMetrics.thisOver.wickets} wkt`
               : "—"}
           </span>
         </div>
@@ -88,11 +90,14 @@ export function HighlightsPulseCard() {
                 Innings {latestSummary.innings} AI Summary (3 Highlights)
               </span>
             </span>
-            {summaryOpen ? (
-              <ChevronUp className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-            )}
+            <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] font-semibold tracking-wider uppercase text-[#F5B800]">
+              <span>{summaryOpen ? "Hide" : "View"}</span>
+              {summaryOpen ? (
+                <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+              )}
+            </span>
           </button>
 
           {summaryOpen && (

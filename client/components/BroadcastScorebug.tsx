@@ -47,13 +47,25 @@ export function BroadcastScorebug() {
   const activeInnings = scorecard?.currentInnings ?? 1;
   const battingTeam = scorecard?.battingTeam ?? view.teamA;
   const bowlingTeam = scorecard?.bowlingTeam ?? view.teamB;
-  const lastSixBalls = balls.slice(-6);
   const firstInnings = scorecard?.innings.find((inn) => inn.innings === 1);
 
   const runs = scorecard?.runs ?? 0;
   const wickets = scorecard?.wickets ?? 0;
   const target = scorecard?.target ?? null;
   const totalOvers = scorecard?.totalOvers ?? view.totalOvers;
+
+  const currentOverStrip = useMemo(() => {
+    const innBalls = balls.filter((b) => b.innings === activeInnings);
+    const legalInInnings = innBalls.filter((b) => b.isLegal).length;
+    const currentOver = Math.min(
+      Math.max(0, totalOvers - 1),
+      Math.floor(legalInInnings / 6),
+    );
+    const overBalls = innBalls.filter((b) => b.over === currentOver);
+    const legalInOver = overBalls.filter((b) => b.isLegal).length;
+    const emptySlots = Math.max(0, 6 - legalInOver);
+    return { overBalls, emptySlots };
+  }, [balls, activeInnings, totalOvers]);
 
   const strikerFigure = useMemo(
     () =>
@@ -189,7 +201,7 @@ export function BroadcastScorebug() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
-            {lastSixBalls.map((ball) => {
+            {currentOverStrip.overBalls.map((ball) => {
               const tone = getBallTone(ball);
               return (
                 <span
@@ -200,6 +212,13 @@ export function BroadcastScorebug() {
                 </span>
               );
             })}
+            {Array.from({ length: currentOverStrip.emptySlots }, (_, idx) => (
+              <span
+                key={`m-empty-${idx}`}
+                aria-hidden="true"
+                className="inline-flex h-[22px] w-[22px] items-center justify-center rounded border border-dashed border-white/[0.12] bg-white/[0.02]"
+              />
+            ))}
             <button
               type="button"
               onClick={() => setDrawerOpen((prev) => !prev)}
@@ -361,25 +380,28 @@ export function BroadcastScorebug() {
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex shrink-0 items-center gap-1.5">
-              <span className="mr-0.5 font-mono text-[9.5px] font-semibold tracking-wider uppercase text-zinc-400">
-                Over
+              <span className="mr-0.5 whitespace-nowrap font-mono text-[9.5px] font-semibold tracking-wider uppercase text-zinc-400">
+                This Over
               </span>
-              {lastSixBalls.length === 0 ? (
-                <span className="text-xs text-zinc-400">No balls yet</span>
-              ) : (
-                lastSixBalls.map((ball) => {
-                  const tone = getBallTone(ball);
-                  return (
-                    <span
-                      key={`${meta.id}-${ball.seq}`}
-                      title={`Over ${ball.over}.${ball.ballInOver} · SEQ #${ball.seq}`}
-                      className={`ball-pop-in inline-flex h-[26px] min-w-[26px] items-center justify-center rounded px-1 font-mono text-[11px] tabular-nums ${getOverSquareClass(tone)}`}
-                    >
-                      {getBallChipLabel(ball)}
-                    </span>
-                  );
-                })
-              )}
+              {currentOverStrip.overBalls.map((ball) => {
+                const tone = getBallTone(ball);
+                return (
+                  <span
+                    key={`${meta.id}-${ball.seq}`}
+                    title={`Over ${ball.over}.${ball.ballInOver} · SEQ #${ball.seq}`}
+                    className={`ball-pop-in inline-flex h-[26px] min-w-[26px] items-center justify-center rounded px-1 font-mono text-[11px] tabular-nums ${getOverSquareClass(tone)}`}
+                  >
+                    {getBallChipLabel(ball)}
+                  </span>
+                );
+              })}
+              {Array.from({ length: currentOverStrip.emptySlots }, (_, idx) => (
+                <span
+                  key={`empty-${idx}`}
+                  aria-hidden="true"
+                  className="inline-flex h-[26px] w-[26px] items-center justify-center rounded border border-dashed border-white/[0.12] bg-white/[0.02]"
+                />
+              ))}
             </div>
 
             <button

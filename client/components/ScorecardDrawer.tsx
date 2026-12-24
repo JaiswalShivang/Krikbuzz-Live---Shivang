@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Layers, ListOrdered, Users } from "lucide-react";
+import { BarChart3, Layers, ListOrdered, Users, X } from "lucide-react";
 import { MatchGraphs } from "@/components/MatchGraphs";
 import { SquadsGrid } from "@/components/SquadsGrid";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
@@ -18,9 +18,14 @@ export type DrawerTab = "SCORECARD" | "GRAPHS" | "OVERS" | "SQUADS";
 interface ScorecardDrawerProps {
   readonly open: boolean;
   readonly preferredTab?: DrawerTab | null;
+  readonly onClose?: () => void;
 }
 
-export function ScorecardDrawer({ open, preferredTab = null }: ScorecardDrawerProps) {
+export function ScorecardDrawer({
+  open,
+  preferredTab = null,
+  onClose,
+}: ScorecardDrawerProps) {
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("SCORECARD");
 
   useEffect(() => {
@@ -91,7 +96,7 @@ export function ScorecardDrawer({ open, preferredTab = null }: ScorecardDrawerPr
       aria-hidden={!open}
     >
       <div className="overflow-hidden">
-        <div className="mt-2 border-t border-white/[0.08] bg-[#101218] pt-3 pb-3">
+        <div className="slim-scroll mt-1 border-t border-white/[0.08] bg-[#0D1017] pt-3 pb-3 lg:max-h-[min(460px,calc(100dvh-180px))] lg:overflow-y-auto">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08]">
             <div
               className="slim-scroll flex items-center gap-1 overflow-x-auto"
@@ -127,12 +132,25 @@ export function ScorecardDrawer({ open, preferredTab = null }: ScorecardDrawerPr
               })}
             </div>
 
-            <span className="pb-2 font-mono text-[11px] text-[#9AA7B8]">
-              {battingTeam} · Innings{" "}
-              <span className="tabular-nums text-[#F5F7FA]">
-                {activeInnings}
+            <div className="flex items-center gap-3 pb-2">
+              <span className="font-mono text-[11px] text-[#9AA7B8]">
+                {battingTeam} · Innings{" "}
+                <span className="tabular-nums text-[#F5F7FA]">
+                  {activeInnings}
+                </span>
               </span>
-            </span>
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  tabIndex={open ? 0 : -1}
+                  aria-label="Close scorecard drawer"
+                  className="hidden h-7 w-7 items-center justify-center rounded-md border border-white/[0.08] bg-[#171B24] text-[#9CA3AF] transition hover:border-white/20 hover:text-white cursor-pointer lg:inline-flex"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
           {drawerTab === "SCORECARD" ? (

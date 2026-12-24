@@ -450,11 +450,15 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
       <div
         className={`px-3 pb-2 lg:absolute lg:top-full lg:right-0 lg:left-0 lg:z-30 lg:px-5 ${
           drawerOpen
-            ? "lg:border-b lg:border-white/[0.12] lg:bg-[#0B0D12]/98 lg:pt-2 lg:pb-4 lg:shadow-[0_24px_48px_rgba(0,0,0,0.8)] lg:backdrop-blur-md"
+            ? "lg:border-b lg:border-[#F5B700]/25 lg:bg-[#0D1017] lg:pt-1 lg:pb-4 lg:shadow-[0_28px_64px_rgba(0,0,0,0.92)]"
             : "lg:pointer-events-none lg:pb-0"
         }`}
       >
-        <ScorecardDrawer open={drawerOpen} preferredTab={preferredTab} />
+        <ScorecardDrawer
+          open={drawerOpen}
+          preferredTab={preferredTab}
+          onClose={() => setDrawerOpen(false)}
+        />
       </div>
     </section>
   );

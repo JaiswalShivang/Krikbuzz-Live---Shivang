@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
+import { CountryFlag } from "@/components/CountryFlag";
+import { getPlayerPhotoUrl } from "@/lib/playerPhotos";
 import { getTeamMeta } from "@/lib/teamMeta";
 
 interface SquadsGridProps {
@@ -22,6 +25,9 @@ export function SquadsGrid({
   const codeB = teamB.toUpperCase();
   const defaultCode = battingTeam.toUpperCase() === codeB ? codeB : codeA;
   const [selectedCode, setSelectedCode] = useState<string>(defaultCode);
+  const [failedPhotos, setFailedPhotos] = useState<Readonly<Record<string, boolean>>>(
+    {},
+  );
 
   const effectiveCode =
     selectedCode === codeA || selectedCode === codeB ? selectedCode : defaultCode;
@@ -46,53 +52,84 @@ export function SquadsGrid({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSelectedCode(meta.code)}
-                className={`rounded-md px-4 py-1.5 text-xs font-bold transition cursor-pointer ${
+                className={`inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                   active
-                    ? "bg-[#F5B700] text-[#07080B] shadow-[0_0_12px_rgba(245,183,0,0.28)]"
+                    ? "bg-[#F5B700] text-[#07080B]"
                     : "text-[#9CA3AF] hover:text-[#F4F5F7]"
                 }`}
               >
-                {meta.fullName}
+                <CountryFlag code={meta.code} size="sm" />
+                <span>{meta.fullName}</span>
               </button>
             );
           })}
         </div>
 
-        <span className="font-mono text-[10.5px] text-[#9AA7B8]">
-          {activeMeta.squad.length} Players · Live dot marks active crease/bowler
+        <span className="text-xs text-[#9CA3AF]">
+          Playing XI · Live badge marks active players
         </span>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         {activeMeta.squad.map((player) => {
           const isStriker = currentBatter === player.name;
           const isBowler = currentBowler === player.name;
           const isLive = isStriker || isBowler;
+          const photoUrl = failedPhotos[player.name]
+            ? null
+            : getPlayerPhotoUrl(player.name);
 
           return (
             <div
               key={player.name}
-              className={`relative rounded-xl border p-3 text-center transition ${
+              className={`relative flex items-center gap-3 rounded-xl border p-2.5 transition lg:flex-col lg:items-center lg:p-3 lg:text-center ${
                 isLive
-                  ? "border-[#F5B700]/45 bg-[#171B24]"
+                  ? "border-[#F5B700]/60 bg-[#171B24]"
                   : "border-white/[0.08] bg-[#101218]"
               }`}
             >
               {isLive && (
-                <span
-                  role="img"
-                  className="absolute top-2 right-2 h-2 w-2 rounded-full bg-[#F5B700] shadow-[0_0_8px_rgba(245,183,0,0.7)] animate-pulse"
-                  title={isStriker ? "Current striker" : "Current bowler"}
-                  aria-label={isStriker ? "Current striker" : "Current bowler"}
-                />
+                <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded bg-[#F5B700]/16 px-1.5 py-0.5 font-mono text-[8.5px] font-bold tracking-wider text-[#F5B700] uppercase">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#F5B700] animate-pulse" />
+                  <span className="hidden lg:inline">
+                    {isStriker ? "BAT" : "BOWL"}
+                  </span>
+                </span>
               )}
 
-              <div className="relative mx-auto h-12 w-12">
+              <div className="relative h-12 w-12 shrink-0">
                 <div
-                  className={`flex h-full w-full items-center justify-center rounded-full border-2 font-display text-base font-extrabold tracking-wide shadow-md ${activeMeta.medallionClass}`}
-                  aria-hidden="true"
+                  className={`h-full w-full overflow-hidden rounded-full border-2 shadow-md ${
+                    isLive
+                      ? "border-[#F5B700]"
+                      : activeMeta.code === "IND"
+                        ? "border-[#22D3EE]/50"
+                        : "border-[#F5B700]/45"
+                  } bg-[#171B24]`}
                 >
-                  {player.initials}
+                  {photoUrl ? (
+                    <Image
+                      src={photoUrl}
+                      alt={player.name}
+                      width={48}
+                      height={48}
+                      unoptimized
+                      onError={() =>
+                        setFailedPhotos((prev) => ({
+                          ...prev,
+                          [player.name]: true,
+                        }))
+                      }
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <div
+                      className={`flex h-full w-full items-center justify-center font-display text-base font-extrabold tracking-wide ${activeMeta.medallionClass}`}
+                      aria-hidden="true"
+                    >
+                      {player.initials}
+                    </div>
+                  )}
                 </div>
                 <span
                   className={`absolute -right-1 -bottom-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full border px-1 font-mono text-[9px] font-bold tabular-nums ${activeMeta.numberClass}`}
@@ -101,11 +138,13 @@ export function SquadsGrid({
                 </span>
               </div>
 
-              <div className="mt-2.5 truncate text-xs font-semibold text-[#F5F7FA]">
-                {player.name}
-              </div>
-              <div className="mt-0.5 text-[10px] font-medium text-[#9AA7B8]">
-                {player.role}
+              <div className="min-w-0 lg:w-full">
+                <div className="truncate text-xs font-semibold text-[#F5F7FA]">
+                  {player.name}
+                </div>
+                <div className="mt-0.5 truncate text-[10.5px] text-[#9CA3AF]">
+                  {player.role}
+                </div>
               </div>
             </div>
           );

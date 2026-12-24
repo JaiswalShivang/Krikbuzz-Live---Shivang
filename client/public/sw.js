@@ -1,5 +1,12 @@
-const CACHE_NAME = "krikbuzz-live-v2";
-const PRECACHE_URLS = ["/", "/manifest.json", "/icon.svg"];
+const CACHE_NAME = "krikbuzz-live-v3";
+const PRECACHE_URLS = [
+  "/",
+  "/manifest.json",
+  "/icon.svg",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/apple-touch-icon.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -47,7 +54,11 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match("/"))),
+        .catch(() =>
+          caches
+            .match(request)
+            .then((cached) => cached || caches.match("/")),
+        ),
     );
     return;
   }

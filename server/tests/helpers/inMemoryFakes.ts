@@ -305,6 +305,15 @@ export class InMemoryPredictionRepository implements IPredictionRepository {
     }
     return result;
   }
+
+  async findByUserAndMatch(
+    matchId: string,
+    userId: string,
+  ): Promise<readonly PredictionRecord[]> {
+    return this.records.filter(
+      (r) => r.matchId === matchId && r.userId === userId,
+    );
+  }
 }
 
 export class InMemoryChatRepository implements IChatRepository {
@@ -486,6 +495,7 @@ export interface TestHarness {
   readonly matches: InMemoryMatchRepository;
   readonly predictions: InMemoryPredictionRepository;
   readonly chat: InMemoryChatRepository;
+  readonly summaries: InMemoryInningsSummaryRepository;
   readonly pubSub: InMemoryPubSubBus;
   readonly predictionService: PredictionService;
   readonly simulationService: MatchSimulationService;
@@ -560,7 +570,7 @@ export async function createTestHarness(): Promise<TestHarness> {
   const generator = new BallGenerator(calculator);
   const contextBuilder = new MatchContextBuilder(calculator);
   const authService = new AuthService(users, hasher, tokens);
-  const matchService = new MatchService(matches, calculator);
+  const matchService = new MatchService(matches, calculator, summaries);
   const predictionService = new PredictionService(
     matches,
     predictions,
@@ -616,6 +626,7 @@ export async function createTestHarness(): Promise<TestHarness> {
     matches,
     predictions,
     chat,
+    summaries,
     pubSub,
     predictionService,
     simulationService,

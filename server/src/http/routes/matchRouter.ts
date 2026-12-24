@@ -17,6 +17,7 @@ export function createMatchRouter(deps: MatchRouterDependencies): Router {
   const router = Router();
   router.get("/", deps.matchController.handleListMatches);
   router.get("/:id/balls", deps.matchController.handleGetBalls);
+  router.get("/:id/summaries", deps.matchController.handleGetSummaries);
   router.post(
     "/:id/simulate",
     deps.authMiddleware.requireAuth,
@@ -29,9 +30,15 @@ export function createMatchRouter(deps: MatchRouterDependencies): Router {
     deps.predictionController.handleSubmitPrediction,
   );
   router.get(
+    "/:id/predictions/me",
+    deps.authMiddleware.requireAuth,
+    deps.predictionController.handleGetMyPredictions,
+  );
+  router.get(
     "/:id/leaderboard",
     deps.predictionController.handleGetLeaderboard,
   );
+  router.get("/:id/chat", deps.chatController.handleGetMessages);
   router.post(
     "/:id/chat",
     deps.authMiddleware.requireAuth,

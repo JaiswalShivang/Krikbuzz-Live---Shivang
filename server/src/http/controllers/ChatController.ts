@@ -28,6 +28,12 @@ export class ChatController {
     res.status(201).json({ message });
   };
 
+  handleGetMessages = async (req: Request, res: Response): Promise<void> => {
+    const matchId = this.extractMatchId(req);
+    const messages = await this.chatService.getRecentMessages(matchId, 100);
+    res.status(200).json({ messages });
+  };
+
   private extractMatchId(req: Request): string {
     const raw = req.params["id"];
     if (typeof raw !== "string" || raw.trim() === "") {

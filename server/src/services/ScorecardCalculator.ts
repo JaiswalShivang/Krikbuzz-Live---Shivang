@@ -73,7 +73,9 @@ export class ScorecardCalculator {
 
     const hasInningsTwoBalls = balls.some((b) => b.innings === 2);
     const activeInningsNumber =
-      match.currentInnings === 2 || hasInningsTwoBalls ? 2 : 1;
+      first.isCompleted && (match.currentInnings === 2 || hasInningsTwoBalls)
+        ? 2
+        : 1;
     const active = activeInningsNumber === 2 ? second : first;
     const maxLegalBalls = match.totalOvers * BALLS_PER_OVER;
     const ballsRemaining = Math.max(0, maxLegalBalls - active.legalBalls);

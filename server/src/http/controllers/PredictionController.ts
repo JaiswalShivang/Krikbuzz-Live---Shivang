@@ -39,6 +39,21 @@ export class PredictionController {
     res.status(200).json({ leaderboard });
   };
 
+  handleGetMyPredictions = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
+    const matchId = this.extractMatchId(req);
+    if (!req.user) {
+      throw new AppError(401, "Authentication required");
+    }
+    const predictions = await this.predictionService.getUserPredictions(
+      matchId,
+      req.user.id,
+    );
+    res.status(200).json({ predictions });
+  };
+
   private extractMatchId(req: Request): string {
     const raw = req.params["id"];
     if (typeof raw !== "string" || raw.trim() === "") {

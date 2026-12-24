@@ -95,4 +95,15 @@ export class ChatService {
 
     return saved;
   }
+
+  async getRecentMessages(
+    matchId: string,
+    limit = 100,
+  ): Promise<readonly ChatMessageRecord[]> {
+    const match = await this.matches.findById(matchId);
+    if (!match) {
+      throw new AppError(404, `Match not found: ${matchId}`);
+    }
+    return this.chatRepository.findRecentByMatch(matchId, limit);
+  }
 }

@@ -1,6 +1,10 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { createTestHarness } from "../helpers/inMemoryFakes.js";
+import { SeedService } from "../../src/services/SeedService.js";
+import { MatchContextBuilder } from "../../src/services/MatchContextBuilder.js";
+import { ScorecardCalculator } from "../../src/services/ScorecardCalculator.js";
+import { BcryptPasswordHasher } from "../../src/infrastructure/BcryptPasswordHasher.js";
+import { createTestHarness, SilentLogger } from "../helpers/inMemoryFakes.js";
 
 describe("Krikbuzz Live API contract", () => {
   it("returns 200 ok on GET /api/health", async () => {
@@ -271,5 +275,143 @@ describe("Krikbuzz Live API contract", () => {
       "I can only answer questions using this match's data, and that information is not available.",
     );
     expect(refusalRes.body.answer).not.toMatch(/\d/);
+  });
+
+  it("isolates chat, predictions, leaderboard, summaries, and ask AI per match", async () => {
+    const harness = await createTestHarness();
+    const { app, users, matches, summaries, adminEmail, adminPassword } = harness;
+    const calculator = new ScorecardCalculator();
+    const seeder = new SeedService(
+      {
+        port: 4000,
+        nodeEnv: "test",
+        instanceId: "test-api",
+        databaseUrl: "postgresql://test",
+        redisUrl: "redis://test",
+        frontendUrls: ["http://localhost:3000"],
+        jwtSecret: "test-jwt-secret-key-at-least-32-chars",
+        jwtExpiresIn: "1h",
+        adminEmail,
+        adminPassword,
+        adminName: "Test Admin",
+        runSimulator: false,
+        runSeed: true,
+        simulatorIntervalMs: 2500,
+        ballCacheLimit: 250,
+        maxWsConnections: 5000,
+        wsPath: "/ws",
+        wsHeartbeatIntervalMs: 30000,
+        wsMaxPayloadBytes: 65536,
+        llmApiKey: null,
+        llmProvider: "auto",
+        llmModel: null,
+        llmFallbackApiKey: null,
+        llmFallbackProvider: "auto",
+        llmFallbackModel: null,
+        chatRateLimitMax: 5,
+        chatRateLimitWindowMs: 10000,
+        authRateLimitMax: 30,
+        authRateLimitWindowMs: 60000,
+      },
+      users,
+      matches,
+      new BcryptPasswordHasher(4),
+      new SilentLogger(),
+      summaries,
+      new MatchContextBuilder(calculator),
+    );
+    await seeder.seed();
+
+    const listRes = await request(app).get("/api/matches");
+    expect(listRes.status).toBe(200);
+    const ids = listRes.body.matches.map((m: { id: string }) => m.id);
+    expect(ids).toEqual(["demo", "eng-vs-sa", "nz-vs-pak"]);
+
+    const nzPak = listRes.body.matches.find((m: { id: string }) => m.id === "nz-vs-pak");
+    expect(nzPak.status).toBe("COMPLETED");
+    expect(nzPak.recentBalls.length).toBe(6);
+    expect(nzPak.statusText).toMatch(/New Zealand won by \d+ run/);
+
+    const demoFanLogin = await request(app)
+      .post("/api/auth/login")
+      .send({ email: "demo.fan@krikbuzz.live", password: "DemoFan@1234" });
+    expect(demoFanLogin.status).toBe(200);
+    const token = demoFanLogin.body.token as string;
+
+    const indChat = await request(app)
+      .post("/api/matches/demo/chat")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "IND match test" });
+    expect(indChat.status).toBe(201);
+
+    const engChat = await request(app).get("/api/matches/eng-vs-sa/chat");
+    expect(engChat.status).toBe(200);
+    expect(engChat.body.messages).toEqual([]);
+
+    const nzChat = await request(app).get("/api/matches/nz-vs-pak/chat");
+    expect(nzChat.status).toBe(200);
+    expect(nzChat.body.messages).toEqual([]);
+
+    const demoChat = await request(app).get("/api/matches/demo/chat");
+    expect(demoChat.body.messages.map((m: { text: string }) => m.text)).toEqual([
+      "IND match test",
+    ]);
+
+    const demoPred = await request(app)
+      .post("/api/matches/demo/predictions")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ innings: 1, over: 1, bucket: "6-10" });
+    expect(demoPred.status).toBe(201);
+
+    const engMyPreds = await request(app)
+      .get("/api/matches/eng-vs-sa/predictions/me")
+      .set("Authorization", `Bearer ${token}`);
+    expect(engMyPreds.status).toBe(200);
+    expect(engMyPreds.body.predictions).toEqual([]);
+
+    const nzAsk = await request(app)
+      .post("/api/matches/nz-vs-pak/ask")
+      .send({ question: "Who is the top scorer?" });
+    expect(nzAsk.status).toBe(200);
+    expect(nzAsk.body.answer).not.toMatch(/Kohli|Sharma/i);
+
+    const nzSummaries = await request(app).get("/api/matches/nz-vs-pak/summaries");
+    expect(nzSummaries.status).toBe(200);
+    expect(nzSummaries.body.summaries.length).toBe(2);
+
+    await matches.upsertSeedMatch({
+      id: "eng-vs-sa",
+      title: "T20 Night Clash · Match 2",
+      teamA: "ENG",
+      teamB: "SA",
+      status: "LIVE",
+      currentInnings: 2,
+      totalOvers: 5,
+    });
+    matches.seedBall({
+      id: "eng-b1",
+      matchId: "eng-vs-sa",
+      seq: 1,
+      innings: 1,
+      over: 0,
+      ballInOver: 1,
+      isLegal: true,
+      runs: 4,
+      extras: 0,
+      extraType: null,
+      isWicket: false,
+      wicketType: null,
+      batter: "P. Salt",
+      bowler: "K. Rabada",
+      commentary: "Four",
+      createdAt: new Date(),
+    });
+    const guardRes = await request(app).get("/api/matches");
+    const engSa = guardRes.body.matches.find((m: { id: string }) => m.id === "eng-vs-sa");
+    expect(engSa.scorecard.currentInnings).toBe(1);
+    expect(engSa.scorecard.target).toBeNull();
+    expect(engSa.scorecard.requiredRuns).toBeNull();
+    expect(engSa.statusText).toBe("First innings in progress");
+    expect(engSa.statusText).not.toMatch(/need \d+ off \d+/i);
   });
 });

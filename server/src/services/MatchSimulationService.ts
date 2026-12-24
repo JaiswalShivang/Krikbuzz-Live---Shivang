@@ -30,7 +30,7 @@ export class MatchSimulationService {
   ) {}
 
   async simulateNextBall(matchId: string): Promise<SimulatedBallResult> {
-    const allowAutoReset = matchId === "demo";
+    const allowAutoReset = matchId === "demo" || matchId === "eng-vs-sa";
 
     const result = await this.matches.persistNextBall(
       matchId,

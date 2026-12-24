@@ -99,4 +99,14 @@ export class PrismaPredictionRepository implements IPredictionRepository {
       scored: row.scored,
     }));
   }
+
+  async findByUserAndMatch(
+    matchId: string,
+    userId: string,
+  ): Promise<readonly PredictionRecord[]> {
+    return this.prisma.prediction.findMany({
+      where: { matchId, userId },
+      orderBy: [{ innings: "asc" }, { over: "asc" }],
+    });
+  }
 }

@@ -67,6 +67,14 @@ async function bootstrap(): Promise<void> {
         logger,
       )
     : null;
+  const engSaLeaderElection = config.runSimulator
+    ? new RedisLeaderElection(
+        config.redisUrl,
+        "match:eng-vs-sa:leader",
+        config.instanceId,
+        logger,
+      )
+    : null;
   const metrics = new RuntimeMetrics();
 
   const userRepository = new PrismaUserRepository(database.client);
@@ -95,7 +103,11 @@ async function bootstrap(): Promise<void> {
     logger,
     metrics,
   );
-  const matchService = new MatchService(matchRepository, scorecardCalculator);
+  const matchService = new MatchService(
+    matchRepository,
+    scorecardCalculator,
+    summaryRepository,
+  );
   const predictionService = new PredictionService(
     matchRepository,
     predictionRepository,
@@ -152,6 +164,8 @@ async function bootstrap(): Promise<void> {
     matchRepository,
     passwordHasher,
     logger,
+    summaryRepository,
+    contextBuilder,
   );
 
   const wsRouter = new WsMessageRouter()
@@ -175,6 +189,15 @@ async function bootstrap(): Promise<void> {
         leaderElection ?? undefined,
       )
     : null;
+  const engSaSimulator = config.runSimulator
+    ? new MatchSimulator(
+        simulationService,
+        "eng-vs-sa",
+        config.simulatorIntervalMs,
+        logger,
+        engSaLeaderElection ?? undefined,
+      )
+    : null;
 
   await database.connect();
   await pubSub.connect();
@@ -184,6 +207,10 @@ async function bootstrap(): Promise<void> {
   if (leaderElection) {
     await leaderElection.connect();
     await leaderElection.start();
+  }
+  if (engSaLeaderElection) {
+    await engSaLeaderElection.connect();
+    await engSaLeaderElection.start();
   }
 
   if (config.runSeed || config.runSimulator) {
@@ -231,6 +258,13 @@ async function bootstrap(): Promise<void> {
   if (simulator) {
     await simulator.start();
   }
+  let engSaStartTimer: NodeJS.Timeout | null = null;
+  if (engSaSimulator) {
+    engSaStartTimer = setTimeout(() => {
+      void engSaSimulator.start();
+    }, Math.floor(config.simulatorIntervalMs / 2));
+    engSaStartTimer.unref();
+  }
 
   let shuttingDown = false;
   const shutdown = async (signal: string): Promise<void> => {
@@ -240,8 +274,18 @@ async function bootstrap(): Promise<void> {
     shuttingDown = true;
     logger.info("graceful shutdown initiated", { signal });
 
+    if (engSaStartTimer) {
+      clearTimeout(engSaStartTimer);
+      engSaStartTimer = null;
+    }
+    if (engSaSimulator) {
+      await engSaSimulator.stop();
+    }
     if (simulator) {
       await simulator.stop();
+    }
+    if (engSaLeaderElection) {
+      await engSaLeaderElection.disconnect();
     }
     if (leaderElection) {
       await leaderElection.disconnect();

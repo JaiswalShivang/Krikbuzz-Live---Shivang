@@ -41,4 +41,8 @@ export interface IPredictionRepository {
   findAllWithUsersByMatch(
     matchId: string,
   ): Promise<readonly PredictionWithUser[]>;
+  findByUserAndMatch(
+    matchId: string,
+    userId: string,
+  ): Promise<readonly PredictionRecord[]>;
 }

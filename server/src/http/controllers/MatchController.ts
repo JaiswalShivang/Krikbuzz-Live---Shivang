@@ -43,6 +43,12 @@ export class MatchController {
     });
   };
 
+  handleGetSummaries = async (req: Request, res: Response): Promise<void> => {
+    const matchId = this.extractMatchId(req);
+    const summaries = await this.matchService.getSummariesByMatch(matchId);
+    res.status(200).json({ summaries });
+  };
+
   private extractMatchId(req: Request): string {
     const raw = req.params["id"];
     if (typeof raw !== "string" || raw.trim() === "") {

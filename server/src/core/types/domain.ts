@@ -105,6 +105,9 @@ export interface MatchScorecard {
 
 export interface MatchWithScorecard extends MatchRecord {
   readonly scorecard: MatchScorecard;
+  readonly statusText: string;
+  readonly recentBalls: readonly BallRecord[];
+  readonly updatedAt: string;
 }
 
 export interface PredictionRecord {

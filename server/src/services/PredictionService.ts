@@ -194,6 +194,18 @@ export class PredictionService {
     return this.buildLeaderboard(matchId);
   }
 
+  async getUserPredictions(
+    matchId: string,
+    userId: string,
+  ): Promise<readonly PublicPrediction[]> {
+    const match = await this.matches.findById(matchId);
+    if (!match) {
+      throw new AppError(404, `Match not found: ${matchId}`);
+    }
+    const rows = await this.predictions.findByUserAndMatch(matchId, userId);
+    return rows.map((row) => this.toPublicPrediction(row));
+  }
+
   private async buildLeaderboard(
     matchId: string,
   ): Promise<readonly LeaderboardEntry[]> {

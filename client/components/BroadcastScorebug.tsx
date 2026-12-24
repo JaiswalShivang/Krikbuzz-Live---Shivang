@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { CountryFlag } from "@/components/CountryFlag";
 import { RollingNumber } from "@/components/RollingNumber";
 import { ScorecardDrawer, type DrawerTab } from "@/components/ScorecardDrawer";
-import { TeamCrest } from "@/components/TeamCrest";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import {
   getBallChipClasses,
@@ -46,7 +46,6 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
   const { scorecard, balls, meta } = view;
   const activeInnings = scorecard?.currentInnings ?? 1;
   const battingTeam = scorecard?.battingTeam ?? view.teamA;
-  const bowlingTeam = scorecard?.bowlingTeam ?? view.teamB;
   const firstInnings = scorecard?.innings.find((inn) => inn.innings === 1);
 
   const runs = scorecard?.runs ?? 0;
@@ -106,10 +105,10 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
 
   const centerStatusText =
     isCompleted && scorecard?.resultText
-      ? scorecard.resultText.toUpperCase()
+      ? scorecard.resultText
       : activeInnings === 2 && winProb.runsNeeded !== null
-        ? `NEED ${winProb.runsNeeded} OFF ${winProb.ballsRemaining}`
-        : `INNINGS ${activeInnings} · ${pluralize(winProb.ballsRemaining, "BALL").toUpperCase()} LEFT`;
+        ? `Need ${winProb.runsNeeded} off ${winProb.ballsRemaining}`
+        : `${activeInnings === 1 ? "1st" : "2nd"} Inn · ${pluralize(winProb.ballsRemaining, "ball")} left`;
 
   return (
     <section
@@ -125,7 +124,7 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
             aria-live="polite"
             aria-atomic="true"
           >
-            <TeamCrest team={battingTeam} size="sm" />
+            <CountryFlag code={battingTeam} size="sm" />
             <div className="flex h-[40px] min-w-0 items-center gap-1.5 overflow-hidden">
               <span className="font-display text-xl font-extrabold leading-none tracking-tight text-[#F4F5F7]">
                 {battingTeam}
@@ -262,8 +261,8 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
           aria-live="polite"
           aria-atomic="true"
         >
-          <div className="flex items-center gap-3">
-            <TeamCrest team={battingTeam} size="md" />
+          <div className="flex items-center gap-3.5">
+            <CountryFlag code={battingTeam} size="lg" />
             <div className="min-w-0">
               <div className="flex h-[52px] items-center gap-2.5 overflow-hidden">
                 <span className="font-display text-3xl font-extrabold leading-none tracking-tight text-[#F5F7FA]">
@@ -289,24 +288,24 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
                 </span>
               </div>
 
-              <div className="mt-1.5 truncate font-mono text-[11px] font-medium tracking-wider uppercase text-[#9CA3AF]">
+              <div className="mt-1.5 truncate text-xs text-[#9CA3AF]">
                 {firstInnings?.isCompleted && activeInnings === 2
-                  ? `TARGET ${target ?? 0} · ${firstInnings.battingTeam} ${firstInnings.runs}/${firstInnings.wickets} (${firstInnings.overs} OV)`
-                  : `1ST INNINGS · VS ${bowlingTeam} · PROJECTED ${winProb.projectedScore}`}
+                  ? `Target ${target ?? 0} · ${firstInnings.battingTeam} ${firstInnings.runs}/${firstInnings.wickets} (${firstInnings.overs} ov)`
+                  : `1st Innings · vs ${bowlingMeta.fullName}`}
               </div>
             </div>
           </div>
         </div>
 
         <div className="col-span-4 flex flex-col justify-center gap-2 border-x border-white/[0.08] px-5 py-3">
-          <div className="flex items-center justify-between gap-2 font-mono text-[11px] font-bold tracking-wide uppercase tabular-nums">
-            <span className={battingMeta.textClass}>
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold tabular-nums">
+            <span className={`font-mono ${battingMeta.textClass}`}>
               {winProb.battingTeam} {winProb.battingPct}%
             </span>
-            <span className="rounded-[4px] bg-[#07080B]/80 px-2 py-0.5 text-[10px] text-[#F5B700]">
+            <span className="rounded-full bg-[#07080B]/80 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#F5B700]">
               {centerStatusText}
             </span>
-            <span className={bowlingMeta.textClass}>
+            <span className={`font-mono ${bowlingMeta.textClass}`}>
               {winProb.bowlingPct}% {winProb.bowlingTeam}
             </span>
           </div>
@@ -336,35 +335,28 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
             </div>
           </div>
 
-          <div className="flex items-center justify-center gap-3 font-mono text-[10.5px] font-semibold tracking-wider uppercase tabular-nums text-[#9AA7B8]">
+          <div className="flex items-center justify-center gap-3 text-[11px] tabular-nums text-[#9AA7B8]">
             <span>
-              CRR{" "}
-              <strong className="text-[#F5F7FA]">
+              Run Rate{" "}
+              <strong className="font-mono text-[#F5F7FA]">
                 {(scorecard?.runRate ?? 0).toFixed(2)}
               </strong>
             </span>
             <span className="text-white/20">·</span>
             {activeInnings === 2 && winProb.requiredRate !== null ? (
               <span>
-                RRR{" "}
-                <strong className="text-[#FBBF24]">
+                Required{" "}
+                <strong className="font-mono text-[#FBBF24]">
                   {winProb.requiredRate.toFixed(2)}
                 </strong>
               </span>
             ) : (
-              <>
-                <span>
-                  PROJ{" "}
-                  <strong className="text-[#F5F7FA]">
-                    {winProb.projectedScore}
-                  </strong>
-                </span>
-                <span className="text-white/20">·</span>
-                <span>
-                  PAR{" "}
-                  <strong className="text-[#9AA7B8]">{winProb.parScore}</strong>
-                </span>
-              </>
+              <span>
+                Projected{" "}
+                <strong className="font-mono text-[#F5F7FA]">
+                  {winProb.projectedScore}
+                </strong>
+              </span>
             )}
           </div>
         </div>
@@ -455,7 +447,13 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
         </div>
       </div>
 
-      <div className="px-3 pb-2 lg:px-5 lg:pb-0">
+      <div
+        className={`px-3 pb-2 lg:absolute lg:top-full lg:right-0 lg:left-0 lg:z-30 lg:px-5 ${
+          drawerOpen
+            ? "lg:border-b lg:border-white/[0.12] lg:bg-[#0B0D12]/98 lg:pt-2 lg:pb-4 lg:shadow-[0_24px_48px_rgba(0,0,0,0.8)] lg:backdrop-blur-md"
+            : "lg:pointer-events-none lg:pb-0"
+        }`}
+      >
         <ScorecardDrawer open={drawerOpen} preferredTab={preferredTab} />
       </div>
     </section>

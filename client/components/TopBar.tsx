@@ -182,22 +182,22 @@ export function TopBar({
               className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-[#101218] px-3 py-1 font-mono text-[11px] text-[#9CA3AF] md:inline-flex"
               role="status"
               aria-live="polite"
-              title={`SEQ #${lastSeq}`}
+              title={`WebSocket ${wsLatencyMs ?? "--"}ms · SEQ #${lastSeq}`}
             >
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDot}`} />
               <span className={`font-semibold tracking-wide ${statusColor}`}>
                 {connectionStatus === "LIVE" && scorecard?.status === "COMPLETED"
-                  ? "SYNCED"
+                  ? "FINAL"
                   : connectionStatus}
               </span>
-              <span className="text-white/20">·</span>
-              <span className="tabular-nums text-[#F4F5F7]">
-                {wsLatencyMs !== null ? `${wsLatencyMs}ms` : "--ms"}
-              </span>
-              <span className="hidden text-white/20 xl:inline">·</span>
-              <span className="hidden tabular-nums text-[#9CA3AF] xl:inline">
-                SEQ #{lastSeq}
-              </span>
+              {wsLatencyMs !== null && (
+                <>
+                  <span className="text-white/20">·</span>
+                  <span className="tabular-nums text-[#9CA3AF]">
+                    {wsLatencyMs}ms
+                  </span>
+                </>
+              )}
             </div>
           )}
         </div>

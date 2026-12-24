@@ -64,7 +64,7 @@ const SECONDARY_FIXTURES: readonly SecondaryFixture[] = [
     id: "nz-vs-pak",
     kind: "RESULT",
     badge: "RESULT",
-    series: "Classic T5 Thriller",
+    series: "T5 Thriller",
     teamACode: "NZ",
     teamAName: "New Zealand",
     teamAScore: "68/3 (5.0)",
@@ -77,8 +77,8 @@ const SECONDARY_FIXTURES: readonly SecondaryFixture[] = [
   {
     id: "eng-vs-sa",
     kind: "UPCOMING",
-    badge: "TONIGHT · 8:00 PM",
-    series: "T20 Night Clash",
+    badge: "TONIGHT · 8 PM",
+    series: "T20 Clash",
     teamACode: "ENG",
     teamAName: "England",
     teamBCode: "SA",
@@ -89,7 +89,7 @@ const SECONDARY_FIXTURES: readonly SecondaryFixture[] = [
   {
     id: "wi-vs-ban",
     kind: "UPCOMING",
-    badge: "TOMORROW · 7:30 PM",
+    badge: "TOMORROW",
     series: "Night Series",
     teamACode: "WI",
     teamAName: "West Indies",
@@ -101,7 +101,7 @@ const SECONDARY_FIXTURES: readonly SecondaryFixture[] = [
   {
     id: "sl-vs-afg",
     kind: "SCHEDULED",
-    badge: "FRI · 7:00 PM",
+    badge: "FRI · 7 PM",
     series: "Asia Warmup",
     teamACode: "SL",
     teamAName: "Sri Lanka",
@@ -269,47 +269,49 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
 
         <div
           ref={carouselRef}
-          className="slim-scroll flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1"
+          className="slim-scroll flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto pb-1"
         >
           <button
             type="button"
             onClick={() => onNavigate()}
-            className="min-w-[252px] shrink-0 snap-start rounded-xl border border-[#F5B700]/65 bg-[#131620] p-3.5 text-left shadow-[0_0_24px_rgba(245,183,0,0.08)] transition-all hover:border-[#F5B700] cursor-pointer xl:min-w-0 xl:flex-1"
+            className="flex min-w-[248px] shrink-0 snap-start flex-col justify-between rounded-xl border border-[#F5B700]/65 bg-[#131620] p-3.5 text-left shadow-[0_0_24px_rgba(245,183,0,0.08)] transition-all hover:border-[#F5B700] cursor-pointer xl:min-w-0 xl:flex-1"
           >
-            <div className="flex items-center justify-between gap-2">
-              {isCompleted ? (
-                <span className="rounded-[4px] border border-white/[0.14] bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] font-bold text-[#F4F5F7] uppercase">
-                  RESULT
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-[4px] bg-[#D91636] px-2 py-0.5 font-mono text-[10px] font-bold text-white uppercase">
-                  <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                  <span>LIVE</span>
-                </span>
-              )}
-              <span className="truncate font-mono text-[10.5px] text-[#9CA3AF]">
-                Krikbuzz Cup · T5
-              </span>
-            </div>
-
-            <div className="mt-3 space-y-2">
+            <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#F4F5F7]">
-                  <CountryFlag code="IND" size="sm" />
-                  <span className="truncate">India</span>
-                </span>
-                <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#F4F5F7]">
-                  {cardIndScore}
+                {isCompleted ? (
+                  <span className="shrink-0 whitespace-nowrap rounded-[4px] border border-white/[0.14] bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] font-bold text-[#F4F5F7] uppercase">
+                    RESULT
+                  </span>
+                ) : (
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-[#D91636] px-2 py-0.5 font-mono text-[10px] font-bold text-white uppercase">
+                    <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                    <span>LIVE</span>
+                  </span>
+                )}
+                <span className="truncate font-mono text-[10.5px] text-[#9CA3AF]">
+                  Krikbuzz Cup
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#F4F5F7]">
-                  <CountryFlag code="AUS" size="sm" />
-                  <span className="truncate">Australia</span>
-                </span>
-                <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#9CA3AF]">
-                  {cardAusScore}
-                </span>
+
+              <div className="mt-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#F4F5F7]">
+                    <CountryFlag code="IND" size="sm" />
+                    <span className="truncate">India</span>
+                  </span>
+                  <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#F4F5F7]">
+                    {cardIndScore}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#F4F5F7]">
+                    <CountryFlag code="AUS" size="sm" />
+                    <span className="truncate">Australia</span>
+                  </span>
+                  <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#9CA3AF]">
+                    {cardAusScore}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -330,35 +332,41 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
                 key={item.id}
                 type="button"
                 onClick={() => handleFixtureClick(item)}
-                className="min-w-[244px] shrink-0 snap-start rounded-xl border border-white/[0.08] bg-[#101218] p-3.5 text-left transition-all hover:border-white/20 cursor-pointer xl:min-w-0 xl:flex-1"
+                className="flex min-w-[244px] shrink-0 snap-start flex-col justify-between rounded-xl border border-white/[0.08] bg-[#101218] p-3.5 text-left transition-all hover:border-white/20 cursor-pointer xl:min-w-0 xl:flex-1"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-[4px] border border-white/[0.12] bg-[#171B24] px-2 py-0.5 font-mono text-[10px] font-bold text-[#9CA3AF] uppercase">
-                    {item.badge}
-                  </span>
-                  <span className="truncate font-mono text-[10.5px] text-[#9CA3AF]">
-                    {item.series}
-                  </span>
-                </div>
-
-                <div className="mt-3 space-y-2">
+                <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#F4F5F7]">
-                      <CountryFlag code={item.teamACode} size="sm" />
-                      <span className="truncate">{item.teamAName}</span>
+                    <span className="shrink-0 whitespace-nowrap rounded-[4px] border border-white/[0.12] bg-[#171B24] px-2 py-0.5 font-mono text-[10px] font-bold text-[#9CA3AF] uppercase">
+                      {item.badge}
                     </span>
-                    <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#E5E7EB]">
-                      {item.teamAScore ?? "--"}
+                    <span className="truncate font-mono text-[10.5px] text-[#9CA3AF]">
+                      {item.series}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#F4F5F7]">
-                      <CountryFlag code={item.teamBCode} size="sm" />
-                      <span className="truncate">{item.teamBName}</span>
-                    </span>
-                    <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#9CA3AF]">
-                      {item.teamBScore ?? "--"}
-                    </span>
+
+                  <div className="mt-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#F4F5F7]">
+                        <CountryFlag code={item.teamACode} size="sm" />
+                        <span className="truncate">{item.teamAName}</span>
+                      </span>
+                      {item.teamAScore && (
+                        <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#E5E7EB]">
+                          {item.teamAScore}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#F4F5F7]">
+                        <CountryFlag code={item.teamBCode} size="sm" />
+                        <span className="truncate">{item.teamBName}</span>
+                      </span>
+                      {item.teamBScore && (
+                        <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#9CA3AF]">
+                          {item.teamBScore}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 

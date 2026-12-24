@@ -4,11 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Lock, Trophy, X } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { pluralize, safeVibrate } from "@/lib/formatHelpers";
-import {
-  deriveInningsBattingStats,
-  deriveInningsBowlingStats,
-  deriveOverSummaries,
-} from "@/lib/scorecardStats";
+import { deriveOverSummaries } from "@/lib/scorecardStats";
 import { hasPredictedOver, useMatchStore } from "@/store/useMatchStore";
 import type { PredictionBucket } from "@/types/krikbuzz";
 
@@ -87,21 +83,6 @@ export function PredictLeaderboardPanel({
   const liveOverBalls = currentInningsBalls.filter((b) => b.over === currentOver);
   const liveOverRuns = liveOverBalls.reduce((sum, b) => sum + b.runs + b.extras, 0);
   const liveOverBucket = getBucketForRuns(liveOverRuns);
-  const liveOverPick = hasPredictedOver(predictionsByKey, displayInnings, currentOver);
-
-  const topLeaders = useMemo(() => {
-    const batters = deriveInningsBattingStats(
-      visibleBalls,
-      displayInnings,
-      displayedScorecard?.currentBatter ?? null,
-    );
-    const bowlers = deriveInningsBowlingStats(visibleBalls, displayInnings);
-    const topBatter =
-      [...batters].sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0] ?? null;
-    const bestBowler =
-      [...bowlers].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0] ?? null;
-    return { topBatter, bestBowler };
-  }, [visibleBalls, displayInnings, displayedScorecard?.currentBatter]);
 
   const overBreakdown = useMemo(
     () => deriveOverSummaries(visibleBalls, displayInnings, maxOvers),
@@ -255,16 +236,6 @@ export function PredictLeaderboardPanel({
   };
 
   const liveProgressPct = Math.min(100, (liveOverRuns / 15) * 100);
-  const ringRadius = 15;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringRatio = Math.max(0, Math.min(1, ballsLeftBeforeLock / 6));
-  const ringOffset = ringCircumference * (1 - ringRatio);
-  const ringColor =
-    ballsLeftBeforeLock <= 1
-      ? "#D91636"
-      : ballsLeftBeforeLock <= 3
-        ? "#FF9F1C"
-        : "#F5B700";
 
   const myPicksList = useMemo(() => {
     return Object.values(predictionsByKey)
@@ -323,21 +294,21 @@ export function PredictLeaderboardPanel({
         </div>
       )}
 
-      <div className="border-b border-white/[0.08] bg-[#0B0D12] px-4 py-3">
-        <div className="flex items-center justify-between gap-2">
+      <div className="border-b border-white/[0.08] bg-[#0B0D12] px-4 py-2.5">
+        <div className="flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-[#F5B700] animate-pulse" />
-            <span className="font-mono text-[10.5px] font-bold tracking-wider uppercase text-[#F4F5F7]">
-              Over {currentOver + 1} Live
+            <span className="font-semibold text-[#F4F5F7]">
+              Over {currentOver + 1} in progress
             </span>
           </div>
-          <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[#9CA3AF]">
+          <span className="font-mono text-[11px] font-semibold tabular-nums text-[#9CA3AF]">
             <strong className="text-[#F4F5F7]">{liveOverRuns}</strong>{" "}
-            {liveOverRuns === 1 ? "run" : "runs"} · {ballsLeftBeforeLock} left
+            {liveOverRuns === 1 ? "run" : "runs"} · {ballsLeftBeforeLock} balls left
           </span>
         </div>
 
-        <div className="relative mt-2 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+        <div className="relative mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
           <div
             className={`h-full transition-[width] duration-300 ${
               liveOverBucket === "11+"
@@ -348,170 +319,74 @@ export function PredictLeaderboardPanel({
             }`}
             style={{ width: `${Math.max(4, liveProgressPct)}%` }}
           />
-          <span
-            className="pointer-events-none absolute top-0 bottom-0 left-[33.3%] w-px bg-[#07080B]"
-            aria-hidden="true"
-          />
-          <span
-            className="pointer-events-none absolute top-0 bottom-0 left-[66.6%] w-px bg-[#07080B]"
-            aria-hidden="true"
-          />
-        </div>
-
-        <div className="mt-1.5 flex items-center justify-between font-mono text-[9.5px] font-semibold uppercase tracking-wider">
-          <span
-            className={
-              liveOverBucket === "0-5" ? "text-[#22D3EE]" : "text-[#9CA3AF]"
-            }
-          >
-            0–5
-          </span>
-          <span
-            className={
-              liveOverBucket === "6-10" ? "text-[#F5B700]" : "text-[#9CA3AF]"
-            }
-          >
-            6–10
-          </span>
-          <span
-            className={
-              liveOverBucket === "11+" ? "text-[#FF9F1C]" : "text-[#9CA3AF]"
-            }
-          >
-            11+
-          </span>
-          {liveOverPick && (
-            <span className="rounded bg-[#F5B700]/16 px-1.5 py-0.5 text-[#F5B700]">
-              Your Pick: {liveOverPick.bucket} ·{" "}
-              {liveOverPick.bucket === liveOverBucket ? "On Track" : "Live"}
-            </span>
-          )}
         </div>
       </div>
 
-      <div className="border-b border-white/[0.08] bg-[#101218] px-4 py-3">
-        <div className="mb-2.5 flex items-center justify-between gap-2">
+      <div className="border-b border-white/[0.08] bg-[#101218] px-4 py-2.5">
+        <div className="mb-2 flex items-center justify-between gap-2">
           <div>
-            <h3 className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#F5F7FA]">
-              Predict Over {targetOver + 1}
+            <h3 className="text-sm font-bold text-[#F5F7FA]">
+              Predict Over {targetOver + 1} Runs
             </h3>
-            <p className="mt-0.5 font-mono text-[10px] text-[#9AA7B8]">
-              INN {targetInnings} ·{" "}
-              {targetLocked
-                ? "OVER LOCKED"
-                : ballsLeftBeforeLock === 1
-                  ? "LOCKING!"
-                  : ballsLeftBeforeLock > 0
-                    ? `LOCKING IN ${pluralize(ballsLeftBeforeLock, "BALL").toUpperCase()}`
-                    : "OPEN"}
+            <p className="mt-0.5 text-[11.5px] text-[#9CA3AF]">
+              Guess the run range before the over begins.
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            {!targetLocked && ballsLeftBeforeLock > 0 && (
-              <div
-                role="img"
-                className={`relative inline-flex h-[38px] w-[38px] items-center justify-center ${
-                  ballsLeftBeforeLock === 1 ? "animate-pulse" : ""
-                }`}
-                aria-label={`${pluralize(ballsLeftBeforeLock, "ball")} left before lock`}
-              >
-                <svg viewBox="0 0 38 38" className="h-[38px] w-[38px] -rotate-90">
-                  <circle
-                    cx="19"
-                    cy="19"
-                    r={ringRadius}
-                    fill="none"
-                    stroke="rgba(255,255,255,0.1)"
-                    strokeWidth="2.8"
-                  />
-                  <circle
-                    cx="19"
-                    cy="19"
-                    r={ringRadius}
-                    fill="none"
-                    stroke={ringColor}
-                    strokeWidth="2.8"
-                    strokeLinecap="round"
-                    strokeDasharray={ringCircumference}
-                    strokeDashoffset={ringOffset}
-                    style={{
-                      transition: "stroke-dashoffset 280ms ease, stroke 200ms ease",
-                    }}
-                  />
-                </svg>
-                <span className="absolute font-mono text-[10px] font-bold tabular-nums text-[#F5F7FA]">
-                  {ballsLeftBeforeLock}b
-                </span>
-              </div>
-            )}
-
-            <span
-              className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase ${
-                targetLocked
-                  ? "border-[#D91636]/55 bg-[#D91636]/18 text-[#FCA5A5]"
-                  : "border-[#F5B700]/45 bg-[#F5B700]/14 text-[#F5B700]"
-              }`}
-            >
-              {targetLocked && <Lock className="h-3 w-3" />}
-              {targetLocked ? "Locked" : "Open"}
-            </span>
-          </div>
+          <span
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold ${
+              targetLocked
+                ? "border-white/[0.12] bg-[#171B24] text-[#9CA3AF]"
+                : "border-[#F5B700]/45 bg-[#F5B700]/12 text-[#F5B700]"
+            }`}
+          >
+            {targetLocked && <Lock className="h-3 w-3" />}
+            {targetLocked
+              ? "Locked"
+              : ballsLeftBeforeLock > 0
+                ? `${ballsLeftBeforeLock} balls left`
+                : "Open"}
+          </span>
         </div>
 
-        <div className="relative mb-2.5">
-          <div
-            className="slim-scroll grid grid-flow-col auto-cols-[minmax(54px,1fr)] gap-1.5 overflow-x-auto sm:grid-flow-row sm:grid-cols-5"
-            role="group"
-            aria-label="Select over"
-          >
-            {Array.from({ length: maxOvers }, (_, overIdx) => {
-              const locked = isOverLocked(activeInnings, overIdx);
-              const isSelected =
-                targetInnings === activeInnings && targetOver === overIdx;
-              const picked = hasPredictedOver(
-                predictionsByKey,
-                activeInnings,
-                overIdx,
-              );
-              return (
-                <button
-                  key={overIdx}
-                  type="button"
-                  onClick={() => {
-                    setSelectedTarget({ innings: activeInnings, over: overIdx });
-                    setFeedback(null);
-                  }}
-                  className={`flex flex-col items-center rounded-lg border py-1.5 text-[10.5px] transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
-                    isSelected
-                      ? "border-[#F5B700]/65 bg-[#171B24] text-[#F4F5F7]"
-                      : locked
-                        ? "border-white/[0.05] bg-[#07080B]/60 text-[#9CA3AF]"
-                        : "border-white/[0.08] bg-[#0B0D12] text-[#9CA3AF] hover:text-[#F4F5F7]"
-                  }`}
-                >
-                  <span className="font-mono font-bold tabular-nums">
-                    Ov {overIdx + 1}
-                  </span>
-                  <span
-                    className={`mt-0.5 text-[9.5px] ${
-                      picked ? "font-semibold text-[#F5B700]" : "text-[#9CA3AF]"
-                    }`}
-                  >
-                    {picked ? picked.bucket : locked ? "Lock" : "Open"}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div
-            className="pointer-events-none absolute top-0 right-0 bottom-0 w-5 bg-gradient-to-l from-[#101218] to-transparent sm:hidden"
-            aria-hidden="true"
-          />
+        <div className="mb-2 grid grid-cols-5 gap-1.5" role="group" aria-label="Select over">
+          {Array.from({ length: maxOvers }, (_, overIdx) => {
+            const locked = isOverLocked(activeInnings, overIdx);
+            const isSelected =
+              targetInnings === activeInnings && targetOver === overIdx;
+            const picked = hasPredictedOver(
+              predictionsByKey,
+              activeInnings,
+              overIdx,
+            );
+            return (
+              <button
+                key={overIdx}
+                type="button"
+                onClick={() => {
+                  setSelectedTarget({ innings: activeInnings, over: overIdx });
+                  setFeedback(null);
+                }}
+                className={`flex items-center justify-center gap-1 rounded-lg border py-1.5 font-mono text-[11px] font-semibold tabular-nums transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
+                  isSelected
+                    ? "border-[#F5B700] bg-[#171B24] text-[#F5B700]"
+                    : locked
+                      ? "border-white/[0.06] bg-[#0B0D12] text-[#9CA3AF]"
+                      : "border-white/[0.08] bg-[#0B0D12] text-[#E5E7EB] hover:border-white/20"
+                }`}
+              >
+                {locked && <Lock className="h-2.5 w-2.5 shrink-0 opacity-70" />}
+                <span>Ov {overIdx + 1}</span>
+                {picked && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#F5B700]" />
+                )}
+              </button>
+            );
+          })}
         </div>
 
         <div
-          className="mb-3 grid grid-cols-3 gap-2"
+          className="mb-2.5 grid grid-cols-3 gap-2"
           role="radiogroup"
           aria-label="Predicted runs bucket"
         >
@@ -674,69 +549,25 @@ export function PredictLeaderboardPanel({
             )}
           </div>
         ) : leaderboard.length === 0 ? (
-          <div className="flex flex-1 flex-col gap-2.5 px-4 py-2.5">
-            <div className="grid grid-cols-3 gap-2">
-              <div className="rounded-lg border border-[#F5B700]/30 bg-[#F5B700]/[0.08] p-2 text-center">
-                <div className="font-mono text-sm font-extrabold tabular-nums text-[#F5B700]">
-                  +10
-                </div>
-                <div className="mt-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#F4F5F7]">
-                  Exact
-                </div>
-              </div>
-              <div className="rounded-lg border border-[#FF9F1C]/30 bg-[#FF9F1C]/[0.08] p-2 text-center">
-                <div className="font-mono text-sm font-extrabold tabular-nums text-[#FF9F1C]">
-                  +3
-                </div>
-                <div className="mt-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#F4F5F7]">
-                  Adjacent
-                </div>
-              </div>
-              <div className="rounded-lg border border-white/[0.1] bg-[#07080B]/70 p-2 text-center">
-                <div className="font-mono text-sm font-extrabold tabular-nums text-[#9CA3AF]">
-                  0
-                </div>
-                <div className="mt-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#9CA3AF]">
-                  Miss
-                </div>
-              </div>
+          <div className="flex flex-1 flex-col justify-between gap-3 px-4 py-3">
+            <div className="rounded-xl border border-white/[0.06] bg-[#0B0D12] p-3 text-center">
+              <Trophy className="mx-auto h-5 w-5 text-[#F5B700]" />
+              <p className="mt-2 text-xs font-semibold text-[#F4F5F7]">
+                No scores settled yet
+              </p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-[#9CA3AF]">
+                Lock a prediction above before the over starts. Exact match
+                earns <strong className="text-[#F5B700]">+10 pts</strong>,
+                adjacent earns{" "}
+                <strong className="text-[#FF9F1C]">+3 pts</strong>.
+              </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-lg border border-white/[0.08] bg-[#07080B]/80 px-2.5 py-2">
-                <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-                  Top Batter
-                </div>
-                <div className="mt-0.5 truncate text-xs font-semibold text-[#F4F5F7]">
-                  {topLeaders.topBatter?.name ?? "—"}
-                </div>
-                <div className="font-mono text-[11px] font-bold tabular-nums text-[#F5B700]">
-                  {topLeaders.topBatter
-                    ? `${topLeaders.topBatter.runs} (${topLeaders.topBatter.balls})`
-                    : "Waiting"}
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-white/[0.08] bg-[#07080B]/80 px-2.5 py-2">
-                <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-                  Best Bowler
-                </div>
-                <div className="mt-0.5 truncate text-xs font-semibold text-[#F4F5F7]">
-                  {topLeaders.bestBowler?.name ?? "—"}
-                </div>
-                <div className="font-mono text-[11px] font-bold tabular-nums text-[#22D3EE]">
-                  {topLeaders.bestBowler
-                    ? `${topLeaders.bestBowler.wickets}/${topLeaders.bestBowler.runs} (${topLeaders.bestBowler.overs})`
-                    : "Waiting"}
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-white/[0.08] bg-[#07080B]/80 px-2.5 py-2">
-              <div className="mb-1.5 flex items-center justify-between font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-                <span>Innings {displayInnings} Over Breakdown</span>
-                <span>
-                  {overBreakdown.length}/{maxOvers} ov
+            <div>
+              <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-[#9CA3AF]">
+                <span>Innings {displayInnings} Over Runs</span>
+                <span className="font-mono text-[10.5px]">
+                  {overBreakdown.length}/{maxOvers} overs
                 </span>
               </div>
               <div className="grid grid-cols-5 gap-1.5">
@@ -747,30 +578,21 @@ export function PredictLeaderboardPanel({
                   return (
                     <div
                       key={overIdx}
-                      className={`rounded-md border px-1.5 py-1 text-center font-mono ${
+                      className={`rounded-lg px-1.5 py-2 text-center font-mono ${
                         summary
                           ? hasWicket
-                            ? "border-[#D91636]/55 bg-[#D91636]/18"
+                            ? "bg-[#D91636]/18 ring-1 ring-[#D91636]/40"
                             : isLiveOver
-                              ? "border-[#F5B700]/50 bg-[#F5B700]/12"
-                              : summary.runs >= 11
-                                ? "border-[#FF9F1C]/45 bg-[#FF9F1C]/10"
-                                : "border-white/[0.1] bg-[#171B24]"
-                          : "border-white/[0.06] bg-white/[0.02]"
+                              ? "bg-[#F5B700]/12 ring-1 ring-[#F5B700]/40"
+                              : "bg-[#171B24]"
+                          : "bg-white/[0.03]"
                       }`}
                     >
-                      <div className="text-[9px] text-[#9CA3AF]">
-                        OV {overIdx + 1}
+                      <div className="text-[9.5px] text-[#9CA3AF]">
+                        Ov {overIdx + 1}
                       </div>
                       <div className="mt-0.5 text-xs font-bold tabular-nums text-[#F4F5F7]">
                         {summary ? `${summary.runs}` : "—"}
-                      </div>
-                      <div
-                        className={`text-[9px] tabular-nums ${
-                          hasWicket ? "text-[#FCA5A5]" : "text-[#9CA3AF]"
-                        }`}
-                      >
-                        {summary ? `${summary.wickets}w` : ""}
                       </div>
                     </div>
                   );

@@ -43,7 +43,7 @@ export function LiveFeedPanel({
   const [filter, setFilter] = useState<FeedFilter>("ALL");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const view = useActiveMatchView();
-  const { balls, lastSeq, scorecard, teamA, teamB, inningsSummaries } = view;
+  const { balls, scorecard, teamA, teamB, inningsSummaries } = view;
   const connectionStatus = useMatchStore((state) => state.connectionStatus);
 
   useEffect(() => {
@@ -193,18 +193,12 @@ export function LiveFeedPanel({
           compactDesktop ? "min-h-0 flex-1" : ""
         }`}
       >
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101218] px-4 py-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 className="shrink-0 font-mono text-[11px] font-semibold tracking-wider uppercase text-[#F4F5F7]">
-              Ball-by-Ball Feed
-            </h2>
-            <span className="hidden font-mono text-[10px] tabular-nums text-[#9CA3AF] sm:inline">
-              {pluralize(filterCounts.fours, "four")} ·{" "}
-              {pluralize(filterCounts.sixes, "six", "sixes")}
-            </span>
-          </div>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101218] px-4 py-2">
+          <h2 className="shrink-0 text-xs font-bold tracking-wide text-[#F4F5F7]">
+            Ball-by-Ball
+          </h2>
 
-          <div className="relative flex min-w-0 items-center gap-2">
+          <div className="relative flex min-w-0 items-center gap-1.5">
             <div
               className="slim-scroll flex items-center gap-1 overflow-x-auto pr-3 sm:pr-0"
               role="group"
@@ -227,10 +221,10 @@ export function LiveFeedPanel({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setFilter(item.id)}
-                    className={`shrink-0 rounded-[4px] border px-2.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap transition cursor-pointer ${
+                    className={`shrink-0 rounded-md border px-2.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap transition cursor-pointer ${
                       active
                         ? "border-[#F5B700] bg-[#F5B700] text-[#07080B]"
-                        : "border-white/[0.1] bg-[#171B24] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                        : "border-white/[0.08] bg-[#171B24] text-[#9CA3AF] hover:text-[#F4F5F7]"
                     }`}
                   >
                     {item.label}
@@ -242,14 +236,6 @@ export function LiveFeedPanel({
               className="pointer-events-none absolute top-0 right-0 bottom-0 w-4 bg-gradient-to-l from-[#101218] to-transparent sm:hidden"
               aria-hidden="true"
             />
-
-            <div className="hidden shrink-0 items-center gap-2 text-[11px] text-[#9CA3AF] md:flex">
-              <span className="font-mono tabular-nums">SEQ #{lastSeq}</span>
-              <span className="text-white/20">·</span>
-              <span className="font-mono tabular-nums">
-                {pluralize(balls.length, "ball")}
-              </span>
-            </div>
           </div>
         </div>
 
@@ -305,19 +291,21 @@ export function LiveFeedPanel({
                 return (
                   <div key={group.key}>
                     <div
-                      className={`sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-y border-white/[0.08] px-3.5 py-1.5 font-mono text-[10.5px] font-semibold tracking-wider uppercase backdrop-blur-sm ${
+                      className={`sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-y border-white/[0.08] px-4 py-1.5 text-[11px] font-semibold backdrop-blur-sm ${
                         isBigOver
                           ? "border-l-2 border-l-[#F5B700] bg-[#1A160B]/95 text-[#F5B700]"
                           : "bg-[#101218]/95 text-[#9CA3AF]"
                       }`}
                     >
                       <span className="truncate">
-                        OVER {group.over + 1} · {group.bowlerLabel}
+                        Over {group.over + 1} · {group.bowlerLabel}
                       </span>
-                      <span className="shrink-0 tabular-nums text-[#F4F5F7]">
-                        {pluralize(group.runs, "RUN", "RUNS")} ·{" "}
-                        {pluralize(group.wickets, "WKT", "WKTS")} ·{" "}
-                        {getInningsTeam(group.innings)} {group.totalRunsAfter}/
+                      <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-[#F4F5F7]">
+                        {pluralize(group.runs, "run")}
+                        {group.wickets > 0
+                          ? ` · ${pluralize(group.wickets, "wkt")}`
+                          : ""}{" "}
+                        · {getInningsTeam(group.innings)} {group.totalRunsAfter}/
                         {group.totalWicketsAfter}
                       </span>
                     </div>
@@ -357,27 +345,15 @@ export function LiveFeedPanel({
                             </div>
 
                             <div className="min-w-0">
-                              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-xs font-medium text-[#9AA7B8]">
-                                  <span className="text-[#F5F7FA]">
-                                    {ball.bowler}
-                                  </span>{" "}
-                                  to{" "}
-                                  <span className="text-[#F5F7FA]">
-                                    {ball.batter}
-                                  </span>
-                                </p>
-                                <span className="text-xs text-[#9AA7B8]">
-                                  INN{" "}
-                                  <span className="font-mono tabular-nums">
-                                    {ball.innings}
-                                  </span>{" "}
-                                  ·{" "}
-                                  <span className="font-mono tabular-nums">
-                                    SEQ #{ball.seq}
-                                  </span>
+                              <p className="mb-0.5 text-xs font-medium text-[#9AA7B8]">
+                                <span className="text-[#F5F7FA]">
+                                  {ball.bowler}
+                                </span>{" "}
+                                to{" "}
+                                <span className="text-[#F5F7FA]">
+                                  {ball.batter}
                                 </span>
-                              </div>
+                              </p>
 
                               {ball.commentaryPending ? (
                                 <div

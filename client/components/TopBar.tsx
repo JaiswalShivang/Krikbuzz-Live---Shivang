@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   BellOff,
+  Compass,
   LogOut,
   Play,
   User as UserIcon,
@@ -11,13 +12,13 @@ import {
   VolumeX,
   WifiOff,
 } from "lucide-react";
-import { MatchSwitcher } from "@/components/MatchSwitcher";
+import { KrikbuzzLogoMark } from "@/components/KrikbuzzLogoMark";
 import { apiClient, ApiError } from "@/lib/apiClient";
-import { MATCH_ID } from "@/lib/config";
 import { useMatchStore } from "@/store/useMatchStore";
 
 interface TopBarProps {
   readonly onSimulateOffline: () => void;
+  readonly onOpenTour: () => void;
   readonly audioEnabled: boolean;
   readonly audioSpeaking: boolean;
   readonly audioLevels: readonly number[];
@@ -26,6 +27,7 @@ interface TopBarProps {
 
 export function TopBar({
   onSimulateOffline,
+  onOpenTour,
   audioEnabled,
   audioSpeaking,
   audioLevels,
@@ -35,6 +37,9 @@ export function TopBar({
   const [wicketFlash, setWicketFlash] = useState(false);
   const lastWicketSeqRef = useRef<number>(0);
 
+  const activeMatchId = useMatchStore((state) => state.activeMatchId);
+  const activeTab = useMatchStore((state) => state.activeTab);
+  const setActiveTab = useMatchStore((state) => state.setActiveTab);
   const lastSeq = useMatchStore((state) => state.displayedLastSeq);
   const rawBalls = useMatchStore((state) => state.balls);
   const scorecard = useMatchStore((state) => state.displayedScorecard);
@@ -61,26 +66,22 @@ export function TopBar({
     return () => clearTimeout(timer);
   }, [rawBalls, lastSeq]);
 
-  const battingTeam = (scorecard?.battingTeam ?? "IND").toUpperCase();
-  const topHairlineColor = wicketFlash
-    ? "#E11D48"
-    : battingTeam === "IND"
-      ? "#0066FF"
-      : "#F5B800";
+  const topHairlineColor = wicketFlash ? "#D91636" : "#F5B700";
+  const isHome = activeTab === "HOME";
 
   const statusColor =
     connectionStatus === "LIVE"
-      ? "text-[#00E599]"
+      ? "text-[#F4F5F7]"
       : connectionStatus === "RECONNECTING"
-        ? "text-amber-400"
-        : "text-rose-400";
+        ? "text-[#F5B700]"
+        : "text-[#FCA5A5]";
 
   const statusDot =
     connectionStatus === "LIVE"
-      ? "bg-[#00E599] animate-pulse"
+      ? "bg-[#D91636] animate-pulse"
       : connectionStatus === "RECONNECTING"
-        ? "bg-amber-400 animate-pulse"
-        : "bg-rose-400";
+        ? "bg-[#F5B700] animate-pulse"
+        : "bg-[#D91636]";
 
   const handleToggleAlerts = async () => {
     if (wicketAlertsEnabled) {
@@ -104,12 +105,12 @@ export function TopBar({
   };
 
   const handleAdminSim = async () => {
-    if (!token || simLoading) {
+    if (!token || simLoading || scorecard?.status === "COMPLETED") {
       return;
     }
     setSimLoading(true);
     try {
-      await apiClient.simulateNextBall(MATCH_ID, token);
+      await apiClient.simulateNextBall(activeMatchId, token);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         clearAuth();
@@ -123,77 +124,132 @@ export function TopBar({
   const userInitial = user?.name.trim().charAt(0).toUpperCase() ?? "";
 
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-white/[0.08] bg-[#060709]/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+    <header className="sticky top-0 z-30 w-full border-b border-white/[0.08] bg-[#07080B]/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div
         className="h-[2px] w-full transition-colors duration-300"
         style={{ backgroundColor: topHairlineColor }}
         aria-hidden="true"
       />
-      <div className="flex h-12 w-full items-center justify-between gap-2 px-3 sm:px-5">
-        <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
-          <div className="flex shrink-0 items-baseline gap-1 font-display text-lg font-extrabold tracking-tight sm:text-2xl">
-            <span className="text-[#F3F6FA]">KRIKBUZZ</span>
-            <span className="text-[#FF3B4E]">LIVE</span>
-          </div>
-
-          <MatchSwitcher />
+      <div className="flex h-12 w-full items-center justify-between gap-2 px-3 lg:h-14 lg:px-6">
+        <div className="flex h-full min-w-0 shrink items-center gap-3 lg:gap-5">
+          <button
+            type="button"
+            onClick={onOpenTour}
+            aria-label="Open broadcast tour"
+            title="Open broadcast tour"
+            className="flex shrink-0 items-center rounded-lg transition hover:opacity-90 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
+          >
+            <KrikbuzzLogoMark
+              badgeSize={28}
+              wordmarkSizeClass="text-[17px] lg:text-[20px]"
+            />
+          </button>
 
           <div
-            className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium md:inline-flex"
+            className="hidden h-full shrink-0 items-center gap-1 lg:flex"
+            role="group"
+            aria-label="Primary view"
+          >
+            <button
+              type="button"
+              onClick={() => setActiveTab("HOME")}
+              aria-pressed={isHome}
+              className={`relative flex h-14 items-center px-3 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
+                isHome ? "text-[#F4F5F7]" : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+              }`}
+            >
+              <span>Home</span>
+              {isHome && (
+                <span
+                  className="pointer-events-none absolute right-2 bottom-0 left-2 h-[2px] bg-[#F5B700] shadow-[0_0_10px_rgba(245,183,0,0.5)]"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("LIVE FEED")}
+              aria-pressed={!isHome}
+              className={`relative flex h-14 items-center px-3 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
+                !isHome ? "text-[#F4F5F7]" : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+              }`}
+            >
+              <span>Live</span>
+              {!isHome && (
+                <span
+                  className="pointer-events-none absolute right-2 bottom-0 left-2 h-[2px] bg-[#F5B700] shadow-[0_0_10px_rgba(245,183,0,0.5)]"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+          </div>
+
+          <div
+            className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-[#101218] px-3 py-1 font-mono text-[11px] text-[#9CA3AF] md:inline-flex"
             role="status"
             aria-live="polite"
             title={`SEQ #${lastSeq}`}
           >
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDot}`} />
-            <span className={`tracking-wide ${statusColor}`}>
-              {connectionStatus}
+            <span className={`font-semibold tracking-wide ${statusColor}`}>
+              {connectionStatus === "LIVE" && scorecard?.status === "COMPLETED"
+                ? "SYNCED"
+                : connectionStatus}
             </span>
             <span className="text-white/20">·</span>
-            <span className="font-mono text-[11px] tabular-nums text-slate-300">
+            <span className="tabular-nums text-[#F4F5F7]">
               {wsLatencyMs !== null ? `${wsLatencyMs}ms` : "--ms"}
             </span>
-            <span className="hidden text-white/20 lg:inline">·</span>
-            <span className="hidden font-mono text-[11px] tabular-nums text-slate-400 lg:inline">
+            <span className="hidden text-white/20 xl:inline">·</span>
+            <span className="hidden tabular-nums text-[#9CA3AF] xl:inline">
               SEQ #{lastSeq}
             </span>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+          <button
+            type="button"
+            onClick={onOpenTour}
+            aria-label="Showcase Tour"
+            title="Showcase Tour"
+            className="hidden h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#101218] px-3 text-xs font-medium text-[#E5E7EB] transition hover:border-white/20 hover:text-white cursor-pointer active:scale-[0.98] sm:inline-flex focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
+          >
+            <Compass className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
+            <span className="hidden whitespace-nowrap xl:inline">Tour</span>
+          </button>
+
           <button
             type="button"
             onClick={onToggleAudio}
             aria-pressed={audioEnabled}
             aria-label="Audio Commentary"
             title="Audio Commentary"
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] lg:h-8 lg:w-8 xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] lg:h-9 lg:w-auto lg:px-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
               audioEnabled
-                ? "border-[#00E599]/45 bg-[#00E599]/12 text-[#00E599] shadow-[0_0_16px_-6px_rgba(0,229,153,0.65)]"
-                : "border-white/[0.1] bg-[#0B0E14] text-zinc-300 hover:bg-white/[0.08] hover:text-white"
+                ? "border-[#22D3EE]/50 bg-[#22D3EE]/12 text-[#22D3EE]"
+                : "border-white/[0.08] bg-[#101218] text-[#E5E7EB] hover:border-white/20 hover:text-white"
             }`}
           >
             {audioEnabled ? (
               <Volume2 className="h-3.5 w-3.5 shrink-0" />
             ) : (
-              <VolumeX className="h-3.5 w-3.5 shrink-0" />
+              <VolumeX className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
             )}
-            <span className="hidden whitespace-nowrap xl:inline">
-              {audioEnabled ? "Audio Commentary" : "Audio"}
+            <span className="hidden whitespace-nowrap lg:inline">
+              {audioEnabled ? "ON AIR" : "Audio"}
             </span>
             {audioEnabled && (
-              <span className="hidden items-center gap-1.5 border-l border-[#00E599]/30 pl-2 text-[9px] font-bold tracking-wider uppercase text-[#00E599] xl:inline-flex">
-                <span className="flex h-3 items-end gap-[2px]" aria-hidden="true">
-                  {audioLevels.map((lvl, idx) => (
-                    <span
-                      key={idx}
-                      className="w-[1.5px] bg-[#00E599] transition-[height] duration-75"
-                      style={{
-                        height: `${Math.round(Math.max(2, (audioSpeaking ? lvl : 0.22) * 11))}px`,
-                      }}
-                    />
-                  ))}
-                </span>
-                <span>ON AIR</span>
+              <span className="hidden items-center gap-[2px] lg:inline-flex" aria-hidden="true">
+                {audioLevels.map((lvl, idx) => (
+                  <span
+                    key={idx}
+                    className="w-[1.5px] bg-[#22D3EE] transition-[height] duration-75"
+                    style={{
+                      height: `${Math.round(Math.max(2, (audioSpeaking ? lvl : 0.22) * 11))}px`,
+                    }}
+                  />
+                ))}
               </span>
             )}
           </button>
@@ -204,54 +260,54 @@ export function TopBar({
             aria-pressed={wicketAlertsEnabled}
             aria-label="Wicket Alerts"
             title="Wicket Alerts"
-            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] lg:h-9 lg:w-auto lg:px-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
               wicketAlertsEnabled
-                ? "border-[#00E599]/35 bg-[#00E599]/12 text-[#00E599]"
-                : "border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white"
+                ? "border-[#F5B700]/45 bg-[#F5B700]/12 text-[#F5B700]"
+                : "border-white/[0.08] bg-[#101218] text-[#E5E7EB] hover:border-white/20 hover:text-white"
             }`}
           >
             {wicketAlertsEnabled ? (
               <Bell className="h-3.5 w-3.5 shrink-0" />
             ) : (
-              <BellOff className="h-3.5 w-3.5 shrink-0" />
+              <BellOff className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
             )}
-            <span className="hidden whitespace-nowrap xl:inline">
-              Wicket Alerts
-            </span>
+            <span className="hidden whitespace-nowrap lg:inline">Alerts</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onSimulateOffline}
-            disabled={offlineCountdown > 0}
-            aria-label="Simulate 5s Offline"
-            title="Simulate 5s Offline"
-            className={`hidden h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed sm:inline-flex focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
-              offlineCountdown > 0
-                ? "border-rose-500/40 bg-rose-500/15 px-2.5 text-rose-300"
-                : "w-8 border-white/[0.08] bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white xl:w-auto xl:px-2.5"
-            }`}
-          >
-            <WifiOff className="h-3.5 w-3.5 shrink-0" />
-            {offlineCountdown > 0 ? (
-              <span className="font-mono text-[11px] tabular-nums">
-                {offlineCountdown}s
-              </span>
-            ) : (
-              <span className="hidden whitespace-nowrap xl:inline">
-                5s Offline
-              </span>
-            )}
-          </button>
+          {!isHome && (
+            <button
+              type="button"
+              onClick={onSimulateOffline}
+              disabled={offlineCountdown > 0}
+              aria-label="Simulate 5s Offline"
+              title="Simulate 5s Offline"
+              className={`hidden h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed sm:inline-flex focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
+                offlineCountdown > 0
+                  ? "border-[#D91636]/55 bg-[#D91636]/18 px-3 text-[#FCA5A5]"
+                  : "border-white/[0.08] bg-[#101218] px-3 text-[#E5E7EB] hover:border-white/20 hover:text-white"
+              }`}
+            >
+              <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
+              {offlineCountdown > 0 ? (
+                <span className="font-mono text-[11px] tabular-nums">
+                  {offlineCountdown}s
+                </span>
+              ) : (
+                <span className="hidden whitespace-nowrap xl:inline">
+                  5s Offline
+                </span>
+              )}
+            </button>
+          )}
 
-          {user?.role === "ADMIN" && (
+          {user?.role === "ADMIN" && scorecard?.status !== "COMPLETED" && (
             <button
               type="button"
               onClick={() => void handleAdminSim()}
               disabled={simLoading}
               aria-label="Admin Controls"
               title="Admin: Simulate next ball"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/12 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/22 disabled:opacity-50 cursor-pointer active:scale-[0.98] xl:w-auto xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50"
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#F5B700]/45 bg-[#F5B700]/14 px-2.5 text-xs font-semibold text-[#F5B700] transition hover:bg-[#F5B700]/24 disabled:opacity-50 cursor-pointer active:scale-[0.98] lg:px-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
             >
               <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
               <span className="hidden whitespace-nowrap xl:inline">
@@ -266,15 +322,15 @@ export function TopBar({
               onClick={clearAuth}
               aria-label="Account"
               title={`Account: ${user.name} (click to sign out)`}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.05] px-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.1] cursor-pointer active:scale-[0.98] xl:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#101218] px-2 text-xs font-medium text-[#F4F5F7] transition hover:border-white/20 cursor-pointer active:scale-[0.98] lg:h-9 lg:px-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
             >
-              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#00E599]/20 text-[10px] font-bold text-[#00E599]">
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F5B700] text-[10px] font-bold text-[#07080B]">
                 {userInitial}
               </span>
-              <span className="hidden max-w-[140px] truncate xl:inline">
+              <span className="hidden max-w-[120px] truncate lg:inline">
                 {user.name}
               </span>
-              <LogOut className="h-3 w-3 shrink-0 text-slate-400" />
+              <LogOut className="h-3 w-3 shrink-0 text-[#9CA3AF]" />
             </button>
           ) : (
             <button
@@ -282,12 +338,10 @@ export function TopBar({
               onClick={() => openAuthModal()}
               aria-label="Sign In"
               title="Sign In"
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.07] px-2 text-xs font-semibold text-[#F3F6FA] transition hover:bg-white/[0.12] cursor-pointer active:scale-[0.98] sm:px-2.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#F5B700] px-3 text-xs font-bold text-[#07080B] transition hover:bg-[#FFC928] cursor-pointer active:scale-[0.98] lg:h-9 lg:px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B700]/60"
             >
-              <UserIcon className="h-3.5 w-3.5 shrink-0 text-slate-300" />
-              <span className="hidden whitespace-nowrap sm:inline">
-                Sign In
-              </span>
+              <UserIcon className="h-3.5 w-3.5 shrink-0 sm:hidden lg:block" />
+              <span className="whitespace-nowrap">Sign In</span>
             </button>
           )}
         </div>

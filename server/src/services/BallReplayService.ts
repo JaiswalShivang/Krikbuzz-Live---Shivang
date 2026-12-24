@@ -31,16 +31,22 @@ export class BallReplayService {
 
     try {
       const cached = await this.ballCache.getBallsSince(matchId, sinceSeq);
+      const cycleStartSeq = cached.cycleStartSeq ?? 1;
+      const seqRolledBack =
+        cached.maxSeq !== null && cached.maxSeq > 0 && sinceSeq > cached.maxSeq;
+      const cycleAdvancedPastClient =
+        sinceSeq > 0 && sinceSeq < cycleStartSeq;
       const rolledOver =
-        allowsLoopReset &&
-        cached.maxSeq !== null &&
-        cached.maxSeq > 0 &&
-        sinceSeq > cached.maxSeq;
+        allowsLoopReset && (seqRolledBack || cycleAdvancedPastClient);
 
       if (rolledOver) {
-        if (cached.minSeq !== null && cached.minSeq <= 1) {
+        if (cached.minSeq !== null && cached.minSeq <= cycleStartSeq) {
           this.metrics?.incRedisReplayHit();
-          const fresh = await this.ballCache.getBallsSince(matchId, 0);
+          const replayFloor = seqRolledBack ? 0 : sinceSeq;
+          const fresh = await this.ballCache.getBallsSince(
+            matchId,
+            replayFloor,
+          );
           const scorecard =
             (await this.ballCache.getLatestScorecard(matchId)) ??
             (await this.computeScorecardFromDb(matchId));
@@ -53,7 +59,9 @@ export class BallReplayService {
         }
       } else {
         const cacheCoversRange =
-          cached.minSeq !== null && cached.minSeq <= sinceSeq + 1;
+          cached.minSeq !== null &&
+          (cached.minSeq <= sinceSeq + 1 ||
+            (sinceSeq === 0 && cached.minSeq <= cycleStartSeq));
 
         if (cacheCoversRange) {
           this.metrics?.incRedisReplayHit();
@@ -93,10 +101,15 @@ export class BallReplayService {
 
     const allBalls = await this.matches.getBallsByMatch(matchId);
     const maxDbSeq = allBalls.at(-1)?.seq ?? 0;
-    const didReset = allowsLoopReset && maxDbSeq > 0 && sinceSeq > maxDbSeq;
-    const missedBalls = didReset
-      ? allBalls
-      : allBalls.filter((ball) => ball.seq > sinceSeq);
+    const matchCycleStart = match.cycleStartSeq ?? 1;
+    const seqRolledBack = maxDbSeq > 0 && sinceSeq > maxDbSeq;
+    const didReset =
+      allowsLoopReset &&
+      (seqRolledBack || (sinceSeq > 0 && sinceSeq < matchCycleStart));
+    const missedBalls =
+      didReset && seqRolledBack
+        ? allBalls
+        : allBalls.filter((ball) => ball.seq > sinceSeq);
     const scorecard = this.calculator.calculate(match, allBalls);
     this.metrics?.incPostgresReplayFallback();
 

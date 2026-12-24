@@ -111,7 +111,10 @@ export class PrismaMatchRepository implements IMatchRepository {
             orderBy: { seq: "asc" },
           });
 
-          const lastSeq = existingBalls.at(-1)?.seq ?? 0;
+          const lastSeq = Math.max(
+            match.lastSeq ?? 0,
+            existingBalls.at(-1)?.seq ?? 0,
+          );
           const plan = buildNextBall(match, existingBalls, lastSeq + 1);
 
           let baseBalls = existingBalls;
@@ -129,7 +132,7 @@ export class PrismaMatchRepository implements IMatchRepository {
             wasReset = true;
           }
 
-          const seq = wasReset ? 1 : plan.ball.seq;
+          const seq = plan.ball.seq;
           const createdBall = await tx.ball.create({
             data: {
               ...plan.ball,
@@ -142,6 +145,8 @@ export class PrismaMatchRepository implements IMatchRepository {
             data: {
               currentInnings: plan.nextInnings,
               status: plan.nextStatus,
+              lastSeq: seq,
+              ...(wasReset ? { cycleStartSeq: seq } : {}),
             },
           });
 

@@ -3,6 +3,7 @@ import type {
   CreateBallInput,
   MatchRecord,
   MatchStatusType,
+  SimulatedDeliveryOverride,
 } from "../core/types/domain.js";
 import type { ScorecardCalculator } from "./ScorecardCalculator.js";
 
@@ -114,6 +115,7 @@ export class BallGenerator {
     match: MatchRecord,
     existingBalls: readonly BallRecord[],
     nextSeq: number,
+    override?: SimulatedDeliveryOverride,
   ): NextBallPlan {
     const first = this.calculator.calculateInnings(
       1,
@@ -140,10 +142,11 @@ export class BallGenerator {
       const freshBall = this.buildDelivery(
         match,
         [],
-        1,
+        nextSeq,
         1,
         match.teamA,
         match.teamB,
+        override,
       );
       return {
         ball: freshBall,
@@ -165,6 +168,7 @@ export class BallGenerator {
       innings,
       battingTeam,
       bowlingTeam,
+      override,
     );
 
     const projectedBalls = [
@@ -217,13 +221,26 @@ export class BallGenerator {
     innings: number,
     battingTeam: string,
     bowlingTeam: string,
+    override?: SimulatedDeliveryOverride,
   ): CreateBallInput {
     const legalBalls = inningsBalls.filter((b) => b.isLegal).length;
     const wickets = inningsBalls.filter((b) => b.isWicket).length;
     const over = Math.floor(legalBalls / BALLS_PER_OVER);
-    const batter = this.pickBatter(battingTeam, inningsBalls);
-    const bowler = this.pickBowler(bowlingTeam, over);
-    const outcome = this.pickOutcome(batter, bowler, wickets);
+    const batter = override?.batter ?? this.pickBatter(battingTeam, inningsBalls);
+    const bowler = override?.bowler ?? this.pickBowler(bowlingTeam, over);
+    const hasExplicitOutcome =
+      override !== undefined &&
+      (override.runs !== undefined ||
+        override.extras !== undefined ||
+        override.isLegal !== undefined ||
+        override.isWide !== undefined ||
+        override.isNoBall !== undefined ||
+        override.extraType !== undefined ||
+        override.isWicket !== undefined ||
+        override.wicketType !== undefined);
+    const outcome = hasExplicitOutcome
+      ? this.buildExplicitOutcome(batter, bowler, wickets, override)
+      : this.pickOutcome(batter, bowler, wickets);
     const ballInOver = outcome.isLegal
       ? (legalBalls % BALLS_PER_OVER) + 1
       : legalBalls % BALLS_PER_OVER;
@@ -242,7 +259,58 @@ export class BallGenerator {
       wicketType: outcome.wicketType,
       batter,
       bowler,
-      commentary: outcome.commentary,
+      commentary:
+        override?.commentary !== undefined
+          ? override.commentary
+          : outcome.commentary,
+    };
+  }
+
+  private buildExplicitOutcome(
+    batter: string,
+    bowler: string,
+    wickets: number,
+    override: SimulatedDeliveryOverride,
+  ): DeliveryOutcome {
+    const resolvedExtraType =
+      override.extraType !== undefined
+        ? override.extraType
+        : override.isWide
+          ? "WD"
+          : override.isNoBall
+            ? "NB"
+            : null;
+    const isLegal = override.isLegal ?? resolvedExtraType === null;
+    const extras = override.extras ?? (resolvedExtraType !== null ? 1 : 0);
+    const isWicket = Boolean(override.isWicket) && wickets < MAX_WICKETS;
+    const wicketType = isWicket ? (override.wicketType ?? "BOWLED") : null;
+    const runs = override.runs ?? 0;
+
+    let commentary: string;
+    if (isWicket) {
+      commentary = `WICKET! ${batter} dismissed (${wicketType}) by ${bowler}.`;
+    } else if (resolvedExtraType === "WD") {
+      commentary = `Wide ball from ${bowler}, ${extras} extra added.`;
+    } else if (resolvedExtraType === "NB") {
+      commentary = `No ball from ${bowler}! ${runs} off the bat plus ${extras} extra.`;
+    } else if (runs === 6) {
+      commentary = `SIX! ${batter} launches ${bowler} high over long-on!`;
+    } else if (runs === 4) {
+      commentary = `FOUR! ${batter} creams ${bowler} through the covers.`;
+    } else if (runs === 0) {
+      commentary = `Dot ball. Tight line from ${bowler} to ${batter}.`;
+    } else {
+      commentary = `${batter} scores ${runs} off ${bowler}.`;
+    }
+
+    return {
+      isLegal,
+      runs,
+      extras,
+      extraType: resolvedExtraType,
+      isWicket,
+      wicketType,
+      commentary,
     };
   }
 

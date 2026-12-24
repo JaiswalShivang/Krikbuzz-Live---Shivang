@@ -43,6 +43,8 @@ model Match {
   status           MatchStatus      @default(UPCOMING)
   currentInnings   Int              @default(1)
   totalOvers       Int              @default(5)
+  lastSeq          Int              @default(0)
+  cycleStartSeq    Int              @default(1)
   balls            Ball[]
   predictions      Prediction[]
   chatMessages     ChatMessage[]

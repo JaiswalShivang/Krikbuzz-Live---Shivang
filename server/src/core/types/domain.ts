@@ -29,6 +29,22 @@ export interface MatchRecord {
   readonly status: MatchStatusType;
   readonly currentInnings: number;
   readonly totalOvers: number;
+  readonly lastSeq?: number;
+  readonly cycleStartSeq?: number;
+}
+
+export interface SimulatedDeliveryOverride {
+  readonly runs?: number;
+  readonly extras?: number;
+  readonly isLegal?: boolean;
+  readonly isWide?: boolean;
+  readonly isNoBall?: boolean;
+  readonly extraType?: "WD" | "NB" | null;
+  readonly isWicket?: boolean;
+  readonly wicketType?: string | null;
+  readonly batter?: string;
+  readonly bowler?: string;
+  readonly commentary?: string | null;
 }
 
 export interface BallRecord {

@@ -7,6 +7,7 @@ import type {
   BallPersistedEvent,
   BallRecord,
   MatchScorecard,
+  SimulatedDeliveryOverride,
 } from "../core/types/domain.js";
 import type { BallGenerator } from "./BallGenerator.js";
 import type { ScorecardCalculator } from "./ScorecardCalculator.js";
@@ -29,20 +30,24 @@ export class MatchSimulationService {
     private readonly observers: readonly IBallLifecycleObserver[] = [],
   ) {}
 
-  async simulateNextBall(matchId: string): Promise<SimulatedBallResult> {
+  async simulateNextBall(
+    matchId: string,
+    override?: SimulatedDeliveryOverride,
+  ): Promise<SimulatedBallResult> {
     const allowAutoReset = matchId === "demo" || matchId === "eng-vs-sa";
 
     const result = await this.matches.persistNextBall(
       matchId,
       allowAutoReset,
       (match, existingBalls, nextSeq) =>
-        this.generator.planNextBall(match, existingBalls, nextSeq),
+        this.generator.planNextBall(match, existingBalls, nextSeq, override),
     );
 
     const channel = `match:${matchId}`;
 
     if (result.wasReset) {
       await this.ballCache.clearMatch(matchId);
+      await this.ballCache.setCycleStartSeq(matchId, result.ball.seq);
       const resetEvent = JSON.stringify({
         type: "match_reset",
         matchId,
@@ -52,7 +57,12 @@ export class MatchSimulationService {
         payload: { matchId },
       });
       await this.pubSub.publish(channel, resetEvent);
-      this.logger.info("match reset for new loop", { matchId });
+      this.logger.info("match reset for new loop", {
+        matchId,
+        cycleStartSeq: result.ball.seq,
+      });
+    } else if (result.ball.seq === 1) {
+      await this.ballCache.setCycleStartSeq(matchId, 1);
     }
 
     await this.ballCache.appendBall(matchId, result.ball);

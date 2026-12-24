@@ -71,8 +71,13 @@ export class GeminiLlmProvider implements ILlmProvider {
       }
 
       const data = (await response.json()) as GeminiResponse;
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-      return text && text.length > 0 ? text : null;
+      const parts = data.candidates?.[0]?.content?.parts ?? [];
+      const text = parts
+        .filter((part) => !(part as { thought?: boolean }).thought)
+        .map((part) => part.text ?? "")
+        .join("")
+        .trim();
+      return text.length > 0 ? text : null;
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
       this.logger.warn("gemini request error", { error: message });

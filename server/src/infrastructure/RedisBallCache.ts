@@ -71,11 +71,13 @@ export class RedisBallCache implements IBallCache {
     pipeline.zrangebyscore(key, `(${sinceSeq}`, "+inf");
     pipeline.zrange(key, 0, 0, "WITHSCORES");
     pipeline.zrange(key, -1, -1, "WITHSCORES");
+    pipeline.get(this.cycleStartKey(matchId));
     const results = await pipeline.exec();
 
     const rangeEntries = (results?.[0]?.[1] as string[] | undefined) ?? [];
     const minWithScore = (results?.[1]?.[1] as string[] | undefined) ?? [];
     const maxWithScore = (results?.[2]?.[1] as string[] | undefined) ?? [];
+    const rawCycleStart = results?.[3]?.[1] as string | null | undefined;
 
     const minSeq =
       minWithScore.length >= 2 && minWithScore[1] !== undefined
@@ -85,11 +87,19 @@ export class RedisBallCache implements IBallCache {
       maxWithScore.length >= 2 && maxWithScore[1] !== undefined
         ? Number(maxWithScore[1])
         : null;
+    const parsedCycleStart =
+      typeof rawCycleStart === "string" && /^\d+$/.test(rawCycleStart)
+        ? Number.parseInt(rawCycleStart, 10)
+        : null;
 
     return {
       balls: rangeEntries.map(deserializeBall),
       minSeq: minSeq !== null && Number.isFinite(minSeq) ? minSeq : null,
       maxSeq: maxSeq !== null && Number.isFinite(maxSeq) ? maxSeq : null,
+      cycleStartSeq:
+        parsedCycleStart !== null && Number.isFinite(parsedCycleStart)
+          ? parsedCycleStart
+          : null,
     };
   }
 
@@ -108,8 +118,19 @@ export class RedisBallCache implements IBallCache {
     return JSON.parse(raw) as MatchScorecard;
   }
 
+  async setCycleStartSeq(matchId: string, cycleStartSeq: number): Promise<void> {
+    await this.client.set(
+      this.cycleStartKey(matchId),
+      String(Math.max(1, cycleStartSeq)),
+    );
+  }
+
   async clearMatch(matchId: string): Promise<void> {
-    await this.client.del(this.ballsKey(matchId), this.scorecardKey(matchId));
+    await this.client.del(
+      this.ballsKey(matchId),
+      this.scorecardKey(matchId),
+      this.cycleStartKey(matchId),
+    );
   }
 
   async disconnect(): Promise<void> {
@@ -127,5 +148,9 @@ export class RedisBallCache implements IBallCache {
 
   private scorecardKey(matchId: string): string {
     return `match:${matchId}:scorecard`;
+  }
+
+  private cycleStartKey(matchId: string): string {
+    return `match:${matchId}:cycle_start`;
   }
 }

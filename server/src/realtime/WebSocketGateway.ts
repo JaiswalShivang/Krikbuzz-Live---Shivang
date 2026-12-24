@@ -567,21 +567,19 @@ export class WebSocketGateway implements IRealtimeGateway {
           : null;
 
       const rawSince = url.searchParams.get("since");
-      if (rawSince === null || rawSince === "") {
+      if (rawSince === null || rawSince.trim() === "") {
         return { matchId, sinceSeq: 0, error: null };
       }
 
-      if (!/^\d+$/.test(rawSince)) {
-        return {
-          matchId,
-          sinceSeq: 0,
-          error: "Query parameter 'since' must be a non-negative integer",
-        };
+      const trimmedSince = rawSince.trim();
+      if (!/^\d+$/.test(trimmedSince)) {
+        return { matchId, sinceSeq: 0, error: null };
       }
 
+      const parsedSince = Number.parseInt(trimmedSince, 10);
       return {
         matchId,
-        sinceSeq: Number.parseInt(rawSince, 10),
+        sinceSeq: Number.isSafeInteger(parsedSince) && parsedSince >= 0 ? parsedSince : 0,
         error: null,
       };
     } catch {

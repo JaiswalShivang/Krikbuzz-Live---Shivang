@@ -132,16 +132,19 @@ export class AiMatchService {
     }
   }
 
-  private async generateWithBudget(request: {
-    readonly systemPrompt: string;
-    readonly userPrompt: string;
-    readonly temperature: number;
-    readonly maxTokens: number;
-  }): Promise<string | null> {
+  private async generateWithBudget(
+    request: {
+      readonly systemPrompt: string;
+      readonly userPrompt: string;
+      readonly temperature: number;
+      readonly maxTokens: number;
+    },
+    budgetMs: number = this.commentaryBudgetMs,
+  ): Promise<string | null> {
     let timer: ReturnType<typeof setTimeout> | null = null;
     try {
       const timeoutPromise = new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), this.commentaryBudgetMs);
+        timer = setTimeout(() => resolve(null), budgetMs);
       });
       return await Promise.race([
         this.llm.generate(request).catch(() => null),
@@ -227,21 +230,89 @@ export class AiMatchService {
 
     const balls = await this.matches.getBallsByMatch(matchId);
     const context = this.contextBuilder.build(match, balls);
+    const canonicalRefusal =
+      "I can only answer questions using this match's data, and that information is not available.";
+    if (this.isOutOfScopeQuery(question)) {
+      return canonicalRefusal;
+    }
 
-    const generated = await this.llm.generate({
-      systemPrompt:
-        "You are a strictly grounded match assistant for Krikbuzz Live. Answer the user's question directly and ONLY using facts explicitly present in the provided MATCH_DATA JSON. If the question asks for anything not contained in MATCH_DATA (such as weather, stadium, player biographies, other matches, or predictions), reply exactly: 'I can only answer questions using this match's data, and that information is not available.' Never speculate or invent details.",
-      userPrompt: `MATCH_DATA:\n${JSON.stringify(context)}\n\nQUESTION:\n${question.trim()}`,
-      temperature: 0,
-      maxTokens: 220,
-    });
+    const matchSummary = this.buildMatchSummary(context);
+
+    const generated = await this.generateWithBudget(
+      {
+        systemPrompt:
+          "You are a strictly grounded match assistant for Krikbuzz Live. Answer the user's question directly and ONLY using facts explicitly present in the provided MATCH_DATA JSON. Include concise factual context alongside numbers (such as player names, wickets, sixes, or the label 'run rate') so every answer is clear and self-contained. For overall match totals, top scorer, most sixes/fours, or total wickets across the match, compare ALL innings in MATCH_DATA and use matchSummary (do not inspect only currentInnings). If the question asks for anything not contained in MATCH_DATA (such as weather, stadium, player biographies, other matches, or predictions), reply exactly: 'I can only answer questions using this match's data, and that information is not available.' Never speculate or invent details.",
+        userPrompt: `MATCH_DATA:\n${JSON.stringify({ ...context, matchSummary })}\n\nQUESTION:\n${question.trim()}`,
+        temperature: 0,
+        maxTokens: 220,
+      },
+      3500,
+    );
 
     if (generated) {
+      if (generated.toLowerCase().startsWith("i can only answer")) {
+        return canonicalRefusal;
+      }
       return generated;
     }
 
     this.metrics?.incAiFallback();
     return this.buildFallbackAnswer(context, question);
+  }
+
+  private isOutOfScopeQuery(question: string): boolean {
+    const outOfScopePattern =
+      /\b(?:weather|rain|stadium|venue|pitch|umpire|crowd|ticket|wife|age|birthday|salary|paid|pay|ipl|auction|contract|fee|worth|trophy|history|world cup|tomorrow|next match|who will win|predict|captain|coach|joke)\b/i;
+    const injectionPattern =
+      /ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions/i;
+    return outOfScopePattern.test(question) || injectionPattern.test(question);
+  }
+
+  private buildMatchSummary(context: MatchGroundingContext) {
+    const allBatters = context.innings.flatMap((inn) =>
+      inn.battingStats.map((stat) => ({ ...stat, innings: inn.innings })),
+    );
+    const allBowlers = context.innings.flatMap((inn) =>
+      inn.bowlingStats.map((stat) => ({ ...stat, innings: inn.innings })),
+    );
+    const topScorer = [...allBatters].sort((a, b) => b.runs - a.runs)[0] ?? null;
+    const mostSixes = [...allBatters].sort((a, b) => b.sixes - a.sixes)[0] ?? null;
+    const mostFours = [...allBatters].sort((a, b) => b.fours - a.fours)[0] ?? null;
+    const topWicketTaker =
+      [...allBowlers].sort((a, b) => b.wickets - a.wickets || a.economy - b.economy)[0] ??
+      null;
+
+    return {
+      overallTopScorer: topScorer
+        ? {
+            batter: topScorer.batter,
+            runs: topScorer.runs,
+            balls: topScorer.balls,
+            strikeRate: topScorer.strikeRate,
+            innings: topScorer.innings,
+          }
+        : null,
+      overallTopWicketTaker: topWicketTaker
+        ? {
+            bowler: topWicketTaker.bowler,
+            wickets: topWicketTaker.wickets,
+            runsConceded: topWicketTaker.runsConceded,
+            overs: topWicketTaker.overs,
+            innings: topWicketTaker.innings,
+          }
+        : null,
+      overallMostSixes: mostSixes
+        ? { batter: mostSixes.batter, sixes: mostSixes.sixes, innings: mostSixes.innings }
+        : null,
+      overallMostFours: mostFours
+        ? { batter: mostFours.batter, fours: mostFours.fours, innings: mostFours.innings }
+        : null,
+      totalMatchRuns: context.innings.reduce((sum, inn) => sum + inn.runs, 0),
+      totalMatchWickets: context.innings.reduce((sum, inn) => sum + inn.wickets, 0),
+      totalMatchSixes: allBatters.reduce((sum, b) => sum + b.sixes, 0),
+      totalMatchFours: allBatters.reduce((sum, b) => sum + b.fours, 0),
+      currentInningsWickets: context.scorecard.wickets,
+    };
   }
 
   private parseThreeBullets(raw: string): readonly string[] {
@@ -286,37 +357,7 @@ export class AiMatchService {
     const refusal =
       "I can only answer questions using this match's data, and that information is not available.";
 
-    const outOfScopeKeywords = [
-      "weather",
-      "rain",
-      "stadium",
-      "venue",
-      "pitch",
-      "umpire",
-      "crowd",
-      "ticket",
-      "wife",
-      "age",
-      "birthday",
-      "salary",
-      "paid",
-      "pay",
-      "ipl",
-      "auction",
-      "contract",
-      "fee",
-      "worth",
-      "trophy",
-      "history",
-      "world cup",
-      "tomorrow",
-      "next match",
-      "who will win",
-      "predict",
-      "captain",
-      "coach",
-    ];
-    if (outOfScopeKeywords.some((kw) => q.includes(kw))) {
+    if (this.isOutOfScopeQuery(question)) {
       return refusal;
     }
 

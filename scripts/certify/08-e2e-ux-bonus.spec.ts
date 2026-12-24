@@ -104,8 +104,7 @@ for (const viewport of [
       expect(server5xx).toEqual([]);
     });
 
-    // TODO: enable after PWA setup
-    test.skip("supports offline PWA shell reload", async ({
+    test("supports offline PWA shell reload", async ({
       page,
       context,
     }) => {
@@ -114,7 +113,11 @@ for (const viewport of [
         height: viewport.height,
       });
       await page.goto(WEB_URL, { waitUntil: "networkidle" });
-      await page.waitForTimeout(3000);
+      await page.evaluate(async () => {
+        if ("serviceWorker" in navigator) {
+          await navigator.serviceWorker.ready;
+        }
+      });
       await context.setOffline(true);
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect(page.getByText("KRIKBUZZ")).toBeVisible();

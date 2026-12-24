@@ -5,6 +5,7 @@ import {
   Bell,
   BellOff,
   Compass,
+  Download,
   LogOut,
   Play,
   User as UserIcon,
@@ -12,7 +13,9 @@ import {
   VolumeX,
   WifiOff,
 } from "lucide-react";
+import { IosInstallSheet } from "@/components/IosInstallSheet";
 import { KrikbuzzLogoMark } from "@/components/KrikbuzzLogoMark";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { useMatchStore } from "@/store/useMatchStore";
 
@@ -36,6 +39,8 @@ export function TopBar({
   const [simLoading, setSimLoading] = useState(false);
   const [wicketFlash, setWicketFlash] = useState(false);
   const lastWicketSeqRef = useRef<number>(0);
+  const { canShowInstall, iosSheetOpen, triggerInstall, closeIosSheet } =
+    usePwaInstall();
 
   const activeMatchId = useMatchStore((state) => state.activeMatchId);
   const activeTab = useMatchStore((state) => state.activeTab);
@@ -208,6 +213,19 @@ export function TopBar({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">
+          {canShowInstall && (
+            <button
+              type="button"
+              onClick={() => void triggerInstall()}
+              aria-label="Install App"
+              title="Install App"
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg border border-[#22D3EE]/45 bg-[#22D3EE]/12 px-2 text-[11px] font-semibold text-[#22D3EE] transition hover:bg-[#22D3EE]/20 cursor-pointer active:scale-[0.98] lg:hidden focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE]/60"
+            >
+              <Download className="h-3.5 w-3.5 shrink-0" />
+              <span className="whitespace-nowrap">Install</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onOpenTour}
@@ -346,6 +364,7 @@ export function TopBar({
           )}
         </div>
       </div>
+      <IosInstallSheet open={iosSheetOpen} onClose={closeIosSheet} />
     </header>
   );
 }

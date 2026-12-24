@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
   Bell,
   BellOff,
   Compass,
@@ -139,14 +140,15 @@ export function TopBar({
         <div className="flex h-full min-w-0 shrink items-center gap-3 lg:gap-5">
           <button
             type="button"
-            onClick={onOpenTour}
-            aria-label="Open broadcast tour"
-            title="Open broadcast tour"
+            onClick={() => (isHome ? onOpenTour() : setActiveTab("HOME"))}
+            aria-label={isHome ? "Open broadcast tour" : "Return to Home"}
+            title={isHome ? "Open broadcast tour" : "Return to Home"}
             className="flex shrink-0 items-center rounded-lg transition hover:opacity-90 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
           >
             <KrikbuzzLogoMark
               badgeSize={28}
               wordmarkSizeClass="text-[17px] lg:text-[20px]"
+              showLiveBadge={false}
             />
           </button>
 
@@ -155,61 +157,49 @@ export function TopBar({
             role="group"
             aria-label="Primary view"
           >
-            <button
-              type="button"
-              onClick={() => setActiveTab("HOME")}
-              aria-pressed={isHome}
-              className={`relative flex h-14 items-center px-3 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
-                isHome ? "text-[#F4F5F7]" : "text-[#9CA3AF] hover:text-[#F4F5F7]"
-              }`}
-            >
-              <span>Home</span>
-              {isHome && (
+            {isHome ? (
+              <span className="relative flex h-14 items-center px-3 text-sm font-medium text-[#F4F5F7]">
+                <span>Home</span>
                 <span
                   className="pointer-events-none absolute right-2 bottom-0 left-2 h-[2px] bg-[#F5B700] shadow-[0_0_10px_rgba(245,183,0,0.5)]"
                   aria-hidden="true"
                 />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("LIVE FEED")}
-              aria-pressed={!isHome}
-              className={`relative flex h-14 items-center px-3 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
-                !isHome ? "text-[#F4F5F7]" : "text-[#9CA3AF] hover:text-[#F4F5F7]"
-              }`}
-            >
-              <span>Live</span>
-              {!isHome && (
-                <span
-                  className="pointer-events-none absolute right-2 bottom-0 left-2 h-[2px] bg-[#F5B700] shadow-[0_0_10px_rgba(245,183,0,0.5)]"
-                  aria-hidden="true"
-                />
-              )}
-            </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setActiveTab("HOME")}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#101218] px-3 text-xs font-semibold text-[#E5E7EB] transition hover:border-white/20 hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
+                <span>Home</span>
+              </button>
+            )}
           </div>
 
-          <div
-            className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-[#101218] px-3 py-1 font-mono text-[11px] text-[#9CA3AF] md:inline-flex"
-            role="status"
-            aria-live="polite"
-            title={`SEQ #${lastSeq}`}
-          >
-            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDot}`} />
-            <span className={`font-semibold tracking-wide ${statusColor}`}>
-              {connectionStatus === "LIVE" && scorecard?.status === "COMPLETED"
-                ? "SYNCED"
-                : connectionStatus}
-            </span>
-            <span className="text-white/20">·</span>
-            <span className="tabular-nums text-[#F4F5F7]">
-              {wsLatencyMs !== null ? `${wsLatencyMs}ms` : "--ms"}
-            </span>
-            <span className="hidden text-white/20 xl:inline">·</span>
-            <span className="hidden tabular-nums text-[#9CA3AF] xl:inline">
-              SEQ #{lastSeq}
-            </span>
-          </div>
+          {!isHome && (
+            <div
+              className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-[#101218] px-3 py-1 font-mono text-[11px] text-[#9CA3AF] md:inline-flex"
+              role="status"
+              aria-live="polite"
+              title={`SEQ #${lastSeq}`}
+            >
+              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDot}`} />
+              <span className={`font-semibold tracking-wide ${statusColor}`}>
+                {connectionStatus === "LIVE" && scorecard?.status === "COMPLETED"
+                  ? "SYNCED"
+                  : connectionStatus}
+              </span>
+              <span className="text-white/20">·</span>
+              <span className="tabular-nums text-[#F4F5F7]">
+                {wsLatencyMs !== null ? `${wsLatencyMs}ms` : "--ms"}
+              </span>
+              <span className="hidden text-white/20 xl:inline">·</span>
+              <span className="hidden tabular-nums text-[#9CA3AF] xl:inline">
+                SEQ #{lastSeq}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 lg:gap-2">

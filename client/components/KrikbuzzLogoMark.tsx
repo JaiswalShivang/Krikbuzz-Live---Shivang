@@ -6,6 +6,7 @@ interface KrikbuzzLogoMarkProps {
   readonly badgeSize?: number;
   readonly wordmarkSizeClass?: string;
   readonly showWordmark?: boolean;
+  readonly showLiveBadge?: boolean;
   readonly stacked?: boolean;
   readonly className?: string;
 }
@@ -14,6 +15,7 @@ export function KrikbuzzLogoMark({
   badgeSize = 52,
   wordmarkSizeClass = "text-[44px] sm:text-[56px]",
   showWordmark = true,
+  showLiveBadge = true,
   stacked = false,
   className = "",
 }: KrikbuzzLogoMarkProps) {
@@ -98,10 +100,12 @@ export function KrikbuzzLogoMark({
           >
             KRIKBUZZ
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-[3px] bg-[#D91636] px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.18em] text-white uppercase">
-            <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-            <span>LIVE</span>
-          </span>
+          {showLiveBadge && (
+            <span className="inline-flex items-center gap-1.5 rounded-[3px] bg-[#D91636] px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.18em] text-white uppercase">
+              <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+              <span>LIVE</span>
+            </span>
+          )}
         </div>
       )}
     </div>

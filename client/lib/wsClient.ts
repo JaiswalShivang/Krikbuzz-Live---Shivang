@@ -35,6 +35,21 @@ export class MatchWebSocketClient {
   private replayBallEvents: WsEnvelope[] = [];
   private pingSentAt: number | null = null;
   private offlineSinceSeq: number | null = null;
+  private readonly handleBrowserOffline = () => {
+    if (this.disposed || this.manualOffline) {
+      return;
+    }
+    this.clearReconnectAndPing();
+    this.closeSocketSilently();
+    this.callbacks.onStatusChange("OFFLINE");
+  };
+  private readonly handleBrowserOnline = () => {
+    if (this.disposed || this.manualOffline) {
+      return;
+    }
+    this.backoffMs = MIN_BACKOFF_MS;
+    this.connect();
+  };
 
   constructor(
     private readonly wsBaseUrl: string,
@@ -44,11 +59,19 @@ export class MatchWebSocketClient {
 
   start(): void {
     this.disposed = false;
+    if (typeof window !== "undefined") {
+      window.addEventListener("offline", this.handleBrowserOffline);
+      window.addEventListener("online", this.handleBrowserOnline);
+    }
     this.connect();
   }
 
   stop(): void {
     this.disposed = true;
+    if (typeof window !== "undefined") {
+      window.removeEventListener("offline", this.handleBrowserOffline);
+      window.removeEventListener("online", this.handleBrowserOnline);
+    }
     this.clearTimers();
     this.closeSocketSilently();
   }
@@ -88,6 +111,12 @@ export class MatchWebSocketClient {
 
   private connect(): void {
     if (this.disposed || this.manualOffline) {
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      this.clearReconnectAndPing();
+      this.closeSocketSilently();
+      this.callbacks.onStatusChange("OFFLINE");
       return;
     }
 

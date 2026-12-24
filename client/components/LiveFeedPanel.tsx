@@ -145,9 +145,11 @@ export function LiveFeedPanel({
       ? `No wickets fallen yet in innings ${activeInnings}`
       : filter === "BOUNDARIES"
         ? "No boundaries hit yet in this match"
-        : connectionStatus === "LIVE"
-          ? "Waiting for the next delivery..."
-          : "Connecting to the live match feed...";
+        : connectionStatus === "OFFLINE"
+          ? "Offline — showing cached match state"
+          : connectionStatus === "LIVE"
+            ? "Waiting for the next delivery..."
+            : "Connecting to the live match feed...";
 
   return (
     <section

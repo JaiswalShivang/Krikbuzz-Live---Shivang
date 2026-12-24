@@ -298,7 +298,12 @@ export const useMatchStore = create<MatchState>((set) => ({
         return state;
       }
       const existing = state.balls.find((entry) => entry.seq === ball.seq);
-      const isNewMatchLoop = existing !== undefined && existing.id !== ball.id;
+      const rolledOverFromInnings2 =
+        ball.innings === 1 &&
+        state.balls.some((entry) => entry.innings === 2 && entry.seq < ball.seq);
+      const isNewMatchLoop =
+        (existing !== undefined && existing.id !== ball.id) ||
+        rolledOverFromInnings2;
       const baseBalls = isNewMatchLoop ? [] : state.balls;
 
       const nextBall: BallRecord = {
@@ -403,7 +408,13 @@ export const useMatchStore = create<MatchState>((set) => ({
 
       for (const entry of scoped) {
         const prev = bySeq.get(entry.ball.seq);
-        if (prev && prev.id !== entry.ball.id) {
+        const rolledFromInnings2 =
+          entry.ball.innings === 1 &&
+          Array.from(bySeq.values()).some(
+            (existingEntry) =>
+              existingEntry.innings === 2 && existingEntry.seq < entry.ball.seq,
+          );
+        if ((prev && prev.id !== entry.ball.id) || rolledFromInnings2) {
           bySeq.clear();
           isNewMatchLoop = true;
         }

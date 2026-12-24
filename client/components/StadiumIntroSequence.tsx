@@ -124,12 +124,10 @@ export function StadiumIntroSequence({
             <KrikbuzzLogoMark
               badgeSize={72}
               stacked
+              showLiveBadge={false}
               wordmarkSizeClass="text-[48px] sm:text-[62px]"
             />
           </div>
-          <p className="shutter-reveal-meta mt-4 font-mono text-[11px] tracking-[0.2em] text-[#9CA3AF] uppercase">
-            Broadcast Telemetry Locked · Live Match Control
-          </p>
         </div>
 
         <div
@@ -139,9 +137,6 @@ export function StadiumIntroSequence({
           <div className="relative h-[2px] w-[min(300px,76vw)] overflow-hidden rounded-full bg-white/10">
             <div className="intro-progress-bar h-full w-full bg-gradient-to-r from-[#F5B700] via-[#FF9F1C] to-[#22D3EE]" />
           </div>
-          <span className="font-mono text-[10.5px] tracking-[0.16em] text-[#9CA3AF] uppercase">
-            CH-01 · HAWK-EYE TELEMETRY · SYNCING LIVE FEED
-          </span>
         </div>
       </div>
     </div>

@@ -174,9 +174,9 @@ export function FirstTimeOnboarding({
       aria-modal="true"
       aria-label="Krikbuzz Live broadcast pass"
     >
-      <div className="relative flex h-full w-full flex-col overflow-y-auto bg-[#101218] lg:grid lg:h-auto lg:max-h-[92vh] lg:max-w-[880px] lg:grid-cols-12 lg:overflow-hidden lg:rounded-xl lg:border lg:border-white/[0.12] lg:shadow-[0_32px_96px_rgba(0,0,0,0.88)]">
+      <div className="relative flex h-full w-full flex-col overflow-y-auto bg-[#101218] lg:grid lg:h-[580px] lg:max-h-[92vh] lg:w-[880px] lg:grid-cols-12 lg:overflow-hidden lg:rounded-xl lg:border lg:border-white/[0.12] lg:shadow-[0_32px_96px_rgba(0,0,0,0.88)]">
         <div
-          className={`flex-col justify-between border-white/[0.08] bg-[#0C0E14] p-6 lg:col-span-6 lg:flex lg:border-r lg:p-8 ${
+          className={`flex-col justify-between border-white/[0.08] bg-[#0C0E14] p-6 lg:col-span-6 lg:flex lg:h-full lg:border-r lg:p-7 ${
             mobileStep === "preview" ? "flex flex-1" : "hidden lg:flex"
           }`}
         >
@@ -184,6 +184,7 @@ export function FirstTimeOnboarding({
             <div className="flex items-center justify-between gap-2">
               <KrikbuzzLogoMark
                 badgeSize={36}
+                showLiveBadge={false}
                 wordmarkSizeClass="text-2xl"
               />
               <button
@@ -195,12 +196,7 @@ export function FirstTimeOnboarding({
               </button>
             </div>
 
-            <div className="mt-4 inline-flex items-center gap-2 rounded-[4px] border border-white/[0.1] bg-[#171B24] px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#22D3EE] uppercase">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#22D3EE]" />
-              <span>MATCHDAY CONTROL ROOM · 2026</span>
-            </div>
-
-            <h2 className="mt-4 font-display text-3xl font-extrabold leading-[1.08] tracking-tight text-[#F4F5F7] sm:text-4xl">
+            <h2 className="mt-5 font-display text-3xl font-extrabold leading-[1.08] tracking-tight text-[#F4F5F7] sm:text-4xl">
               Built for every ball,{" "}
               <span className="text-[#F5B700]">every call.</span>
             </h2>
@@ -236,7 +232,7 @@ export function FirstTimeOnboarding({
               })}
             </div>
 
-            <div className="mt-4 rounded-xl border border-white/[0.09] bg-[#101218] p-4">
+            <div className="mt-4 flex h-[188px] flex-col justify-center overflow-hidden rounded-xl border border-white/[0.09] bg-[#101218] p-4">
               {featureIdx === 0 && (
                 <div>
                   <div className="flex items-center justify-between text-xs">
@@ -347,12 +343,12 @@ export function FirstTimeOnboarding({
               )}
             </div>
 
-            <p className="mt-3.5 font-sans text-xs leading-relaxed text-[#9CA3AF]">
+            <p className="mt-3.5 min-h-[38px] font-sans text-xs leading-relaxed text-[#9CA3AF]">
               {activeFeature.caption}
             </p>
           </div>
 
-          <div className="mt-6 flex items-center justify-between gap-3 pt-4 lg:mt-8">
+          <div className="mt-4 flex items-center justify-between gap-3 pt-2">
             <div className="flex items-center gap-1.5">
               {FEATURE_TABS.map((tab) => (
                 <span
@@ -378,12 +374,12 @@ export function FirstTimeOnboarding({
         </div>
 
         <div
-          className={`flex-col justify-between bg-[#101218] p-6 lg:col-span-6 lg:flex lg:p-8 ${
+          className={`slim-scroll flex-col justify-between bg-[#101218] p-6 lg:col-span-6 lg:flex lg:h-full lg:overflow-y-auto lg:p-7 ${
             mobileStep === "auth" ? "flex flex-1" : "hidden lg:flex"
           }`}
         >
           <div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 lg:justify-end">
               <button
                 type="button"
                 onClick={() => setMobileStep("preview")}
@@ -391,9 +387,6 @@ export function FirstTimeOnboarding({
               >
                 ← Features
               </button>
-              <span className="hidden font-mono text-[10.5px] font-semibold tracking-wider text-[#9CA3AF] uppercase lg:inline">
-                BROADCAST ACCESS PASS
-              </span>
               <button
                 type="button"
                 onClick={completeOnboarding}
@@ -403,7 +396,7 @@ export function FirstTimeOnboarding({
               </button>
             </div>
 
-            <h2 className="mt-4 font-display text-2xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-3xl">
+            <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#F4F5F7] sm:text-3xl">
               Join the Broadcast
             </h2>
             <p className="mt-1 font-sans text-xs text-[#9CA3AF]">
@@ -470,7 +463,7 @@ export function FirstTimeOnboarding({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your name"
-                    className="h-11 w-full rounded-lg border border-white/[0.14] bg-[#090B10] px-3.5 text-sm text-[#F4F5F7] placeholder-[#9CA3AF] transition focus:border-[#F5B700] focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-white/[0.14] bg-[#090B10] px-3.5 text-sm text-[#F4F5F7] placeholder-[#9CA3AF] transition focus:border-[#F5B700] focus:outline-none"
                   />
                 </div>
               )}
@@ -492,7 +485,7 @@ export function FirstTimeOnboarding({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="h-11 w-full rounded-lg border border-white/[0.14] bg-[#090B10] pr-10 pl-3.5 text-sm text-[#F4F5F7] placeholder-[#9CA3AF] transition focus:border-[#F5B700] focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-white/[0.14] bg-[#090B10] pr-10 pl-3.5 text-sm text-[#F4F5F7] placeholder-[#9CA3AF] transition focus:border-[#F5B700] focus:outline-none"
                   />
                   <Mail
                     className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-[#9CA3AF]"
@@ -523,7 +516,7 @@ export function FirstTimeOnboarding({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="h-11 w-full rounded-lg border border-white/[0.14] bg-[#090B10] pr-10 pl-3.5 text-sm text-[#F4F5F7] placeholder-[#9CA3AF] transition focus:border-[#F5B700] focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-white/[0.14] bg-[#090B10] pr-10 pl-3.5 text-sm text-[#F4F5F7] placeholder-[#9CA3AF] transition focus:border-[#F5B700] focus:outline-none"
                   />
                   <button
                     type="button"
@@ -554,7 +547,7 @@ export function FirstTimeOnboarding({
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#F5B700] text-sm font-bold text-[#07080B] transition hover:bg-[#FFC928] active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#F5B700] text-sm font-bold text-[#07080B] transition hover:bg-[#FFC928] active:scale-[0.99] disabled:opacity-50 cursor-pointer"
               >
                 <span>
                   {submitting
@@ -567,9 +560,9 @@ export function FirstTimeOnboarding({
             </form>
           </div>
 
-          <div className="mt-5 space-y-3">
+          <div className="mt-4 space-y-2.5">
             {authMode === "login" && (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.1] bg-[#171B24] px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.1] bg-[#171B24] px-3.5 py-2">
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-[#F4F5F7]">
                     Demo Fan Access

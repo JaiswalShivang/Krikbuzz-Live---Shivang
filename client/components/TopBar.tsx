@@ -49,8 +49,6 @@ export function TopBar({
   const lastSeq = useMatchStore((state) => state.displayedLastSeq);
   const rawBalls = useMatchStore((state) => state.balls);
   const scorecard = useMatchStore((state) => state.displayedScorecard);
-  const connectionStatus = useMatchStore((state) => state.connectionStatus);
-  const wsLatencyMs = useMatchStore((state) => state.wsLatencyMs);
   const offlineCountdown = useMatchStore((state) => state.offlineCountdown);
   const user = useMatchStore((state) => state.user);
   const token = useMatchStore((state) => state.token);
@@ -74,20 +72,6 @@ export function TopBar({
 
   const topHairlineColor = wicketFlash ? "#D91636" : "#F5B700";
   const isHome = activeTab === "HOME";
-
-  const statusColor =
-    connectionStatus === "LIVE"
-      ? "text-[#F4F5F7]"
-      : connectionStatus === "RECONNECTING"
-        ? "text-[#F5B700]"
-        : "text-[#FCA5A5]";
-
-  const statusDot =
-    connectionStatus === "LIVE"
-      ? "bg-[#D91636] animate-pulse"
-      : connectionStatus === "RECONNECTING"
-        ? "bg-[#F5B700] animate-pulse"
-        : "bg-[#D91636]";
 
   const handleToggleAlerts = async () => {
     if (wicketAlertsEnabled) {
@@ -152,20 +136,12 @@ export function TopBar({
             />
           </button>
 
-          <div
-            className="hidden h-full shrink-0 items-center gap-1 lg:flex"
-            role="group"
-            aria-label="Primary view"
-          >
-            {isHome ? (
-              <span className="relative flex h-14 items-center px-3 text-sm font-medium text-[#F4F5F7]">
-                <span>Home</span>
-                <span
-                  className="pointer-events-none absolute right-2 bottom-0 left-2 h-[2px] bg-[#F5B700] shadow-[0_0_10px_rgba(245,183,0,0.5)]"
-                  aria-hidden="true"
-                />
-              </span>
-            ) : (
+          {!isHome && (
+            <div
+              className="hidden h-full shrink-0 items-center gap-1 lg:flex"
+              role="group"
+              aria-label="Primary view"
+            >
               <button
                 type="button"
                 onClick={() => setActiveTab("HOME")}
@@ -174,30 +150,6 @@ export function TopBar({
                 <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
                 <span>Home</span>
               </button>
-            )}
-          </div>
-
-          {!isHome && (
-            <div
-              className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-[#101218] px-3 py-1 font-mono text-[11px] text-[#9CA3AF] md:inline-flex"
-              role="status"
-              aria-live="polite"
-              title={`WebSocket ${wsLatencyMs ?? "--"}ms · SEQ #${lastSeq}`}
-            >
-              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDot}`} />
-              <span className={`font-semibold tracking-wide ${statusColor}`}>
-                {connectionStatus === "LIVE" && scorecard?.status === "COMPLETED"
-                  ? "FINAL"
-                  : connectionStatus}
-              </span>
-              {wsLatencyMs !== null && (
-                <>
-                  <span className="text-white/20">·</span>
-                  <span className="tabular-nums text-[#9CA3AF]">
-                    {wsLatencyMs}ms
-                  </span>
-                </>
-              )}
             </div>
           )}
         </div>
@@ -216,96 +168,92 @@ export function TopBar({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={onOpenTour}
-            aria-label="Showcase Tour"
-            title="Showcase Tour"
-            className="hidden h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#101218] px-3 text-xs font-medium text-[#E5E7EB] transition hover:border-white/20 hover:text-white cursor-pointer active:scale-[0.98] sm:inline-flex focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
-          >
-            <Compass className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
-            <span className="hidden whitespace-nowrap xl:inline">Tour</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleAudio}
-            aria-pressed={audioEnabled}
-            aria-label="Audio Commentary"
-            title="Audio Commentary"
-            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] lg:h-9 lg:w-auto lg:px-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
-              audioEnabled
-                ? "border-[#22D3EE]/50 bg-[#22D3EE]/12 text-[#22D3EE]"
-                : "border-white/[0.08] bg-[#101218] text-[#E5E7EB] hover:border-white/20 hover:text-white"
-            }`}
-          >
-            {audioEnabled ? (
-              <Volume2 className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
-            )}
-            <span className="hidden whitespace-nowrap lg:inline">
-              {audioEnabled ? "ON AIR" : "Audio"}
-            </span>
-            {audioEnabled && (
-              <span className="hidden items-center gap-[2px] lg:inline-flex" aria-hidden="true">
-                {audioLevels.map((lvl, idx) => (
-                  <span
-                    key={idx}
-                    className="w-[1.5px] bg-[#22D3EE] transition-[height] duration-75"
-                    style={{
-                      height: `${Math.round(Math.max(2, (audioSpeaking ? lvl : 0.22) * 11))}px`,
-                    }}
-                  />
-                ))}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleToggleAlerts()}
-            aria-pressed={wicketAlertsEnabled}
-            aria-label="Wicket Alerts"
-            title="Wicket Alerts"
-            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] lg:h-9 lg:w-auto lg:px-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
-              wicketAlertsEnabled
-                ? "border-[#F5B700]/45 bg-[#F5B700]/12 text-[#F5B700]"
-                : "border-white/[0.08] bg-[#101218] text-[#E5E7EB] hover:border-white/20 hover:text-white"
-            }`}
-          >
-            {wicketAlertsEnabled ? (
-              <Bell className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <BellOff className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
-            )}
-            <span className="hidden whitespace-nowrap lg:inline">Alerts</span>
-          </button>
-
           {!isHome && (
-            <button
-              type="button"
-              onClick={onSimulateOffline}
-              disabled={offlineCountdown > 0}
-              aria-label="Simulate 5s Offline"
-              title="Simulate 5s Offline"
-              className={`hidden h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed sm:inline-flex focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
-                offlineCountdown > 0
-                  ? "border-[#D91636]/55 bg-[#D91636]/18 px-3 text-[#FCA5A5]"
-                  : "border-white/[0.08] bg-[#101218] px-3 text-[#E5E7EB] hover:border-white/20 hover:text-white"
-              }`}
-            >
-              <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
-              {offlineCountdown > 0 ? (
-                <span className="font-mono text-[11px] tabular-nums">
-                  {offlineCountdown}s
+            <>
+              <button
+                type="button"
+                onClick={onOpenTour}
+                aria-label="Showcase Tour"
+                title="Showcase Tour"
+                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#101218] text-[#9CA3AF] transition hover:border-white/20 hover:text-white cursor-pointer active:scale-[0.98] sm:inline-flex lg:h-9 lg:w-9 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
+              >
+                <Compass className="h-3.5 w-3.5 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleAudio}
+                aria-pressed={audioEnabled}
+                aria-label="Audio Commentary"
+                title="Audio Commentary"
+                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] lg:h-9 lg:w-auto lg:px-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
+                  audioEnabled
+                    ? "border-[#22D3EE]/50 bg-[#22D3EE]/12 text-[#22D3EE]"
+                    : "border-white/[0.08] bg-[#101218] text-[#E5E7EB] hover:border-white/20 hover:text-white"
+                }`}
+              >
+                {audioEnabled ? (
+                  <Volume2 className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
+                )}
+                <span className="hidden whitespace-nowrap lg:inline">
+                  {audioEnabled ? "ON AIR" : "Audio"}
                 </span>
-              ) : (
-                <span className="hidden whitespace-nowrap xl:inline">
-                  5s Offline
-                </span>
-              )}
-            </button>
+                {audioEnabled && (
+                  <span className="hidden items-center gap-[2px] lg:inline-flex" aria-hidden="true">
+                    {audioLevels.map((lvl, idx) => (
+                      <span
+                        key={idx}
+                        className="w-[1.5px] bg-[#22D3EE] transition-[height] duration-75"
+                        style={{
+                          height: `${Math.round(Math.max(2, (audioSpeaking ? lvl : 0.22) * 11))}px`,
+                        }}
+                      />
+                    ))}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleToggleAlerts()}
+                aria-pressed={wicketAlertsEnabled}
+                aria-label="Wicket Alerts"
+                title="Wicket Alerts"
+                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] lg:h-9 lg:w-9 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
+                  wicketAlertsEnabled
+                    ? "border-[#F5B700]/45 bg-[#F5B700]/12 text-[#F5B700]"
+                    : "border-white/[0.08] bg-[#101218] text-[#9CA3AF] hover:border-white/20 hover:text-white"
+                }`}
+              >
+                {wicketAlertsEnabled ? (
+                  <Bell className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <BellOff className="h-3.5 w-3.5 shrink-0" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={onSimulateOffline}
+                disabled={offlineCountdown > 0}
+                aria-label="Simulate 5s Offline"
+                title="Simulate 5s Offline"
+                className={`hidden h-9 shrink-0 items-center justify-center gap-1 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed sm:inline-flex focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
+                  offlineCountdown > 0
+                    ? "border-[#D91636]/55 bg-[#D91636]/18 px-2.5 text-[#FCA5A5]"
+                    : "w-9 border-white/[0.08] bg-[#101218] text-[#9CA3AF] hover:border-white/20 hover:text-white"
+                }`}
+              >
+                <WifiOff className="h-3.5 w-3.5 shrink-0" />
+                {offlineCountdown > 0 && (
+                  <span className="font-mono text-[11px] tabular-nums">
+                    {offlineCountdown}s
+                  </span>
+                )}
+              </button>
+            </>
           )}
 
           {user?.role === "ADMIN" && scorecard?.status !== "COMPLETED" && (

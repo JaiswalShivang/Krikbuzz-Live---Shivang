@@ -19,12 +19,14 @@ interface ScorecardDrawerProps {
   readonly open: boolean;
   readonly preferredTab?: DrawerTab | null;
   readonly onClose?: () => void;
+  readonly hideTabBar?: boolean;
 }
 
 export function ScorecardDrawer({
   open,
   preferredTab = null,
   onClose,
+  hideTabBar = false,
 }: ScorecardDrawerProps) {
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("SCORECARD");
 
@@ -96,62 +98,70 @@ export function ScorecardDrawer({
       aria-hidden={!open}
     >
       <div className="overflow-hidden">
-        <div className="slim-scroll mt-1 border-t border-white/[0.08] bg-[#0D1017] pt-3 pb-3 lg:max-h-[min(460px,calc(100dvh-180px))] lg:overflow-y-auto">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08]">
-            <div
-              className="slim-scroll flex items-center gap-1 overflow-x-auto"
-              role="tablist"
-              aria-label="Scorecard views"
-            >
-              {tabs.map(({ id, label, Icon }) => {
-                const active = drawerTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    tabIndex={open ? 0 : -1}
-                    aria-selected={active}
-                    onClick={() => setDrawerTab(id)}
-                    className={`relative inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? "text-[#F5B700]"
-                        : "text-[#9CA3AF] hover:text-[#F4F5F7]"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{label}</span>
-                    {active && (
-                      <span
-                        className="pointer-events-none absolute right-0 bottom-0 left-0 h-[2px] bg-[#F5B700] shadow-[0_0_10px_rgba(245,183,0,0.45)]"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+        <div
+          className={`slim-scroll ${
+            hideTabBar
+              ? "bg-transparent"
+              : "mt-1 border-t border-white/[0.08] bg-[#0D1017] pt-3 pb-3 lg:max-h-[min(460px,calc(100dvh-180px))] lg:overflow-y-auto"
+          }`}
+        >
+          {!hideTabBar && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08]">
+              <div
+                className="slim-scroll flex items-center gap-1 overflow-x-auto"
+                role="tablist"
+                aria-label="Scorecard views"
+              >
+                {tabs.map(({ id, label, Icon }) => {
+                  const active = drawerTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      tabIndex={open ? 0 : -1}
+                      aria-selected={active}
+                      onClick={() => setDrawerTab(id)}
+                      className={`relative inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? "text-[#F5B700]"
+                          : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      <span>{label}</span>
+                      {active && (
+                        <span
+                          className="pointer-events-none absolute right-0 bottom-0 left-0 h-[2px] bg-[#F5B700] shadow-[0_0_10px_rgba(245,183,0,0.45)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
 
-            <div className="flex items-center gap-3 pb-2">
-              <span className="font-mono text-[11px] text-[#9AA7B8]">
-                {battingTeam} · Innings{" "}
-                <span className="tabular-nums text-[#F5F7FA]">
-                  {activeInnings}
+              <div className="flex items-center gap-3 pb-2">
+                <span className="font-mono text-[11px] text-[#9AA7B8]">
+                  {battingTeam} · Innings{" "}
+                  <span className="tabular-nums text-[#F5F7FA]">
+                    {activeInnings}
+                  </span>
                 </span>
-              </span>
-              {onClose && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  tabIndex={open ? 0 : -1}
-                  aria-label="Close scorecard drawer"
-                  className="hidden h-7 w-7 items-center justify-center rounded-md border border-white/[0.08] bg-[#171B24] text-[#9CA3AF] transition hover:border-white/20 hover:text-white cursor-pointer lg:inline-flex"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
+                {onClose && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    tabIndex={open ? 0 : -1}
+                    aria-label="Close scorecard drawer"
+                    className="hidden h-7 w-7 items-center justify-center rounded-md border border-white/[0.08] bg-[#171B24] text-[#9CA3AF] transition hover:border-white/20 hover:text-white cursor-pointer lg:inline-flex"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           {drawerTab === "SCORECARD" ? (
             <div className="grid gap-3 lg:grid-cols-2">

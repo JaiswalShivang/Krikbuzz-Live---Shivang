@@ -70,7 +70,7 @@ export function SquadsGrid({
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {activeMeta.squad.map((player) => {
           const isStriker = currentBatter === player.name;
           const isBowler = currentBowler === player.name;
@@ -82,22 +82,20 @@ export function SquadsGrid({
           return (
             <div
               key={player.name}
-              className={`relative flex items-center gap-3 rounded-xl border p-2.5 transition lg:flex-col lg:items-center lg:p-3 lg:text-center ${
+              className={`relative flex items-center gap-3 rounded-xl border p-3 transition ${
                 isLive
                   ? "border-[#F5B700]/60 bg-[#171B24]"
-                  : "border-white/[0.08] bg-[#101218]"
+                  : "border-white/[0.08] bg-[#101218]/90"
               }`}
             >
               {isLive && (
                 <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded bg-[#F5B700]/16 px-1.5 py-0.5 font-mono text-[8.5px] font-bold tracking-wider text-[#F5B700] uppercase">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#F5B700] animate-pulse" />
-                  <span className="hidden lg:inline">
-                    {isStriker ? "BAT" : "BOWL"}
-                  </span>
+                  <span>{isStriker ? "BAT" : "BOWL"}</span>
                 </span>
               )}
 
-              <div className="relative h-12 w-12 shrink-0">
+              <div className="relative h-14 w-14 shrink-0 sm:h-16 sm:w-16">
                 <div
                   className={`h-full w-full overflow-hidden rounded-full border-2 shadow-md ${
                     isLive
@@ -111,8 +109,8 @@ export function SquadsGrid({
                     <Image
                       src={photoUrl}
                       alt={player.name}
-                      width={48}
-                      height={48}
+                      width={64}
+                      height={64}
                       unoptimized
                       onError={() =>
                         setFailedPhotos((prev) => ({
@@ -124,7 +122,7 @@ export function SquadsGrid({
                     />
                   ) : (
                     <div
-                      className={`flex h-full w-full items-center justify-center font-display text-base font-extrabold tracking-wide ${activeMeta.medallionClass}`}
+                      className={`flex h-full w-full items-center justify-center font-display text-lg font-extrabold tracking-wide ${activeMeta.medallionClass}`}
                       aria-hidden="true"
                     >
                       {player.initials}
@@ -138,7 +136,7 @@ export function SquadsGrid({
                 </span>
               </div>
 
-              <div className="min-w-0 lg:w-full">
+              <div className="min-w-0 flex-1">
                 <div className="truncate text-xs font-semibold text-[#F5F7FA]">
                   {player.name}
                 </div>

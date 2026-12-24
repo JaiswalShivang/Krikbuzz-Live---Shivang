@@ -24,13 +24,6 @@ interface FloatingReaction {
   readonly rightOffset: number;
 }
 
-const REACTIONS: readonly { emoji: string; label: string }[] = [
-  { emoji: "🔥", label: "React with fire" },
-  { emoji: "💥", label: "React with boom" },
-  { emoji: "🎯", label: "React with bullseye" },
-  { emoji: "👏", label: "React with applause" },
-];
-
 function buildPreviewBall(
   chip: PreviewChip,
   base: BallRecord | null,
@@ -91,8 +84,8 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
   const [mobileOpen, setMobileOpen] = useState(true);
   const [matchesDesktop, setMatchesDesktop] = useState<boolean | null>(null);
   const [takeover, setTakeover] = useState<KineticTakeover | null>(null);
-  const [telemetryLabel, setTelemetryLabel] = useState<string | null>(null);
-  const [reactions, setReactions] = useState<readonly FloatingReaction[]>([]);
+  const [, setTelemetryLabel] = useState<string | null>(null);
+  const [, setReactions] = useState<readonly FloatingReaction[]>([]);
   const [activePreviewChip, setActivePreviewChip] = useState<PreviewChip | null>(
     null,
   );
@@ -305,21 +298,8 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
             aria-label="Broadcast night stadium pitch tracking arena"
           />
 
-          <div className="absolute top-2.5 right-2.5 left-2.5 z-10 flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="inline-flex items-center rounded-lg border border-white/[0.14] bg-[#06080D]/72 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider uppercase text-white backdrop-blur-md">
-                Live Pitch
-              </span>
-
-              {telemetryLabel && (
-                <span className="hidden truncate rounded-md border border-white/[0.08] bg-[#06080D]/68 px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider uppercase text-zinc-300 backdrop-blur-md sm:inline">
-                  {telemetryLabel}
-                </span>
-              )}
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1">
-              {isSpeaking && (
+          <div className="absolute top-2.5 right-2.5 z-10 flex items-center justify-end gap-1">
+            {isSpeaking && (
                 <span className="hidden rounded-[4px] border border-[#22D3EE]/45 bg-[#22D3EE]/14 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider uppercase text-[#22D3EE] backdrop-blur-md sm:inline">
                   ON AIR
                 </span>
@@ -370,36 +350,6 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
                 </button>
               )}
             </div>
-          </div>
-
-          <div
-            className="pointer-events-none absolute right-2 bottom-12 z-10 h-44 w-20 overflow-hidden"
-            aria-hidden="true"
-          >
-            {reactions.map((item) => (
-              <span
-                key={item.id}
-                className="float-reaction absolute bottom-0 text-lg drop-shadow"
-                style={{ right: `${item.rightOffset}px` }}
-              >
-                {item.emoji}
-              </span>
-            ))}
-          </div>
-
-          <div className="absolute right-2.5 bottom-2.5 z-20 flex items-center gap-1 rounded-full border border-white/[0.12] bg-[#06080D]/76 p-1 backdrop-blur-md">
-            {REACTIONS.map((item) => (
-              <button
-                key={item.emoji}
-                type="button"
-                aria-label={item.label}
-                onClick={() => spawnReaction(item.emoji)}
-                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs transition hover:scale-115 hover:bg-white/[0.12] active:scale-95 cursor-pointer"
-              >
-                {item.emoji}
-              </button>
-            ))}
-          </div>
 
           {takeover && (
             <div

@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Lock, Trophy, X } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { pluralize, safeVibrate } from "@/lib/formatHelpers";
-import { deriveOverSummaries } from "@/lib/scorecardStats";
 import { hasPredictedOver, useMatchStore } from "@/store/useMatchStore";
 import type { PredictionBucket } from "@/types/krikbuzz";
 
@@ -35,12 +34,6 @@ const BUCKETS: readonly {
   { value: "6-10", label: "6–10", hint: "Steady pace", topAccent: "bg-[#F5B700]" },
   { value: "11+", label: "11+", hint: "Big over", topAccent: "bg-[#FF9F1C]" },
 ];
-
-function getBucketForRuns(runs: number): PredictionBucket {
-  if (runs <= 5) return "0-5";
-  if (runs <= 10) return "6-10";
-  return "11+";
-}
 
 interface PredictLeaderboardPanelProps {
   readonly preselectBucket?: {
@@ -80,14 +73,6 @@ export function PredictLeaderboardPanel({
   const currentLegalBalls = currentInningsBalls.filter((b) => b.isLegal).length;
   const currentOver = Math.min(maxOvers - 1, Math.floor(currentLegalBalls / 6));
   const legalInCurrentOver = currentLegalBalls % 6;
-  const liveOverBalls = currentInningsBalls.filter((b) => b.over === currentOver);
-  const liveOverRuns = liveOverBalls.reduce((sum, b) => sum + b.runs + b.extras, 0);
-  const liveOverBucket = getBucketForRuns(liveOverRuns);
-
-  const overBreakdown = useMemo(
-    () => deriveOverSummaries(visibleBalls, displayInnings, maxOvers),
-    [visibleBalls, displayInnings, maxOvers],
-  );
 
   const isOverLocked = (innings: number, over: number): boolean => {
     if (scorecard?.status === "COMPLETED") {
@@ -235,8 +220,6 @@ export function PredictLeaderboardPanel({
     }
   };
 
-  const liveProgressPct = Math.min(100, (liveOverRuns / 15) * 100);
-
   const myPicksList = useMemo(() => {
     return Object.values(predictionsByKey)
       .sort((a, b) => b.innings - a.innings || b.over - a.over)
@@ -294,35 +277,7 @@ export function PredictLeaderboardPanel({
         </div>
       )}
 
-      <div className="border-b border-white/[0.08] bg-[#0B0D12] px-4 py-2.5">
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#F5B700] animate-pulse" />
-            <span className="font-semibold text-[#F4F5F7]">
-              Over {currentOver + 1} in progress
-            </span>
-          </div>
-          <span className="font-mono text-[11px] font-semibold tabular-nums text-[#9CA3AF]">
-            <strong className="text-[#F4F5F7]">{liveOverRuns}</strong>{" "}
-            {liveOverRuns === 1 ? "run" : "runs"} · {ballsLeftBeforeLock} balls left
-          </span>
-        </div>
-
-        <div className="relative mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-          <div
-            className={`h-full transition-[width] duration-300 ${
-              liveOverBucket === "11+"
-                ? "bg-[#FF9F1C]"
-                : liveOverBucket === "6-10"
-                  ? "bg-[#F5B700]"
-                  : "bg-[#22D3EE]"
-            }`}
-            style={{ width: `${Math.max(4, liveProgressPct)}%` }}
-          />
-        </div>
-      </div>
-
-      <div className="border-b border-white/[0.08] bg-[#101218] px-4 py-2.5">
+      <div className="border-b border-white/[0.08] bg-[#101218] px-4 py-3.5">
         <div className="mb-2 flex items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-[#F5F7FA]">
@@ -549,55 +504,17 @@ export function PredictLeaderboardPanel({
             )}
           </div>
         ) : leaderboard.length === 0 ? (
-          <div className="flex flex-1 flex-col justify-between gap-3 px-4 py-3">
-            <div className="rounded-xl border border-white/[0.06] bg-[#0B0D12] p-3 text-center">
+          <div className="flex flex-1 items-center justify-center px-4 py-6">
+            <div className="w-full rounded-xl border border-white/[0.06] bg-[#0B0D12] p-5 text-center">
               <Trophy className="mx-auto h-5 w-5 text-[#F5B700]" />
               <p className="mt-2 text-xs font-semibold text-[#F4F5F7]">
                 No scores settled yet
               </p>
               <p className="mt-1 text-[11.5px] leading-relaxed text-[#9CA3AF]">
-                Lock a prediction above before the over starts. Exact match
-                earns <strong className="text-[#F5B700]">+10 pts</strong>,
-                adjacent earns{" "}
-                <strong className="text-[#FF9F1C]">+3 pts</strong>.
+                Lock a prediction above before an over starts. Exact range earns{" "}
+                <strong className="text-[#F5B700]">+10 pts</strong>, adjacent
+                earns <strong className="text-[#FF9F1C]">+3 pts</strong>.
               </p>
-            </div>
-
-            <div>
-              <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-[#9CA3AF]">
-                <span>Innings {displayInnings} Over Runs</span>
-                <span className="font-mono text-[10.5px]">
-                  {overBreakdown.length}/{maxOvers} overs
-                </span>
-              </div>
-              <div className="grid grid-cols-5 gap-1.5">
-                {Array.from({ length: maxOvers }, (_, overIdx) => {
-                  const summary = overBreakdown.find((o) => o.over === overIdx);
-                  const isLiveOver = overIdx === currentOver && Boolean(summary);
-                  const hasWicket = Boolean(summary && summary.wickets > 0);
-                  return (
-                    <div
-                      key={overIdx}
-                      className={`rounded-lg px-1.5 py-2 text-center font-mono ${
-                        summary
-                          ? hasWicket
-                            ? "bg-[#D91636]/18 ring-1 ring-[#D91636]/40"
-                            : isLiveOver
-                              ? "bg-[#F5B700]/12 ring-1 ring-[#F5B700]/40"
-                              : "bg-[#171B24]"
-                          : "bg-white/[0.03]"
-                      }`}
-                    >
-                      <div className="text-[9.5px] text-[#9CA3AF]">
-                        Ov {overIdx + 1}
-                      </div>
-                      <div className="mt-0.5 text-xs font-bold tabular-nums text-[#F4F5F7]">
-                        {summary ? `${summary.runs}` : "—"}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
             </div>
           </div>
         ) : (

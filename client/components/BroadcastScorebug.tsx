@@ -424,41 +424,12 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
                 />
               ))}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setDrawerOpen((prev) => !prev)}
-              aria-expanded={drawerOpen}
-              aria-label="Toggle full scorecard"
-              className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
-                drawerOpen
-                  ? "border-[#F5B700]/55 bg-[#F5B700]/14 text-[#F5B700]"
-                  : "border-white/[0.14] bg-[#171B24] text-[#F4F5F7] hover:bg-[#1E2330]"
-              }`}
-            >
-              <span>Scorecard</span>
-              {drawerOpen ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-            </button>
           </div>
         </div>
       </div>
 
-      <div
-        className={`px-3 pb-2 lg:absolute lg:top-full lg:right-0 lg:left-0 lg:z-30 lg:px-5 ${
-          drawerOpen
-            ? "lg:border-b lg:border-[#F5B700]/25 lg:bg-[#0D1017] lg:pt-1 lg:pb-4 lg:shadow-[0_28px_64px_rgba(0,0,0,0.92)]"
-            : "lg:pointer-events-none lg:pb-0"
-        }`}
-      >
-        <ScorecardDrawer
-          open={drawerOpen}
-          preferredTab={preferredTab}
-          onClose={() => setDrawerOpen(false)}
-        />
+      <div className="px-3 pb-2 lg:hidden">
+        <ScorecardDrawer open={drawerOpen} preferredTab={preferredTab} />
       </div>
     </section>
   );

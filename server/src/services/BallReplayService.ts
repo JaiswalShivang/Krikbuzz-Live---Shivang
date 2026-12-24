@@ -11,6 +11,7 @@ export interface ReplayResult {
   readonly balls: readonly BallRecord[];
   readonly scorecard: MatchScorecard | null;
   readonly source: ReplaySource;
+  readonly didReset?: boolean;
 }
 
 export class BallReplayService {
@@ -26,27 +27,51 @@ export class BallReplayService {
     matchId: string,
     sinceSeq: number,
   ): Promise<ReplayResult> {
+    const allowsLoopReset = matchId === "demo" || matchId === "eng-vs-sa";
+
     try {
       const cached = await this.ballCache.getBallsSince(matchId, sinceSeq);
-      const cacheCoversRange =
-        cached.minSeq !== null && cached.minSeq <= sinceSeq + 1;
+      const rolledOver =
+        allowsLoopReset &&
+        cached.maxSeq !== null &&
+        cached.maxSeq > 0 &&
+        sinceSeq > cached.maxSeq;
 
-      if (cacheCoversRange) {
-        this.metrics?.incRedisReplayHit();
-        const scorecard = await this.ballCache.getLatestScorecard(matchId);
-        if (scorecard || cached.balls.length === 0) {
+      if (rolledOver) {
+        if (cached.minSeq !== null && cached.minSeq <= 1) {
+          this.metrics?.incRedisReplayHit();
+          const fresh = await this.ballCache.getBallsSince(matchId, 0);
+          const scorecard =
+            (await this.ballCache.getLatestScorecard(matchId)) ??
+            (await this.computeScorecardFromDb(matchId));
+          return {
+            balls: fresh.balls,
+            scorecard,
+            source: "redis",
+            didReset: true,
+          };
+        }
+      } else {
+        const cacheCoversRange =
+          cached.minSeq !== null && cached.minSeq <= sinceSeq + 1;
+
+        if (cacheCoversRange) {
+          this.metrics?.incRedisReplayHit();
+          const scorecard = await this.ballCache.getLatestScorecard(matchId);
+          if (scorecard || cached.balls.length === 0) {
+            return {
+              balls: cached.balls,
+              scorecard,
+              source: "redis",
+            };
+          }
+          const computed = await this.computeScorecardFromDb(matchId);
           return {
             balls: cached.balls,
-            scorecard,
+            scorecard: computed,
             source: "redis",
           };
         }
-        const computed = await this.computeScorecardFromDb(matchId);
-        return {
-          balls: cached.balls,
-          scorecard: computed,
-          source: "redis",
-        };
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
@@ -67,7 +92,11 @@ export class BallReplayService {
     }
 
     const allBalls = await this.matches.getBallsByMatch(matchId);
-    const missedBalls = allBalls.filter((ball) => ball.seq > sinceSeq);
+    const maxDbSeq = allBalls.at(-1)?.seq ?? 0;
+    const didReset = allowsLoopReset && maxDbSeq > 0 && sinceSeq > maxDbSeq;
+    const missedBalls = didReset
+      ? allBalls
+      : allBalls.filter((ball) => ball.seq > sinceSeq);
     const scorecard = this.calculator.calculate(match, allBalls);
     this.metrics?.incPostgresReplayFallback();
 
@@ -75,6 +104,7 @@ export class BallReplayService {
       balls: missedBalls,
       scorecard,
       source: "postgres",
+      didReset,
     };
   }
 

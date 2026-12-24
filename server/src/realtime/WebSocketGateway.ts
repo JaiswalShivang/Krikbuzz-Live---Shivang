@@ -297,6 +297,22 @@ export class WebSocketGateway implements IRealtimeGateway {
     const state = subscription.state;
     let replayedCount = 0;
 
+    if (replay.didReset) {
+      state.lastSentSeq = 0;
+      this.safeSend(
+        record.socket,
+        JSON.stringify({
+          type: "match_reset",
+          matchId,
+          seq: 0,
+          instanceId: this.config.instanceId,
+          timestamp: new Date().toISOString(),
+          payload: { matchId },
+        }),
+        "critical",
+      );
+    }
+
     for (const ball of replay.balls) {
       if (ball.seq <= state.lastSentSeq) {
         continue;
@@ -320,7 +336,7 @@ export class WebSocketGateway implements IRealtimeGateway {
       );
     }
 
-    this.flushBufferAndGoLive(record, state);
+    this.flushBufferAndGoLive(record, state, Boolean(replay.didReset));
 
     this.safeSend(
       record.socket,
@@ -372,6 +388,7 @@ export class WebSocketGateway implements IRealtimeGateway {
   private flushBufferAndGoLive(
     record: TrackedSocket,
     state: MatchStreamState,
+    didResetDuringReplay = false,
   ): void {
     while (state.buffer.length > 0) {
       const pending = state.buffer.splice(0, state.buffer.length);
@@ -381,6 +398,9 @@ export class WebSocketGateway implements IRealtimeGateway {
           return;
         }
         const meta = this.parseEnvelopeMeta(rawPayload);
+        if (didResetDuringReplay && meta.type === "match_reset") {
+          continue;
+        }
         this.deliverLiveEvent(record, state, rawPayload, meta);
       }
     }

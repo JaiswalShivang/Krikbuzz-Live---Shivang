@@ -88,6 +88,10 @@ class DelayedOverlapBallCache implements IBallCache {
     return this.inner.getLatestScorecard(matchId);
   }
 
+  async setCycleStartSeq(matchId: string, cycleStartSeq: number): Promise<void> {
+    await this.inner.setCycleStartSeq(matchId, cycleStartSeq);
+  }
+
   async clearMatch(matchId: string): Promise<void> {
     await this.inner.clearMatch(matchId);
   }
@@ -359,6 +363,82 @@ describe("WebSocketGateway replay buffer race deduplication & rollover", () => {
       .filter((e) => e.type === "ball")
       .map((e) => e.seq);
     expect(ballSeqsAfterReset).toEqual([1, 2, 3]);
+
+    ws.close();
+    await gateway.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it("emits match_reset and monotonic post-rollover seqs without repeating seq=1 when cycleStartSeq advances", async () => {
+    const pubSub = new InMemoryPubSubBus();
+    const matches = new InMemoryMatchRepository();
+    const calculator = new ScorecardCalculator();
+    const logger = new SilentLogger();
+    matches.seedMatch({
+      id: "demo",
+      title: "IND vs AUS",
+      teamA: "IND",
+      teamB: "AUS",
+      status: "LIVE",
+      currentInnings: 1,
+      totalOvers: 5,
+      lastSeq: 60,
+      cycleStartSeq: 59,
+    });
+
+    const ballCache = new InMemoryBallCache();
+    await ballCache.setCycleStartSeq("demo", 59);
+    for (const seq of [59, 60]) {
+      const ball = makeBall({ seq, ballInOver: seq - 58 });
+      matches.seedBall(ball);
+      await ballCache.appendBall("demo", ball);
+    }
+
+    const replayService = new BallReplayService(
+      ballCache,
+      matches,
+      calculator,
+      logger,
+    );
+    const router = new WsMessageRouter().register(new PingHandler());
+    const gateway = new WebSocketGateway(
+      TEST_CONFIG,
+      pubSub,
+      replayService,
+      router,
+      logger,
+    );
+
+    const server = createServer();
+    await gateway.attach(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+
+    const addr = server.address() as { port: number };
+    const ws = new WebSocket(
+      `ws://127.0.0.1:${addr.port}/ws?matchId=demo&since=55`,
+    );
+
+    const events: Array<{ type: string; seq?: number }> = [];
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("WS monotonic rollover timeout")), 5000);
+      ws.on("message", (raw) => {
+        const msg = JSON.parse(raw.toString()) as { type: string; seq?: number };
+        events.push(msg);
+        if (msg.type === "replay_complete") {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+      ws.on("error", reject);
+    });
+
+    const resetIdx = events.findIndex((e) => e.type === "match_reset");
+    expect(resetIdx).toBeGreaterThan(-1);
+    const ballSeqsAfterReset = events
+      .slice(resetIdx + 1)
+      .filter((e) => e.type === "ball")
+      .map((e) => e.seq);
+    expect(ballSeqsAfterReset).toEqual([59, 60]);
 
     ws.close();
     await gateway.close();

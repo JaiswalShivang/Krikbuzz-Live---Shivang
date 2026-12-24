@@ -93,7 +93,7 @@ export async function runPhaseBScorecardMath(
       );
     }
   }
-  details.push(`Seq contiguity verified across ${balls.length} balls (seq 1..${balls.at(-1)!.seq})`);
+  details.push(`Seq contiguity verified across ${balls.length} balls (seq ${balls[0]!.seq}..${balls.at(-1)!.seq})`);
 
   const activeInnings = demo.scorecard.currentInnings;
   const innBalls = balls.filter((b) => b.innings === activeInnings);

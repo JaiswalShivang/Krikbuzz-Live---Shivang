@@ -70,7 +70,11 @@ export interface MatchSummary {
 }
 
 export function loadCertifyConfig(): CertifyConfig {
-  const apiUrl = (process.env["API_URL"] ?? "http://localhost:8080").replace(/\/+$/, "");
+  const apiUrl = (
+    process.env["API_URL"] ??
+    process.env["BASE_URL"] ??
+    "http://localhost:8080"
+  ).replace(/\/+$/, "");
   const wsUrl = (
     process.env["WS_URL"] ??
     `${apiUrl.replace(/^http/, "ws")}/ws?matchId=demo&since=0`

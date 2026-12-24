@@ -54,6 +54,7 @@ import { MatchSimulationService } from "../../src/services/MatchSimulationServic
 import { ModerationService } from "../../src/services/ModerationService.js";
 import { PredictionService } from "../../src/services/PredictionService.js";
 import { ScorecardCalculator } from "../../src/services/ScorecardCalculator.js";
+import { OverScoringObserver } from "../../src/services/observers/OverScoringObserver.js";
 
 export class SilentLogger implements ILogger {
   info(): void {}
@@ -184,7 +185,7 @@ export class InMemoryMatchRepository implements IMatchRepository {
     }
 
     const existing = this.ballsByMatch.get(matchId) ?? [];
-    const lastSeq = existing.at(-1)?.seq ?? 0;
+    const lastSeq = Math.max(match.lastSeq ?? 0, existing.at(-1)?.seq ?? 0);
     const plan = buildNextBall(match, existing, lastSeq + 1);
 
     let baseBalls = existing;
@@ -200,7 +201,7 @@ export class InMemoryMatchRepository implements IMatchRepository {
     const createdBall: BallRecord = {
       id: randomUUID(),
       ...plan.ball,
-      seq: wasReset ? 1 : plan.ball.seq,
+      seq: plan.ball.seq,
       createdAt: new Date(),
     };
 
@@ -211,6 +212,8 @@ export class InMemoryMatchRepository implements IMatchRepository {
       ...match,
       currentInnings: plan.nextInnings,
       status: plan.nextStatus,
+      lastSeq: createdBall.seq,
+      cycleStartSeq: wasReset ? createdBall.seq : (match.cycleStartSeq ?? 1),
     };
     this.matches.set(matchId, updatedMatch);
 
@@ -378,6 +381,7 @@ export class InMemoryInningsSummaryRepository
 export class InMemoryBallCache implements IBallCache {
   private readonly ballsByMatch = new Map<string, BallRecord[]>();
   private readonly scorecards = new Map<string, MatchScorecard>();
+  private readonly cycleStarts = new Map<string, number>();
 
   async connect(): Promise<void> {}
   async disconnect(): Promise<void> {}
@@ -407,6 +411,7 @@ export class InMemoryBallCache implements IBallCache {
       balls: list.filter((b) => b.seq > sinceSeq),
       minSeq: list[0]?.seq ?? null,
       maxSeq: list.at(-1)?.seq ?? null,
+      cycleStartSeq: this.cycleStarts.get(matchId) ?? null,
     };
   }
 
@@ -421,9 +426,14 @@ export class InMemoryBallCache implements IBallCache {
     return this.scorecards.get(matchId) ?? null;
   }
 
+  async setCycleStartSeq(matchId: string, cycleStartSeq: number): Promise<void> {
+    this.cycleStarts.set(matchId, cycleStartSeq);
+  }
+
   async clearMatch(matchId: string): Promise<void> {
     this.ballsByMatch.delete(matchId);
     this.scorecards.delete(matchId);
+    this.cycleStarts.delete(matchId);
   }
 }
 
@@ -607,6 +617,7 @@ export async function createTestHarness(): Promise<TestHarness> {
     pubSub,
     config.instanceId,
     logger,
+    [new OverScoringObserver(predictionService, logger)],
   );
 
   const app = createApp({

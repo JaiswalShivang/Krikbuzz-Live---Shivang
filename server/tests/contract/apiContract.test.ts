@@ -454,4 +454,98 @@ describe("Krikbuzz Live API contract", () => {
     expect(engSa.statusText).toBe("First innings in progress");
     expect(engSa.statusText).not.toMatch(/need \d+ off \d+/i);
   });
+
+  it("defaults invalid or empty since queries to 0 and supports explicit delivery overrides plus monotonic rollover seq", async () => {
+    const { app, matches, adminEmail, adminPassword } = await createTestHarness();
+    await matches.upsertSeedMatch({
+      id: "rollover-test",
+      title: "Rollover Check",
+      teamA: "IND",
+      teamB: "AUS",
+      status: "LIVE",
+      currentInnings: 1,
+      totalOvers: 1,
+    });
+
+    const adminLogin = await request(app)
+      .post("/api/auth/login")
+      .send({ email: adminEmail, password: adminPassword });
+    const adminToken = adminLogin.body.token as string;
+
+    const sixRes = await request(app)
+      .post("/api/matches/demo/simulate")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ runs: 6, batter: "V. Kohli", bowler: "M. Starc" });
+    expect(sixRes.status).toBe(200);
+    expect(sixRes.body.ball.seq).toBe(1);
+    expect(sixRes.body.ball.runs).toBe(6);
+    expect(sixRes.body.ball.batter).toBe("V. Kohli");
+    expect(sixRes.body.ball.isLegal).toBe(true);
+
+    const wideRes = await request(app)
+      .post("/api/matches/demo/simulate")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ isWide: true });
+    expect(wideRes.status).toBe(200);
+    expect(wideRes.body.ball.seq).toBe(2);
+    expect(wideRes.body.ball.isLegal).toBe(false);
+    expect(wideRes.body.ball.extraType).toBe("WD");
+    expect(wideRes.body.ball.extras).toBe(1);
+
+    const wicketRes = await request(app)
+      .post("/api/matches/demo/simulate")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ isWicket: true, wicketType: "CAUGHT" });
+    expect(wicketRes.status).toBe(200);
+    expect(wicketRes.body.ball.isWicket).toBe(true);
+    expect(wicketRes.body.ball.wicketType).toBe("CAUGHT");
+
+    for (const query of ["", "abc", "-5", "NaN"]) {
+      const ballsRes = await request(app).get(
+        `/api/matches/demo/balls?since=${encodeURIComponent(query)}`,
+      );
+      expect(ballsRes.status).toBe(200);
+      expect(ballsRes.body.balls.map((b: { seq: number }) => b.seq)).toEqual([
+        1, 2, 3,
+      ]);
+    }
+
+    for (let i = 0; i < 6; i += 1) {
+      const bRes = await request(app)
+        .post("/api/matches/demo/simulate")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ runs: 1 });
+      expect(bRes.status).toBe(200);
+    }
+
+    matches.seedMatch({
+      id: "demo",
+      title: "IND vs AUS",
+      teamA: "IND",
+      teamB: "AUS",
+      status: "COMPLETED",
+      currentInnings: 2,
+      totalOvers: 5,
+    });
+    const lastBeforeRollover =
+      (await matches.getBallsByMatch("demo")).at(-1)?.seq ?? 0;
+
+    const afterRollover = await request(app)
+      .post("/api/matches/demo/simulate")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({});
+    expect(afterRollover.status).toBe(200);
+    expect(afterRollover.body.wasReset).toBe(true);
+    expect(afterRollover.body.ball.seq).toBe(lastBeforeRollover + 1);
+    expect(afterRollover.body.ball.seq).toBeGreaterThan(1);
+    expect(afterRollover.body.scorecard.currentInnings).toBe(1);
+
+    const postRolloverSince = await request(app).get(
+      `/api/matches/demo/balls?since=${lastBeforeRollover}`,
+    );
+    expect(postRolloverSince.status).toBe(200);
+    expect(
+      postRolloverSince.body.balls.map((b: { seq: number }) => b.seq),
+    ).toEqual([lastBeforeRollover + 1]);
+  });
 });

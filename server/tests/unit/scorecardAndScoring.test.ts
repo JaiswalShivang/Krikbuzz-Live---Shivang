@@ -292,4 +292,43 @@ describe("BallGenerator strike rotation", () => {
     ];
     expect(generator.planNextBall(match, balls, 7).ball.batter).toBe("Y. Jaiswal");
   });
+
+  it("settles over predictions automatically when innings ends all-out mid-over", async () => {
+    const harness = await createTestHarness();
+    const fan = await harness.users.create({
+      email: "allout@test.com",
+      passwordHash: "hash",
+      name: "All Out Fan",
+      role: "FAN",
+    });
+
+    await harness.predictionService.submitPrediction({
+      matchId: "demo",
+      userId: fan.id,
+      innings: 1,
+      over: 1,
+      bucket: "0-5",
+    });
+
+    for (let i = 0; i < 6; i += 1) {
+      await harness.simulationService.simulateNextBall("demo", { runs: 1 });
+    }
+    for (let w = 0; w < 9; w += 1) {
+      await harness.simulationService.simulateNextBall("demo", {
+        isWicket: true,
+        wicketType: "BOWLED",
+      });
+    }
+    await harness.simulationService.simulateNextBall("demo", {
+      isWicket: true,
+      wicketType: "LBW",
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    const leaderboard = await harness.predictionService.getLeaderboard("demo");
+    expect(leaderboard.length).toBe(1);
+    expect(leaderboard[0]?.points).toBe(10);
+    expect(leaderboard[0]?.exactHits).toBe(1);
+  });
 });

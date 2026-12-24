@@ -2,7 +2,7 @@ export type UserRole = "FAN" | "ADMIN";
 export type MatchStatus = "LIVE" | "COMPLETED" | "UPCOMING";
 export type ConnectionStatus = "LIVE" | "RECONNECTING" | "OFFLINE";
 export type PredictionBucket = "0-5" | "6-10" | "11+";
-export type ActiveTab = "LIVE FEED" | "PREDICT" | "CHAT" | "ASK AI";
+export type ActiveTab = "HOME" | "LIVE FEED" | "PREDICT" | "CHAT" | "ASK AI";
 export type EventFlashKind = "WICKET" | "BOUNDARY" | null;
 
 export interface User {
@@ -82,6 +82,9 @@ export interface MatchSummary {
   readonly currentInnings: number;
   readonly totalOvers: number;
   readonly scorecard: MatchScorecard;
+  readonly statusText?: string;
+  readonly recentBalls?: readonly BallRecord[];
+  readonly updatedAt?: string;
 }
 
 export interface PredictionRecord {

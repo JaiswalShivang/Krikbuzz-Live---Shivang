@@ -27,6 +27,8 @@ import type {
 } from "@/types/krikbuzz";
 
 interface MatchState {
+  readonly activeMatchId: string;
+  readonly matches: readonly MatchSummary[];
   readonly matchTitle: string;
   readonly teamA: string;
   readonly teamB: string;
@@ -63,7 +65,12 @@ interface MatchState {
 
   hydrateFromStorage: () => void;
   setSelectedMatchId: (id: MatchFormatId) => void;
+  setMatches: (matches: readonly MatchSummary[]) => void;
+  selectMatch: (newMatchId: string, nextTab?: ActiveTab) => void;
   setMatchMeta: (match: MatchSummary) => void;
+  setChatMessages: (messages: readonly ChatMessage[]) => void;
+  setInningsSummaries: (summaries: readonly InningsSummary[]) => void;
+  setPredictions: (predictions: readonly PredictionRecord[]) => void;
   ingestBall: (
     ball: BallRecord,
     scorecard: MatchScorecard | null,
@@ -113,7 +120,9 @@ function predictionKey(innings: number, over: number): string {
 }
 
 export const useMatchStore = create<MatchState>((set) => ({
-  matchTitle: "IND vs AUS - Live T5",
+  activeMatchId: "demo",
+  matches: [],
+  matchTitle: "Krikbuzz Cup · Match 1",
   teamA: "IND",
   teamB: "AUS",
   totalOvers: 5,
@@ -151,38 +160,100 @@ export const useMatchStore = create<MatchState>((set) => ({
     set({ selectedMatchId: id });
   },
 
+  setMatches: (matches) => {
+    set((state) => {
+      const active = matches.find((m) => m.id === state.activeMatchId);
+      if (!active) {
+        return { matches };
+      }
+      return {
+        matches,
+        matchTitle: active.title,
+        teamA: active.teamA,
+        teamB: active.teamB,
+        totalOvers: active.totalOvers,
+      };
+    });
+  },
+
+  selectMatch: (newMatchId, nextTab) => {
+    set((state) => {
+      const isSame = state.activeMatchId === newMatchId;
+      if (isSame) {
+        return nextTab ? { activeTab: nextTab } : state;
+      }
+
+      const known = state.matches.find((m) => m.id === newMatchId);
+      return {
+        activeMatchId: newMatchId,
+        selectedMatchId: "demo-5ov",
+        matchTitle: known?.title ?? newMatchId,
+        teamA: known?.teamA ?? "IND",
+        teamB: known?.teamB ?? "AUS",
+        totalOvers: known?.totalOvers ?? 5,
+        balls: [],
+        scorecard: known?.scorecard ?? null,
+        lastSeq: 0,
+        displayedScorecard: known?.scorecard ?? null,
+        displayedLastSeq: 0,
+        pendingScorecardsBySeq: {},
+        connectionStatus: "RECONNECTING",
+        wsLatencyMs: null,
+        replayedCount: 0,
+        syncToast: null,
+        recapSummary: null,
+        chat: [],
+        leaderboard: [],
+        inningsSummaries: [],
+        predictionsByKey: {},
+        askHistory: [],
+        eventFlash: null,
+        offlineCountdown: 0,
+        activeTab: nextTab ?? "LIVE FEED",
+      };
+    });
+  },
+
   hydrateFromStorage: () => {
-    const snapshot = loadMatchSnapshot();
     const auth = loadStoredAuth();
     const wicketAlertsEnabled = loadWicketAlertsPref();
 
-    set({
-      balls: snapshot?.balls ?? [],
-      scorecard: snapshot?.scorecard ?? null,
-      lastSeq: snapshot?.lastSeq ?? 0,
-      displayedScorecard: snapshot?.scorecard ?? null,
-      displayedLastSeq: snapshot?.lastSeq ?? 0,
-      pendingScorecardsBySeq: {},
-      user: auth?.user ?? null,
-      token: auth?.token ?? null,
-      wicketAlertsEnabled,
-      hydrated: true,
+    set((state) => {
+      const snapshot = loadMatchSnapshot(state.activeMatchId);
+      return {
+        balls: snapshot?.balls ?? [],
+        scorecard: snapshot?.scorecard ?? null,
+        lastSeq: snapshot?.lastSeq ?? 0,
+        displayedScorecard: snapshot?.scorecard ?? null,
+        displayedLastSeq: snapshot?.lastSeq ?? 0,
+        pendingScorecardsBySeq: {},
+        user: auth?.user ?? null,
+        token: auth?.token ?? null,
+        wicketAlertsEnabled,
+        hydrated: true,
+      };
     });
   },
 
   setMatchMeta: (match) => {
     set((state) => {
+      if (match.id !== state.activeMatchId) {
+        return state;
+      }
       const nextLastSeq = Math.max(state.lastSeq, match.scorecard.lastSeq);
       const nextScorecard =
         !state.scorecard || match.scorecard.lastSeq >= state.scorecard.lastSeq
           ? match.scorecard
           : state.scorecard;
 
-      saveMatchSnapshot({
-        scorecard: nextScorecard,
-        balls: state.balls,
-        lastSeq: nextLastSeq,
-      });
+      saveMatchSnapshot(
+        {
+          scorecard: nextScorecard,
+          balls: state.balls,
+          lastSeq: nextLastSeq,
+        },
+        state.activeMatchId,
+      );
 
       return {
         matchTitle: match.title,
@@ -203,8 +274,29 @@ export const useMatchStore = create<MatchState>((set) => ({
     });
   },
 
+  setChatMessages: (messages) => {
+    set({ chat: messages.slice(-120) });
+  },
+
+  setInningsSummaries: (summaries) => {
+    set({
+      inningsSummaries: [...summaries].sort((a, b) => a.innings - b.innings),
+    });
+  },
+
+  setPredictions: (predictions) => {
+    const map: Record<string, PredictionRecord> = {};
+    for (const p of predictions) {
+      map[predictionKey(p.innings, p.over)] = p;
+    }
+    set({ predictionsByKey: map });
+  },
+
   ingestBall: (ball, scorecard, options) => {
     set((state) => {
+      if (ball.matchId !== state.activeMatchId) {
+        return state;
+      }
       const existing = state.balls.find((entry) => entry.seq === ball.seq);
       const isNewMatchLoop = existing !== undefined && existing.id !== ball.id;
       const baseBalls = isNewMatchLoop ? [] : state.balls;
@@ -226,11 +318,14 @@ export const useMatchStore = create<MatchState>((set) => ({
         : Math.max(state.lastSeq, ball.seq);
       const nextScorecard = scorecard ?? state.scorecard;
 
-      saveMatchSnapshot({
-        scorecard: nextScorecard,
-        balls: nextBalls,
-        lastSeq: nextLastSeq,
-      });
+      saveMatchSnapshot(
+        {
+          scorecard: nextScorecard,
+          balls: nextBalls,
+          lastSeq: nextLastSeq,
+        },
+        state.activeMatchId,
+      );
 
       const shouldHold =
         options.isLive &&
@@ -293,6 +388,12 @@ export const useMatchStore = create<MatchState>((set) => ({
       return;
     }
     set((state) => {
+      const scoped = entries.filter(
+        (entry) => entry.ball.matchId === state.activeMatchId,
+      );
+      if (scoped.length === 0) {
+        return state;
+      }
       const bySeq = new Map<number, BallRecord>();
       for (const existing of state.balls) {
         bySeq.set(existing.seq, existing);
@@ -300,7 +401,7 @@ export const useMatchStore = create<MatchState>((set) => ({
       let nextScorecard = state.scorecard;
       let isNewMatchLoop = false;
 
-      for (const entry of entries) {
+      for (const entry of scoped) {
         const prev = bySeq.get(entry.ball.seq);
         if (prev && prev.id !== entry.ball.id) {
           bySeq.clear();
@@ -323,11 +424,14 @@ export const useMatchStore = create<MatchState>((set) => ({
         ? (nextBalls.at(-1)?.seq ?? 0)
         : Math.max(state.lastSeq, nextBalls.at(-1)?.seq ?? 0);
 
-      saveMatchSnapshot({
-        scorecard: nextScorecard,
-        balls: nextBalls,
-        lastSeq: nextLastSeq,
-      });
+      saveMatchSnapshot(
+        {
+          scorecard: nextScorecard,
+          balls: nextBalls,
+          lastSeq: nextLastSeq,
+        },
+        state.activeMatchId,
+      );
 
       return {
         balls: nextBalls,
@@ -346,11 +450,15 @@ export const useMatchStore = create<MatchState>((set) => ({
       return;
     }
     set((state) => {
+      const scoped = incoming.filter((b) => b.matchId === state.activeMatchId);
+      if (scoped.length === 0) {
+        return state;
+      }
       const bySeq = new Map<number, BallRecord>();
       for (const existing of state.balls) {
         bySeq.set(existing.seq, existing);
       }
-      for (const ball of incoming) {
+      for (const ball of scoped) {
         if (!bySeq.has(ball.seq)) {
           bySeq.set(ball.seq, { ...ball, commentaryPending: false });
         }
@@ -362,11 +470,14 @@ export const useMatchStore = create<MatchState>((set) => ({
         state.lastSeq,
         nextBalls.at(-1)?.seq ?? 0,
       );
-      saveMatchSnapshot({
-        scorecard: state.scorecard,
-        balls: nextBalls,
-        lastSeq: nextLastSeq,
-      });
+      saveMatchSnapshot(
+        {
+          scorecard: state.scorecard,
+          balls: nextBalls,
+          lastSeq: nextLastSeq,
+        },
+        state.activeMatchId,
+      );
       return {
         balls: nextBalls,
         lastSeq: nextLastSeq,
@@ -460,24 +571,29 @@ export const useMatchStore = create<MatchState>((set) => ({
   },
 
   handleMatchReset: () => {
-    saveMatchSnapshot({
-      scorecard: null,
-      balls: [],
-      lastSeq: 0,
-    });
-    set({
-      balls: [],
-      scorecard: null,
-      lastSeq: 0,
-      displayedScorecard: null,
-      displayedLastSeq: 0,
-      pendingScorecardsBySeq: {},
-      recapSummary: null,
-      chat: [],
-      inningsSummaries: [],
-      predictionsByKey: {},
-      eventFlash: null,
-      syncToast: "NEW DEMO MATCH STARTED",
+    set((state) => {
+      saveMatchSnapshot(
+        {
+          scorecard: null,
+          balls: [],
+          lastSeq: 0,
+        },
+        state.activeMatchId,
+      );
+      return {
+        balls: [],
+        scorecard: null,
+        lastSeq: 0,
+        displayedScorecard: null,
+        displayedLastSeq: 0,
+        pendingScorecardsBySeq: {},
+        recapSummary: null,
+        chat: [],
+        inningsSummaries: [],
+        predictionsByKey: {},
+        eventFlash: null,
+        syncToast: "NEW LIVE MATCH LOOP STARTED",
+      };
     });
   },
 
@@ -526,6 +642,9 @@ export const useMatchStore = create<MatchState>((set) => ({
 
   addChatMessage: (message) => {
     set((state) => {
+      if (message.matchId !== state.activeMatchId) {
+        return state;
+      }
       if (state.chat.some((item) => item.id === message.id)) {
         return state;
       }
@@ -553,12 +672,17 @@ export const useMatchStore = create<MatchState>((set) => ({
   },
 
   recordPrediction: (prediction) => {
-    set((state) => ({
-      predictionsByKey: {
-        ...state.predictionsByKey,
-        [predictionKey(prediction.innings, prediction.over)]: prediction,
-      },
-    }));
+    set((state) => {
+      if (prediction.matchId !== state.activeMatchId) {
+        return state;
+      }
+      return {
+        predictionsByKey: {
+          ...state.predictionsByKey,
+          [predictionKey(prediction.innings, prediction.over)]: prediction,
+        },
+      };
+    });
   },
 
   addAskExchange: (exchange) => {
@@ -590,6 +714,7 @@ export const useMatchStore = create<MatchState>((set) => ({
     set({
       token: null,
       user: null,
+      predictionsByKey: {},
     });
   },
 

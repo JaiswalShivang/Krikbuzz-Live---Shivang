@@ -1,22 +1,47 @@
 @import "tailwindcss";
 
+:root {
+  --kb-bg: #07080b;
+  --kb-surface: #101218;
+  --kb-surface-2: #171b24;
+  --kb-line: rgba(255, 255, 255, 0.08);
+  --kb-line-strong: rgba(255, 255, 255, 0.16);
+  --kb-ink: #f4f5f7;
+  --kb-ink-muted: #9ca3af;
+  --kb-accent: #f5b700;
+  --kb-accent-hover: #ffc928;
+  --kb-on-accent: #07080b;
+  --kb-cyan: #22d3ee;
+  --kb-cyan-soft: rgba(34, 211, 238, 0.14);
+  --kb-crimson: #d91636;
+  --kb-crimson-soft: rgba(217, 22, 54, 0.18);
+  --kb-six-bg: linear-gradient(135deg, #f5b700 0%, #fb8500 100%);
+  --kb-extra: #a78bfa;
+}
+
 @theme inline {
-  --color-background: #060709;
-  --color-surface: #0b0e14;
-  --color-foreground: #f3f6fa;
-  --color-muted: #8b98a9;
-  --color-emerald-live: #00e599;
-  --color-crimson-wicket: #e11d48;
-  --color-amber-boundary: #f5b800;
-  --font-display: var(--font-barlow-condensed), sans-serif;
-  --font-mono: var(--font-jetbrains-mono), monospace;
-  --font-sans: var(--font-plus-jakarta-sans), sans-serif;
+  --color-background: #07080b;
+  --color-surface: #101218;
+  --color-surface-elevated: #171b24;
+  --color-foreground: #f4f5f7;
+  --color-muted: #9ca3af;
+  --color-accent: #f5b700;
+  --color-on-accent: #07080b;
+  --color-wicket: #d91636;
+  --color-four: #22d3ee;
+  --color-extra: #a78bfa;
+  --font-display: var(--font-barlow-condensed), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
 }
 
 html,
 body {
-  background-color: #060709;
-  color: #f3f6fa;
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  letter-spacing: normal;
+  word-spacing: normal;
+  background-color: var(--kb-bg);
+  color: var(--kb-ink);
   color-scheme: dark;
   overflow-x: hidden;
   overscroll-behavior-y: contain;
@@ -25,20 +50,24 @@ body {
 
 .studio-canvas {
   position: relative;
-  background-color: #060709;
-  background-image:
-    radial-gradient(ellipse 85% 36% at 50% 0%, rgba(255, 255, 255, 0.025) 0%, rgba(6, 7, 9, 0) 65%);
+  background-color: var(--kb-bg);
+  background-image: radial-gradient(
+    ellipse 80% 42% at 50% 0%,
+    rgba(245, 183, 0, 0.05),
+    rgba(34, 211, 238, 0.03) 45%,
+    transparent 72%
+  );
 }
 
 .studio-grain {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  opacity: 0.025;
+  opacity: 0.022;
   pointer-events: none;
 }
 
 .slim-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #1e2530 transparent;
+  scrollbar-color: #263449 transparent;
 }
 
 .slim-scroll::-webkit-scrollbar {
@@ -51,40 +80,40 @@ body {
 }
 
 .slim-scroll::-webkit-scrollbar-thumb {
-  background-color: #1e2530;
+  background-color: #263449;
   border-radius: 9999px;
 }
 
 .slim-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #2c3646;
+  background-color: #364a66;
 }
 
 @keyframes flashWicketBorder {
   0% {
-    background-color: #ff3b4e;
+    background-color: #d91636;
     opacity: 1;
   }
   70% {
-    background-color: #ff3b4e;
+    background-color: #d91636;
     opacity: 0.65;
   }
   100% {
-    background-color: #ff3b4e;
+    background-color: #d91636;
     opacity: 0;
   }
 }
 
 @keyframes flashBoundaryBorder {
   0% {
-    background-color: #ffb020;
+    background-color: #f5b700;
     opacity: 1;
   }
   70% {
-    background-color: #ffb020;
+    background-color: #f5b700;
     opacity: 0.65;
   }
   100% {
-    background-color: #ffb020;
+    background-color: #f5b700;
     opacity: 0;
   }
 }
@@ -180,19 +209,27 @@ body {
 
 @keyframes perimeterFlashAmber {
   0% {
-    box-shadow: inset 0 0 0 1px rgba(255, 176, 32, 0.78), 0 0 32px -6px rgba(255, 176, 32, 0.55);
+    box-shadow:
+      inset 0 0 0 1px rgba(245, 183, 0, 0.78),
+      0 0 32px -6px rgba(245, 183, 0, 0.5);
   }
   100% {
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0 0 0 rgba(255, 176, 32, 0);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 0 0 0 rgba(245, 183, 0, 0);
   }
 }
 
 @keyframes perimeterFlashCrimson {
   0% {
-    box-shadow: inset 0 0 0 1px rgba(255, 59, 78, 0.85), 0 0 32px -6px rgba(255, 59, 78, 0.6);
+    box-shadow:
+      inset 0 0 0 1px rgba(217, 22, 54, 0.85),
+      0 0 32px -6px rgba(217, 22, 54, 0.6);
   }
   100% {
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0 0 0 rgba(255, 59, 78, 0);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 0 0 0 rgba(217, 22, 54, 0);
   }
 }
 
@@ -254,10 +291,10 @@ body {
 
 @keyframes rowFlash {
   0% {
-    background-color: rgba(0, 229, 153, 0.24);
+    background-color: rgba(245, 183, 0, 0.22);
   }
   100% {
-    background-color: rgba(0, 229, 153, 0.08);
+    background-color: rgba(245, 183, 0, 0.08);
   }
 }
 
@@ -275,10 +312,10 @@ body {
 @keyframes countdownPulse {
   0%,
   100% {
-    border-color: rgba(255, 176, 32, 0.32);
+    border-color: rgba(245, 158, 11, 0.35);
   }
   50% {
-    border-color: rgba(255, 176, 32, 0.85);
+    border-color: rgba(245, 158, 11, 0.85);
   }
 }
 
@@ -396,7 +433,7 @@ body {
 
 @keyframes kineticWicketFlash {
   0% {
-    opacity: 0.92;
+    opacity: 0.9;
   }
   100% {
     opacity: 0;
@@ -487,11 +524,244 @@ body {
   animation: floatReaction 1900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+html[data-intro-active="1"]::before,
+html[data-onboarding-active="1"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background-color: #07080b;
+  pointer-events: none;
+}
+
+@keyframes horizonScanSweep {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0.9;
+  }
+}
+
+@keyframes shutterRevealUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.horizon-scan {
+  transform-origin: center;
+  animation: horizonScanSweep 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.shutter-reveal {
+  animation: shutterRevealUp 380ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+}
+
+.shutter-reveal-meta {
+  animation: shutterRevealUp 340ms cubic-bezier(0.16, 1, 0.3, 1) 280ms both;
+}
+
+@keyframes introLampWarmup {
+  0% {
+    background-color: #3d2e00;
+    box-shadow: 0 0 4px rgba(245, 183, 0, 0.18);
+    opacity: 0.25;
+  }
+  30% {
+    background-color: #fde68a;
+    box-shadow: 0 0 10px rgba(245, 183, 0, 0.58);
+    opacity: 0.9;
+  }
+  45% {
+    background-color: #f4f5f7;
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.32);
+    opacity: 0.62;
+  }
+  100% {
+    background-color: #ffffff;
+    box-shadow:
+      0 0 12px 2px rgba(245, 183, 0, 0.72),
+      0 0 22px 4px rgba(34, 211, 238, 0.24);
+    opacity: 1;
+  }
+}
+
+@keyframes introBeamBloom {
+  0% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.16;
+  }
+  100% {
+    opacity: 0.26;
+  }
+}
+
+@keyframes introStarTwinkle {
+  0%,
+  100% {
+    opacity: 0.14;
+  }
+  50% {
+    opacity: 0.42;
+  }
+}
+
+@keyframes introBallFocus {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.92);
+    filter: blur(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes introBallFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+@keyframes introWordmarkFocus {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes introSheenMove {
+  0% {
+    background-position: -140% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+
+@keyframes introProgressFill {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes introTipMove {
+  0% {
+    transform: translate3d(0, -50%, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  95% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(calc(var(--intro-track-w, 320px) - 6px), -50%, 0);
+    opacity: 0;
+  }
+}
+
+.intro-lamp {
+  animation: introLampWarmup 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  opacity: 0.2;
+}
+
+.intro-beam {
+  animation: introBeamBloom 520ms ease-out forwards;
+}
+
+.intro-star {
+  animation: introStarTwinkle 2.4s ease-in-out infinite;
+}
+
+.intro-ball-reveal {
+  animation: introBallFocus 460ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+}
+
+.intro-ball-float {
+  animation: introBallFloat 2.8s ease-in-out 600ms infinite;
+}
+
+.intro-wordmark-reveal {
+  animation: introWordmarkFocus 420ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
+}
+
+.intro-meta-reveal {
+  animation: introWordmarkFocus 380ms cubic-bezier(0.16, 1, 0.3, 1) 380ms both;
+}
+
+.intro-progress-bar {
+  transform-origin: left center;
+  animation: introProgressFill 1120ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.intro-progress-tip {
+  animation: introTipMove 1120ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.intro-metallic-wordmark::before {
+  content: attr(data-word);
+  display: block;
+}
+
+.intro-pill-word::before {
+  content: attr(data-pill);
+  display: block;
+}
+
+.intro-metallic-wordmark::after {
+  content: attr(data-word);
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.96) 50%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  background-position: -140% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: introSheenMove 440ms cubic-bezier(0.22, 1, 0.36, 1) 620ms forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .eq-bar,
-  .voice-bar {
+  .voice-bar,
+  .intro-star,
+  .intro-ball-float {
     animation: none;
-    transform: scaleY(0.7);
   }
 
   .score-roll,
@@ -513,7 +783,18 @@ body {
   .kinetic-wicket-flash,
   .kinetic-slam,
   .speed-line-slice,
-  .floodlight-sweep {
+  .floodlight-sweep,
+  .horizon-scan,
+  .shutter-reveal,
+  .shutter-reveal-meta,
+  .intro-lamp,
+  .intro-beam,
+  .intro-ball-reveal,
+  .intro-wordmark-reveal,
+  .intro-meta-reveal,
+  .intro-progress-bar,
+  .intro-progress-tip,
+  .intro-metallic-wordmark::after {
     animation: none !important;
   }
 }

@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import {
   buildDemoFormatSummary,
   getMatchFormatMeta,
-  getStaticFixture,
   type FixtureSnapshot,
   type MatchFormatMeta,
 } from "@/lib/matchFormats";
@@ -30,7 +29,7 @@ export interface ActiveMatchView {
 }
 
 export function useActiveMatchView(): ActiveMatchView {
-  const selectedMatchId = useMatchStore((state) => state.selectedMatchId);
+  const matchTitle = useMatchStore((state) => state.matchTitle);
   const teamA = useMatchStore((state) => state.teamA);
   const teamB = useMatchStore((state) => state.teamB);
   const totalOvers = useMatchStore((state) => state.totalOvers);
@@ -48,42 +47,36 @@ export function useActiveMatchView(): ActiveMatchView {
   }, [balls, lastSeq]);
 
   return useMemo(() => {
-    if (selectedMatchId === "demo-5ov") {
-      const summary = buildDemoFormatSummary(scorecard);
-      return {
-        isLiveDemo: true,
-        meta: getMatchFormatMeta("demo-5ov"),
-        teamA,
-        teamB,
-        totalOvers,
-        scorecard,
-        balls: visibleBalls,
-        inningsSummaries,
-        lastSeq,
-        ...summary,
-      };
-    }
+    const baseMeta = getMatchFormatMeta("demo-5ov");
+    const isCompleted = scorecard?.status === "COMPLETED";
+    const meta: MatchFormatMeta = {
+      ...baseMeta,
+      shortLabel: `${teamA} vs ${teamB}`,
+      title: `${teamA} vs ${teamB} (${matchTitle})`,
+      subtitle: isCompleted ? "COMPLETED · Result" : "LIVE · 5-Over Loop",
+      badgeText: isCompleted ? "RESULT" : "5-OVER LIVE",
+      badgeTone: isCompleted ? "azure" : "amber",
+      isLiveDemo: !isCompleted,
+      teamA,
+      teamB,
+      totalOvers,
+    };
 
-    const fixture = getStaticFixture(selectedMatchId);
+    const summary = buildDemoFormatSummary(scorecard);
     return {
-      isLiveDemo: false,
-      meta: fixture.meta,
-      teamA: fixture.meta.teamA,
-      teamB: fixture.meta.teamB,
-      totalOvers: fixture.meta.totalOvers,
-      scorecard: fixture.scorecard,
-      balls: fixture.balls,
-      inningsSummaries: fixture.inningsSummaries,
-      lastSeq: fixture.scorecard.lastSeq,
-      primaryStatusLabel: fixture.primaryStatusLabel,
-      secondaryMetricLabel: fixture.secondaryMetricLabel,
-      progressCurrent: fixture.progressCurrent,
-      progressTotal: fixture.progressTotal,
-      progressTone: fixture.progressTone,
-      extraBadge: fixture.extraBadge,
+      isLiveDemo: !isCompleted,
+      meta,
+      teamA,
+      teamB,
+      totalOvers,
+      scorecard,
+      balls: visibleBalls,
+      inningsSummaries,
+      lastSeq,
+      ...summary,
     };
   }, [
-    selectedMatchId,
+    matchTitle,
     teamA,
     teamB,
     totalOvers,

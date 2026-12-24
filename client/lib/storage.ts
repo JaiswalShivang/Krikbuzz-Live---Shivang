@@ -1,6 +1,5 @@
 import type { BallRecord, MatchScorecard, User } from "@/types/krikbuzz";
 
-const SNAPSHOT_KEY = "krikbuzz:snapshot:demo";
 const AUTH_KEY = "krikbuzz:auth";
 const ALERTS_KEY = "krikbuzz:wicket_alerts";
 
@@ -15,21 +14,28 @@ export interface StoredAuth {
   readonly user: User;
 }
 
+function snapshotKey(matchId: string): string {
+  return `krikbuzz:snapshot:${matchId}`;
+}
+
 function canUseStorage(): boolean {
   return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
 }
 
-export function loadMatchSnapshot(): MatchSnapshot | null {
+export function loadMatchSnapshot(matchId = "demo"): MatchSnapshot | null {
   if (!canUseStorage()) {
     return null;
   }
   try {
-    const raw = window.localStorage.getItem(SNAPSHOT_KEY);
+    const raw = window.localStorage.getItem(snapshotKey(matchId));
     if (!raw) {
       return null;
     }
     const parsed = JSON.parse(raw) as MatchSnapshot;
     if (!Array.isArray(parsed.balls)) {
+      return null;
+    }
+    if (parsed.scorecard && parsed.scorecard.matchId !== matchId) {
       return null;
     }
     return parsed;
@@ -38,17 +44,17 @@ export function loadMatchSnapshot(): MatchSnapshot | null {
   }
 }
 
-export function saveMatchSnapshot(snapshot: MatchSnapshot): void {
+export function saveMatchSnapshot(snapshot: MatchSnapshot, matchId = "demo"): void {
   if (!canUseStorage()) {
     return;
   }
   try {
     const trimmed: MatchSnapshot = {
       scorecard: snapshot.scorecard,
-      balls: snapshot.balls.slice(-30),
+      balls: snapshot.balls.slice(-40),
       lastSeq: snapshot.lastSeq,
     };
-    window.localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(trimmed));
+    window.localStorage.setItem(snapshotKey(matchId), JSON.stringify(trimmed));
   } catch {
     return;
   }

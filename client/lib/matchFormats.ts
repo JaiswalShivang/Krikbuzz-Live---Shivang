@@ -99,13 +99,13 @@ export function getMatchFormatMeta(id: MatchFormatId): MatchFormatMeta {
 export function getFormatBadgeClasses(tone: FormatBadgeTone): string {
   switch (tone) {
     case "amber":
-      return "border-amber-500/40 bg-amber-500/12 text-amber-300";
+      return "border-[#F59E0B]/40 bg-[#F59E0B]/14 text-[#FBBF24]";
     case "emerald":
-      return "border-[#00E599]/40 bg-[#00E599]/12 text-[#00E599]";
+      return "border-[#F5B700]/40 bg-[#F5B700]/14 text-[#F5B700]";
     case "crimson":
-      return "border-[#FF3B4E]/50 bg-[#FF3B4E]/15 text-[#FF8A95] animate-pulse";
+      return "border-[#D91636]/55 bg-[#D91636]/18 text-[#FCA5A5] animate-pulse";
     case "azure":
-      return "border-sky-400/40 bg-sky-500/12 text-sky-300";
+      return "border-[#60A5FA]/45 bg-[#38BDF8]/16 text-[#7DD3FC]";
     case "cream":
       return "border-[#E5D3A1]/45 bg-[#E5D3A1]/12 text-[#F3E5BE]";
   }

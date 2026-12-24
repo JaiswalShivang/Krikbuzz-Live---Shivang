@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { apiClient } from "@/lib/apiClient";
-import { MATCH_ID, WS_URL } from "@/lib/config";
+import { WS_URL } from "@/lib/config";
 import {
   installUserInteractionTracker,
   summarizeMissedBalls,
@@ -22,14 +22,19 @@ export interface MatchRealtimeListeners {
   readonly onMatchReset?: () => void;
 }
 
-function triggerWicketNotification(ball: BallRecord, scorecard: MatchScorecard | null): void {
+function triggerWicketNotification(
+  ball: BallRecord,
+  scorecard: MatchScorecard | null,
+): void {
   if (typeof window === "undefined" || !("Notification" in window)) {
     return;
   }
   if (Notification.permission !== "granted") {
     return;
   }
-  const score = scorecard ? `${scorecard.battingTeam} ${scorecard.runs}/${scorecard.wickets}` : "";
+  const score = scorecard
+    ? `${scorecard.battingTeam} ${scorecard.runs}/${scorecard.wickets}`
+    : "";
   new Notification("WICKET - Krikbuzz Live", {
     body: `${ball.over}.${ball.ballInOver} ${ball.batter} (${ball.wicketType ?? "OUT"}) b ${ball.bowler}${score ? ` | ${score}` : ""}`,
   });
@@ -55,8 +60,16 @@ export function useMatchRealtime(
     listenersRef.current = listeners;
   }, [listeners]);
 
+  const activeMatchId = useMatchStore((state) => state.activeMatchId);
+  const authToken = useMatchStore((state) => state.token);
+  const activeTab = useMatchStore((state) => state.activeTab);
   const eventFlashKey = useMatchStore((state) => state.eventFlashKey);
   const syncToast = useMatchStore((state) => state.syncToast);
+
+  useEffect(() => {
+    useMatchStore.getState().hydrateFromStorage();
+    return installUserInteractionTracker();
+  }, []);
 
   useEffect(() => {
     if (!eventFlashKey) {
@@ -93,12 +106,52 @@ export function useMatchRealtime(
   }, [syncToast]);
 
   useEffect(() => {
-    const store = useMatchStore.getState();
-    store.hydrateFromStorage();
-    const uninstallInteractionTracker = installUserInteractionTracker();
+    const refreshMatches = () => {
+      void apiClient
+        .getMatches()
+        .then((res) => {
+          const current = useMatchStore.getState();
+          current.setMatches(res.matches);
+          const matched = res.matches.find((m) => m.id === current.activeMatchId);
+          if (matched) {
+            current.setMatchMeta(matched);
+          }
+        })
+        .catch(() => {});
+    };
+
+    refreshMatches();
+    const intervalMs = activeTab === "HOME" ? 3500 : 8000;
+    const timer = setInterval(refreshMatches, intervalMs);
+    return () => clearInterval(timer);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!authToken) {
+      return;
+    }
+    const targetMatchId = activeMatchId;
+    void apiClient
+      .getMyPredictions(targetMatchId, authToken)
+      .then((res) => {
+        if (useMatchStore.getState().activeMatchId !== targetMatchId) {
+          return;
+        }
+        useMatchStore.getState().setPredictions(res.predictions);
+      })
+      .catch(() => {});
+  }, [activeMatchId, authToken]);
+
+  useEffect(() => {
+    const targetMatchId = activeMatchId;
+    let cancelled = false;
+    listenersRef.current?.onMatchReset?.();
 
     const handleVisibility = () => {
       const current = useMatchStore.getState();
+      if (current.activeMatchId !== targetMatchId) {
+        return;
+      }
       if (document.hidden) {
         hiddenSinceSeqRef.current = current.lastSeq;
         return;
@@ -125,45 +178,87 @@ export function useMatchRealtime(
 
     void Promise.allSettled([
       apiClient.getMatches(),
-      apiClient.getLeaderboard(MATCH_ID),
-    ]).then(([matchesRes, lbRes]) => {
+      apiClient.getLeaderboard(targetMatchId),
+      apiClient.getChatMessages(targetMatchId),
+      apiClient.getInningsSummaries(targetMatchId),
+      apiClient.getBallsSince(targetMatchId, 0),
+    ]).then(([matchesRes, lbRes, chatRes, sumRes, ballsRes]) => {
+      if (cancelled || useMatchStore.getState().activeMatchId !== targetMatchId) {
+        return;
+      }
       const current = useMatchStore.getState();
       if (matchesRes.status === "fulfilled") {
-        const demo = matchesRes.value.matches.find((m) => m.id === MATCH_ID);
-        if (demo) {
-          current.setMatchMeta(demo);
+        current.setMatches(matchesRes.value.matches);
+        const matchObj = matchesRes.value.matches.find(
+          (m) => m.id === targetMatchId,
+        );
+        if (matchObj) {
+          current.setMatchMeta(matchObj);
         }
       }
       if (lbRes.status === "fulfilled") {
         current.setLeaderboard(lbRes.value.leaderboard);
+      }
+      if (chatRes.status === "fulfilled") {
+        current.setChatMessages(chatRes.value.messages);
+      }
+      if (sumRes.status === "fulfilled") {
+        current.setInningsSummaries(
+          sumRes.value.summaries.map((item) => ({
+            innings: item.innings,
+            highlights: item.highlights,
+            receivedAt: item.createdAt,
+          })),
+        );
+      }
+      if (ballsRes.status === "fulfilled" && ballsRes.value.balls.length > 0) {
+        current.mergeHistoryBalls(ballsRes.value.balls);
       }
     });
 
     const commentaryTimers = commentaryTimersRef.current;
     const revealTimers = revealTimersRef.current;
 
-    const client = new MatchWebSocketClient(WS_URL, MATCH_ID, {
-      getSinceSeq: () => useMatchStore.getState().lastSeq,
+    const client = new MatchWebSocketClient(WS_URL, targetMatchId, {
+      getSinceSeq: () =>
+        useMatchStore.getState().activeMatchId === targetMatchId
+          ? useMatchStore.getState().lastSeq
+          : 0,
       onStatusChange: (status) => {
+        if (cancelled || useMatchStore.getState().activeMatchId !== targetMatchId) {
+          return;
+        }
         useMatchStore.getState().setConnectionStatus(status);
       },
       onLatency: (ms) => {
+        if (cancelled || useMatchStore.getState().activeMatchId !== targetMatchId) {
+          return;
+        }
         useMatchStore.getState().setWsLatencyMs(ms);
       },
       onOfflineCountdown: (seconds) => {
+        if (cancelled || useMatchStore.getState().activeMatchId !== targetMatchId) {
+          return;
+        }
         useMatchStore.getState().setOfflineCountdown(seconds);
       },
       onReplayBatch: (events) => {
+        if (cancelled || useMatchStore.getState().activeMatchId !== targetMatchId) {
+          return;
+        }
         const entries: { ball: BallRecord; scorecard: MatchScorecard | null }[] = [];
         let lastInstanceId: string | null = null;
         for (const envelope of events) {
+          if (envelope.matchId && envelope.matchId !== targetMatchId) {
+            continue;
+          }
           if (envelope.instanceId) {
             lastInstanceId = envelope.instanceId;
           }
           const payload = envelope.payload as
             | { ball?: BallRecord; scorecard?: MatchScorecard | null }
             | undefined;
-          if (payload?.ball) {
+          if (payload?.ball && payload.ball.matchId === targetMatchId) {
             entries.push({
               ball: payload.ball,
               scorecard: payload.scorecard ?? null,
@@ -183,12 +278,15 @@ export function useMatchRealtime(
         isReconnect,
         replayedEvents,
       }) => {
+        if (cancelled || useMatchStore.getState().activeMatchId !== targetMatchId) {
+          return;
+        }
         const current = useMatchStore.getState();
         if (isReconnect && replayedCount >= 2) {
           const missedBalls: BallRecord[] = [];
           for (const env of replayedEvents) {
             const payload = env.payload as { ball?: BallRecord } | undefined;
-            if (payload?.ball) {
+            if (payload?.ball && payload.ball.matchId === targetMatchId) {
               missedBalls.push(payload.ball);
             }
           }
@@ -213,6 +311,12 @@ export function useMatchRealtime(
         current.setReplaySummary(replayedCount, fromSeq, toSeq, isReconnect);
       },
       onEvent: (envelope, { isReplaying }) => {
+        if (cancelled || useMatchStore.getState().activeMatchId !== targetMatchId) {
+          return;
+        }
+        if (envelope.matchId && envelope.matchId !== targetMatchId) {
+          return;
+        }
         const current = useMatchStore.getState();
         if (envelope.instanceId) {
           current.setServerInstanceId(envelope.instanceId);
@@ -232,7 +336,7 @@ export function useMatchRealtime(
           const payload = envelope.payload as
             | { ball?: BallRecord; scorecard?: MatchScorecard | null }
             | undefined;
-          if (!payload?.ball) {
+          if (!payload?.ball || payload.ball.matchId !== targetMatchId) {
             return;
           }
           current.ingestBall(payload.ball, payload.scorecard ?? null, {
@@ -249,7 +353,9 @@ export function useMatchRealtime(
               clearTimeout(prevRevealTimer);
             }
             const revealTimer = setTimeout(() => {
-              useMatchStore.getState().revealBall(seq);
+              if (useMatchStore.getState().activeMatchId === targetMatchId) {
+                useMatchStore.getState().revealBall(seq);
+              }
               revealTimers.delete(seq);
             }, 850);
             revealTimers.set(seq, revealTimer);
@@ -259,7 +365,9 @@ export function useMatchRealtime(
               clearTimeout(existingTimer);
             }
             const timer = setTimeout(() => {
-              useMatchStore.getState().clearPendingCommentary(seq);
+              if (useMatchStore.getState().activeMatchId === targetMatchId) {
+                useMatchStore.getState().clearPendingCommentary(seq);
+              }
               commentaryTimers.delete(seq);
             }, 4000);
             commentaryTimers.set(seq, timer);
@@ -275,21 +383,27 @@ export function useMatchRealtime(
           const payload = envelope.payload as
             | { seq?: number; commentary?: string }
             | undefined;
-          if (typeof payload?.seq === "number" && typeof payload.commentary === "string") {
+          if (
+            typeof payload?.seq === "number" &&
+            typeof payload.commentary === "string"
+          ) {
             const timer = commentaryTimers.get(payload.seq);
             if (timer) {
               clearTimeout(timer);
               commentaryTimers.delete(payload.seq);
             }
             current.applyCommentaryPatch(payload.seq, payload.commentary);
-            listenersRef.current?.onCommentaryPatch?.(payload.seq, payload.commentary);
+            listenersRef.current?.onCommentaryPatch?.(
+              payload.seq,
+              payload.commentary,
+            );
           }
           return;
         }
 
         if (envelope.type === "chat") {
           const payload = envelope.payload as { message?: ChatMessage } | undefined;
-          if (payload?.message) {
+          if (payload?.message && payload.message.matchId === targetMatchId) {
             current.addChatMessage(payload.message);
           }
           return;
@@ -309,7 +423,10 @@ export function useMatchRealtime(
           const payload = envelope.payload as
             | { innings?: number; highlights?: string[] }
             | undefined;
-          if (typeof payload?.innings === "number" && Array.isArray(payload.highlights)) {
+          if (
+            typeof payload?.innings === "number" &&
+            Array.isArray(payload.highlights)
+          ) {
             const activeInnings = current.scorecard?.currentInnings ?? 1;
             if (payload.innings > activeInnings) {
               return;
@@ -328,8 +445,8 @@ export function useMatchRealtime(
     client.start();
 
     return () => {
+      cancelled = true;
       document.removeEventListener("visibilitychange", handleVisibility);
-      uninstallInteractionTracker();
       client.stop();
       clientRef.current = null;
       for (const timer of commentaryTimers.values()) {
@@ -341,7 +458,7 @@ export function useMatchRealtime(
       }
       revealTimers.clear();
     };
-  }, []);
+  }, [activeMatchId]);
 
   return {
     simulateOffline: () => {

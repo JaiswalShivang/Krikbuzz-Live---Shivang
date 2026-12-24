@@ -9,6 +9,14 @@ import type {
   PredictionRecord,
 } from "@/types/krikbuzz";
 
+export interface ServerInningsSummary {
+  readonly id: string;
+  readonly matchId: string;
+  readonly innings: number;
+  readonly highlights: readonly string[];
+  readonly createdAt: string;
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -87,6 +95,12 @@ export const apiClient = {
     );
   },
 
+  getInningsSummaries(matchId: string) {
+    return requestJson<{ summaries: ServerInningsSummary[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/summaries`,
+    );
+  },
+
   simulateNextBall(matchId: string, token: string) {
     return requestJson<{
       ball: BallRecord;
@@ -114,9 +128,23 @@ export const apiClient = {
     );
   },
 
+  getMyPredictions(matchId: string, token: string) {
+    return requestJson<{ predictions: PredictionRecord[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/predictions/me`,
+      undefined,
+      token,
+    );
+  },
+
   getLeaderboard(matchId: string) {
     return requestJson<{ leaderboard: LeaderboardEntry[] }>(
       `/api/matches/${encodeURIComponent(matchId)}/leaderboard`,
+    );
+  },
+
+  getChatMessages(matchId: string) {
+    return requestJson<{ messages: ChatMessage[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/chat`,
     );
   },
 

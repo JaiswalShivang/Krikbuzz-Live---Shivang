@@ -181,6 +181,7 @@ export async function runPhaseCWsStress(
   details.push(
     `50 clients: balls=${step50.ballsObserved} P50=${step50.p50.toFixed(1)}ms P95=${step50.p95.toFixed(1)}ms P99=${step50.p99.toFixed(1)}ms Max=${step50.max.toFixed(1)}ms gaps=${step50.gaps} dups=${step50.duplicates}`,
   );
+  assert(step50.ballsObserved >= 5, `50-client observed only ${step50.ballsObserved} balls (need >= 5)`);
   assert(step50.p95 < 1000, `50-client P95 exceeded 1000ms: ${step50.p95.toFixed(1)}ms`);
   assert(step50.gaps === 0 && step50.duplicates === 0, `50-client integrity failed: gaps=${step50.gaps} dups=${step50.duplicates}`);
   closeAll(step50.clients);

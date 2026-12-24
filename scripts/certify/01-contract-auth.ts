@@ -40,10 +40,15 @@ export async function runPhaseAContractAndAuth(
     user: { id: string; role: string; email: string };
   }>(config.apiUrl, "/api/auth/signup", {
     method: "POST",
-    body: { email: fanEmail, password: fanPassword, name: "Phase A Fan" },
+    body: {
+      email: fanEmail,
+      password: fanPassword,
+      name: "Phase A Fan",
+      role: "admin",
+    },
   });
   assert(signup.status === 201, `Signup expected 201, got ${signup.status}`);
-  assert(signup.data.user.role === "FAN", `Expected FAN role, got ${signup.data.user.role}`);
+  assert(signup.data.user.role === "FAN", `Expected FAN role (privilege escalation blocked), got ${signup.data.user.role}`);
   assert(typeof signup.data.token === "string" && signup.data.token.length > 20, "Missing JWT token");
 
   const dup = await apiJson(config.apiUrl, "/api/auth/signup", {
@@ -115,11 +120,11 @@ export async function runPhaseAContractAndAuth(
   const invalidBucket = await apiJson(config.apiUrl, "/api/matches/demo/predictions", {
     method: "POST",
     token: fanLogin.token,
-    body: { innings: 1, over: 4, bucket: "99+" },
+    body: { innings: 1, over: 4, bucket: "20+" },
   });
   assert(
-    invalidBucket.status === 400 || invalidBucket.status === 422,
-    `Invalid bucket expected 400/422, got ${invalidBucket.status}`,
+    invalidBucket.status === 400,
+    `Invalid bucket expected 400, got ${invalidBucket.status}`,
   );
 
   const emptyChat = await apiJson(config.apiUrl, "/api/matches/demo/chat", {

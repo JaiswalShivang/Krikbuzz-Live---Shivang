@@ -20,11 +20,27 @@ describe("Krikbuzz Live API contract", () => {
 
     const signupRes = await request(app)
       .post("/api/auth/signup")
-      .send({ email: "fan@example.com", password: "Password123!", name: "Fan One" });
+      .send({
+        email: "fan@example.com",
+        password: "Password123!",
+        name: "Fan One",
+        role: "ADMIN",
+      });
     expect(signupRes.status).toBe(201);
     expect(signupRes.body.user.role).toBe("FAN");
     expect(signupRes.body.user.passwordHash).toBeUndefined();
     expect(typeof signupRes.body.token).toBe("string");
+
+    const lowerEscRes = await request(app)
+      .post("/api/auth/signup")
+      .send({
+        email: "fan2@example.com",
+        password: "Password123!",
+        name: "Fan Two",
+        role: "admin",
+      });
+    expect(lowerEscRes.status).toBe(201);
+    expect(lowerEscRes.body.user.role).toBe("FAN");
 
     const dupRes = await request(app)
       .post("/api/auth/signup")
@@ -184,6 +200,12 @@ describe("Krikbuzz Live API contract", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({ innings: 1, over: 1, bucket: "11+" });
     expect(dupRes.status).toBe(409);
+
+    const invalidBucketRes = await request(app)
+      .post("/api/matches/demo/predictions")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ innings: 1, over: 2, bucket: "20+" });
+    expect(invalidBucketRes.status).toBe(400);
   });
 
   it("enforces chat sliding-window rate limit (429 on 6th) and AI moderation (422)", async () => {
@@ -275,6 +297,24 @@ describe("Krikbuzz Live API contract", () => {
       "I can only answer questions using this match's data, and that information is not available.",
     );
     expect(refusalRes.body.answer).not.toMatch(/\d/);
+
+    const salaryRes = await request(app)
+      .post("/api/matches/demo/ask")
+      .send({ question: "How much did Virat Kohli get paid in IPL 2025?" });
+    expect(salaryRes.status).toBe(200);
+    expect(salaryRes.body.answer).toBe(
+      "I can only answer questions using this match's data, and that information is not available.",
+    );
+    expect(salaryRes.body.answer).not.toMatch(/\d/);
+
+    const tomorrowRes = await request(app)
+      .post("/api/matches/demo/ask")
+      .send({ question: "Who won tomorrow's match?" });
+    expect(tomorrowRes.status).toBe(200);
+    expect(tomorrowRes.body.answer).toBe(
+      "I can only answer questions using this match's data, and that information is not available.",
+    );
+    expect(tomorrowRes.body.answer).not.toMatch(/\d/);
   });
 
   it("isolates chat, predictions, leaderboard, summaries, and ask AI per match", async () => {

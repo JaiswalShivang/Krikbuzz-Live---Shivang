@@ -125,3 +125,83 @@ for (const viewport of [
     });
   });
 }
+
+test("completes live UI signup, prediction, fan chat, and grounded Ask AI with zero errors", async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  const server5xx: string[] = [];
+
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  });
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+  page.on("response", (res) => {
+    if (res.status() >= 500) {
+      server5xx.push(`${res.status()} ${res.url()}`);
+    }
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(WEB_URL, { waitUntil: "networkidle" });
+  await page.waitForTimeout(1200);
+
+  await expect(
+    page.locator("[aria-label='Live ball-by-ball feed']:visible").first(),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.getByRole("button", { name: "Sign Up" }).click();
+  const uniqueEmail = `e2e-ui-${Date.now()}@krikbuzz.live`;
+  await page.locator("#auth-name-input").fill("UI E2E Fan");
+  await page.locator("#auth-email-input").fill(uniqueEmail);
+  await page.locator("#auth-password-input").fill("E2ePass!234");
+  await page.getByRole("button", { name: /Create Account/i }).click();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible({
+    timeout: 10000,
+  });
+
+  const openOverButtons = page
+    .locator("[aria-label='Select over']:visible button");
+  const overCount = await openOverButtons.count();
+  for (let i = overCount - 1; i >= 0; i -= 1) {
+    const btn = openOverButtons.nth(i);
+    await btn.click();
+    const lockBtn = page.getByRole("button", { name: /Lock Pick for Over/i });
+    if (await lockBtn.isVisible().catch(() => false)) {
+      if (await lockBtn.isEnabled()) {
+        await lockBtn.click();
+        await expect(
+          page.getByText(/Locked (0-5|6-10|11+) (runs )?for Over/i).first(),
+        ).toBeVisible({ timeout: 8000 });
+        break;
+      }
+    }
+  }
+
+  await page.getByRole("tab", { name: /Fan Chat/i }).click();
+  const marker = `Cracking cover drive ${Date.now()}`;
+  await page.locator("input[name='chatMessage']:visible").fill(marker);
+  await page.locator("button:visible", { hasText: "Send" }).first().click();
+  await expect(page.locator("p:visible", { hasText: marker }).first()).toBeVisible({
+    timeout: 8000,
+  });
+
+  await page.getByRole("tab", { name: /Ask AI/i }).click();
+  await page
+    .locator("button:visible", { hasText: "Who is the top scorer?" })
+    .first()
+    .click();
+  await expect(
+    page.locator("span:visible", { hasText: "Grounded Answer" }).first(),
+  ).toBeVisible({
+    timeout: 12000,
+  });
+
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+  expect(server5xx).toEqual([]);
+});

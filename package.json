@@ -10,7 +10,9 @@
     "docker:down": "docker compose down",
     "test": "npm --prefix server test",
     "test:load": "npm --prefix server run test:load --",
-    "test:certify": "npm --prefix server exec -- tsx scripts/certify/run.ts"
+    "test:certify": "npm --prefix server exec -- tsx scripts/certify/run.ts",
+    "test:e2e": "npx playwright test scripts/certify/08-e2e-ux-bonus.spec.ts --reporter=list",
+    "test:all": "npm --prefix server test && pnpm --dir client lint && pnpm --dir client exec tsc --noEmit && node --test client/tests/pitchAndAudio.test.ts && node --test client/tests/pwaInstall.test.ts && npm run test:certify && npm run test:e2e"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

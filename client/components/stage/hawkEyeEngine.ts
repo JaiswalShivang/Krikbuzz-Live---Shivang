@@ -170,6 +170,46 @@ function getTeamKit(team: string): TeamKit {
       flag: "#FACC15",
     };
   }
+  if (upper === "ENG") {
+    return {
+      jersey: "#EF4444",
+      trim: "#1D4ED8",
+      collar: "#FFFFFF",
+      pants: "#1E3A8A",
+      helmet: "#172554",
+      flag: "#38BDF8",
+    };
+  }
+  if (upper === "SA") {
+    return {
+      jersey: "#16A34A",
+      trim: "#FACC15",
+      collar: "#FACC15",
+      pants: "#14532D",
+      helmet: "#064E3B",
+      flag: "#22C55E",
+    };
+  }
+  if (upper === "NZ") {
+    return {
+      jersey: "#1E293B",
+      trim: "#E2E8F0",
+      collar: "#FFFFFF",
+      pants: "#0F172A",
+      helmet: "#0F172A",
+      flag: "#94A3B8",
+    };
+  }
+  if (upper === "PAK") {
+    return {
+      jersey: "#059669",
+      trim: "#34D399",
+      collar: "#FFFFFF",
+      pants: "#065F46",
+      helmet: "#064E3B",
+      flag: "#10B981",
+    };
+  }
   return {
     jersey: "#38BDF8",
     trim: "#F8FAFC",
@@ -644,7 +684,7 @@ export class HawkEyeEngine {
           life: 0,
           maxLife: 0.5 + seededRand(i * 1.9) * 0.38,
           size: 1.8 + seededRand(i * 3.1) * 2,
-          color: i % 3 === 0 ? "#FEF3C7" : "#F5B800",
+          color: i % 3 === 0 ? "#FDE047" : i % 2 === 0 ? "#7DD3FC" : "#38BDF8",
           gravity: 115,
         });
       }
@@ -668,7 +708,7 @@ export class HawkEyeEngine {
             life: 0,
             maxLife: 0.72 + seededRand(i * 2.3) * 0.5,
             size: 1.8 + seededRand(i * 4.1) * 2.2,
-            color: i % 4 === 0 ? "#FFFFFF" : i % 2 === 0 ? "#FBBF24" : "#F59E0B",
+            color: i % 4 === 0 ? "#FFFFFF" : i % 2 === 0 ? "#F5B700" : "#FB8500",
             gravity: 120,
           });
         }
@@ -707,7 +747,7 @@ export class HawkEyeEngine {
           life: 0,
           maxLife: 0.55 + seededRand(i * 2.9) * 0.4,
           size: 1.8 + seededRand(i * 3.7) * 2,
-          color: i % 3 === 0 ? "#FCA5A5" : "#E11D48",
+          color: i % 3 === 0 ? "#FCA5A5" : "#D91636",
           gravity: 135,
         });
       }
@@ -842,13 +882,13 @@ export class HawkEyeEngine {
     const g = this.getStadiumGeometry();
 
     const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, "#05080F");
-    sky.addColorStop(0.42, "#0B1320");
-    sky.addColorStop(1, "#05080D");
+    sky.addColorStop(0, "#080E18");
+    sky.addColorStop(0.45, "#0D1726");
+    sky.addColorStop(1, "#080E18");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    const tierColors = ["#0E1624", "#0C1320", "#0A101A"];
+    const tierColors = ["#0F1828", "#0D1524", "#0B121E"];
     for (let t = 2; t >= 0; t -= 1) {
       const rx = g.ovalRx * (1.09 + t * 0.09);
       const ry = g.ovalRy * (1.12 + t * 0.13);
@@ -924,14 +964,14 @@ export class HawkEyeEngine {
     ctx.ellipse(g.cx, g.cy, g.ovalRx, g.ovalRy, 0, 0, Math.PI * 2);
     ctx.clip();
 
-    ctx.fillStyle = "#081E14";
+    ctx.fillStyle = "#0A2218";
     ctx.fillRect(0, 0, w, h);
 
     const stripeCount = 14;
     const stripeH = (g.ovalRy * 2) / stripeCount;
     for (let i = 0; i < stripeCount; i += 1) {
       if (i % 2 === 0) {
-        ctx.fillStyle = "#0C2A1C";
+        ctx.fillStyle = "#0E2D20";
         ctx.fillRect(
           g.cx - g.ovalRx,
           g.cy - g.ovalRy + i * stripeH,
@@ -992,9 +1032,9 @@ export class HawkEyeEngine {
 
     const zones: readonly { label: string; start: number; end: number; fill: string }[] = [
       { label: "SHORT", start: 0.16, end: 0.42, fill: "rgba(15,23,42,0.16)" },
-      { label: "GOOD", start: 0.42, end: 0.66, fill: "rgba(0,229,153,0.12)" },
-      { label: "FULL", start: 0.66, end: 0.82, fill: "rgba(245,184,0,0.14)" },
-      { label: "YORKER", start: 0.82, end: 0.94, fill: "rgba(225,29,72,0.18)" },
+      { label: "GOOD", start: 0.42, end: 0.66, fill: "rgba(199,243,107,0.11)" },
+      { label: "FULL", start: 0.66, end: 0.82, fill: "rgba(56,189,248,0.14)" },
+      { label: "YORKER", start: 0.82, end: 0.94, fill: "rgba(240,91,102,0.18)" },
     ];
 
     for (const z of zones) {
@@ -1087,15 +1127,15 @@ export class HawkEyeEngine {
       const fasciaColor =
         this.celebrationKind === "wicket"
           ? Math.sin(tSec * 20) > 0
-            ? "#E11D48"
-            : "#FB7185"
+            ? "#D91636"
+            : "#FDA4AF"
           : this.celebrationKind === "six"
             ? Math.sin(tSec * 18) > 0
-              ? "#FBBF24"
-              : "#F59E0B"
+              ? "#F5B700"
+              : "#FB8500"
             : this.celebrationKind === "four"
-              ? "#F5B800"
-              : "rgba(56,189,248,0.45)";
+              ? "#22D3EE"
+              : "rgba(34,211,238,0.45)";
       for (let t = 0; t < 2; t += 1) {
         const rx = g.ovalRx * (1.09 + t * 0.09);
         const ry = g.ovalRy * (1.12 + t * 0.13);
@@ -1109,8 +1149,8 @@ export class HawkEyeEngine {
       if (this.celebrationKind === "six" || this.celebrationKind === "four") {
         ctx.fillStyle =
           this.celebrationKind === "six"
-            ? "rgba(251,191,36,0.08)"
-            : "rgba(251,191,36,0.04)";
+            ? "rgba(199,243,107,0.08)"
+            : "rgba(56,189,248,0.05)";
         ctx.fillRect(0, 0, this.width, this.height * 0.48);
       }
 
@@ -1224,17 +1264,17 @@ export class HawkEyeEngine {
     now: number,
   ): void {
     const t = now * 0.001;
-    let ringColor = "rgba(0,229,153,0.38)";
+    let ringColor = "rgba(245,183,0,0.34)";
     let lineWidth = 2.2;
 
     if (this.celebrationKind === "four") {
-      ringColor = "#F5B800";
+      ringColor = "#22D3EE";
       lineWidth = 3.2;
     } else if (this.celebrationKind === "six") {
-      ringColor = Math.sin(t * 18) > 0 ? "#FBBF24" : "#F59E0B";
+      ringColor = Math.sin(t * 18) > 0 ? "#F5B700" : "#FB8500";
       lineWidth = 3.8;
     } else if (this.celebrationKind === "wicket") {
-      ringColor = Math.sin(t * 20) > 0 ? "#E11D48" : "#FF3B4E";
+      ringColor = Math.sin(t * 20) > 0 ? "#D91636" : "#FDA4AF";
       lineWidth = 3.8;
     }
 
@@ -1247,7 +1287,7 @@ export class HawkEyeEngine {
     if (this.celebrationKind === "four") {
       const elapsed = now - this.celebrationStartMs;
       const arcSpan = clamp(elapsed / 700, 0, 1) * Math.PI * 0.9;
-      ctx.strokeStyle = "#FEF3C7";
+      ctx.strokeStyle = "#FDE047";
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.ellipse(
@@ -1829,7 +1869,7 @@ export class HawkEyeEngine {
         ctx.save();
         ctx.translate(cx + s.x, baseY + s.y);
         ctx.rotate(s.angle);
-        ctx.strokeStyle = s.isBail ? "#FF3B4E" : "#E11D48";
+        ctx.strokeStyle = s.isBail ? "#FDA4AF" : "#D91636";
         ctx.lineWidth = s.isBail ? 2.2 : 1.7;
         ctx.beginPath();
         if (s.isBail) {
@@ -1854,7 +1894,7 @@ export class HawkEyeEngine {
       ctx.lineTo(cx + ox, baseY - heightPx);
       ctx.stroke();
     }
-    ctx.strokeStyle = "#F5B800";
+    ctx.strokeStyle = "#F5B700";
     ctx.lineWidth = 1.7;
     ctx.beginPath();
     ctx.moveTo(cx - 5.5, baseY - heightPx);
@@ -1891,12 +1931,14 @@ export class HawkEyeEngine {
     const shotT = clamp((elapsedMs - CONTACT_MS) / (SHOT_END_MS - CONTACT_MS), 0, 1);
 
     const traceColor = ball.isWicket
-      ? "#E11D48"
-      : ball.runs === 4 || ball.runs === 6
-        ? "#F5B800"
-        : ball.runs > 0
-          ? "#00E599"
-          : "#F3F6FA";
+      ? "#D91636"
+      : ball.runs === 6
+        ? "#F5B700"
+        : ball.runs === 4
+          ? "#22D3EE"
+          : ball.runs > 0
+            ? "#F5B700"
+            : "#F4F5F7";
 
     if (pitchT > 0) {
       const px = lerp(release.x, bounceX, pitchT);
@@ -1924,8 +1966,10 @@ export class HawkEyeEngine {
     if (pitchT >= 1) {
       const pulse = 4 + ((now * 0.02) % 9);
       ctx.strokeStyle = ball.isWicket
-        ? "rgba(225,29,72,0.85)"
-        : "rgba(245,184,0,0.82)";
+        ? "rgba(240,91,102,0.88)"
+        : ball.runs === 4
+          ? "rgba(125,211,252,0.85)"
+          : "rgba(199,243,107,0.84)";
       ctx.lineWidth = 1.3;
       ctx.beginPath();
       ctx.ellipse(bounceX, bounceY, pulse, pulse * 0.45, 0, 0, Math.PI * 2);
@@ -1988,7 +2032,7 @@ export class HawkEyeEngine {
       }
       ctx.stroke();
 
-      ctx.fillStyle = ball.runs >= 4 ? "#FEF3C7" : traceColor;
+      ctx.fillStyle = ball.runs === 6 ? "#FDE047" : ball.runs === 4 ? "#7DD3FC" : traceColor;
       ctx.beginPath();
       ctx.arc(
         groundX,
@@ -2008,7 +2052,7 @@ export class HawkEyeEngine {
         const retT = easeOutCubic(clamp((elapsedMs - SHOT_END_MS) / 380, 0, 1));
         const rx = lerp(targetEnd.x, g.cx, retT);
         const ry = lerp(targetEnd.y, keeperY - 12, retT);
-        ctx.strokeStyle = "rgba(0,229,153,0.78)";
+        ctx.strokeStyle = "rgba(199,243,107,0.78)";
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 3]);
         ctx.beginPath();

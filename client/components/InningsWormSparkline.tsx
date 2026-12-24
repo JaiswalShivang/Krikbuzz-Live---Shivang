@@ -111,7 +111,7 @@ export function InningsWormSparkline({
       : null;
 
   const isInd = battingTeam.toUpperCase() === "IND";
-  const activeColor = isInd ? "#3B82F6" : "#F5B800";
+  const activeColor = isInd ? "#22D3EE" : "#F5B700";
   const gradId = `worm-area-${isInd ? "ind" : "aus"}-${compact ? "m" : "d"}`;
 
   return (
@@ -208,8 +208,8 @@ export function InningsWormSparkline({
             cx={toX(pt.xIdx)}
             cy={toY(pt.runs)}
             r="3"
-            fill="#E11D48"
-            stroke="#060709"
+            fill="#D91636"
+            stroke="#07080B"
             strokeWidth="1"
           />
         ))}

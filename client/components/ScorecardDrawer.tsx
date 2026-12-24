@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { BarChart3, Layers, ListOrdered } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { BarChart3, Layers, ListOrdered, Users } from "lucide-react";
 import { MatchGraphs } from "@/components/MatchGraphs";
+import { SquadsGrid } from "@/components/SquadsGrid";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import { getBallChipClasses, getBallChipLabel, getBallTone } from "@/lib/ballFormat";
 import { pluralize } from "@/lib/formatHelpers";
@@ -12,17 +13,24 @@ import {
   deriveOverSummaries,
 } from "@/lib/scorecardStats";
 
-type DrawerTab = "SCORECARD" | "GRAPHS" | "OVERS";
+export type DrawerTab = "SCORECARD" | "GRAPHS" | "OVERS" | "SQUADS";
 
 interface ScorecardDrawerProps {
   readonly open: boolean;
+  readonly preferredTab?: DrawerTab | null;
 }
 
-export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
+export function ScorecardDrawer({ open, preferredTab = null }: ScorecardDrawerProps) {
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("SCORECARD");
 
+  useEffect(() => {
+    if (open && preferredTab) {
+      queueMicrotask(() => setDrawerTab(preferredTab));
+    }
+  }, [open, preferredTab]);
+
   const view = useActiveMatchView();
-  const { balls, scorecard, totalOvers, teamA } = view;
+  const { balls, scorecard, totalOvers, teamA, teamB } = view;
 
   const activeInnings = scorecard?.currentInnings ?? 1;
   const maxOvers = scorecard?.totalOvers ?? totalOvers;
@@ -64,6 +72,17 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
       .reverse();
   }, [overSummaries, balls, activeInnings]);
 
+  const tabs: readonly {
+    readonly id: DrawerTab;
+    readonly label: string;
+    readonly Icon: typeof ListOrdered;
+  }[] = [
+    { id: "SCORECARD", label: "Scorecard", Icon: ListOrdered },
+    { id: "GRAPHS", label: "Graphs", Icon: BarChart3 },
+    { id: "OVERS", label: "Overs", Icon: Layers },
+    { id: "SQUADS", label: "Squads", Icon: Users },
+  ];
+
   return (
     <div
       className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
@@ -72,71 +91,55 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
       aria-hidden={!open}
     >
       <div className="overflow-hidden">
-        <div className="mt-3 border-t border-white/[0.06] pt-3">
-          <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="mt-2 border-t border-white/[0.08] bg-[#101218] pt-3 pb-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08]">
             <div
-              className="inline-flex rounded-lg bg-[#0B0F17] p-0.5 border border-white/[0.06]"
+              className="slim-scroll flex items-center gap-1 overflow-x-auto"
               role="tablist"
               aria-label="Scorecard views"
             >
-              <button
-                type="button"
-                role="tab"
-                tabIndex={open ? 0 : -1}
-                aria-selected={drawerTab === "SCORECARD"}
-                onClick={() => setDrawerTab("SCORECARD")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-                  drawerTab === "SCORECARD"
-                    ? "bg-white/[0.1] text-[#F3F6FA] shadow-sm"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                <ListOrdered className="h-3.5 w-3.5" />
-                <span>Scorecard</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                tabIndex={open ? 0 : -1}
-                aria-selected={drawerTab === "GRAPHS"}
-                onClick={() => setDrawerTab("GRAPHS")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-                  drawerTab === "GRAPHS"
-                    ? "bg-white/[0.1] text-[#F3F6FA] shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                <BarChart3 className="h-3.5 w-3.5" />
-                <span>Graphs</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                tabIndex={open ? 0 : -1}
-                aria-selected={drawerTab === "OVERS"}
-                onClick={() => setDrawerTab("OVERS")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
-                  drawerTab === "OVERS"
-                    ? "bg-white/[0.1] text-[#F3F6FA] shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5" />
-                <span>Overs</span>
-              </button>
+              {tabs.map(({ id, label, Icon }) => {
+                const active = drawerTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    tabIndex={open ? 0 : -1}
+                    aria-selected={active}
+                    onClick={() => setDrawerTab(id)}
+                    className={`relative inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? "text-[#F5B700]"
+                        : "text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{label}</span>
+                    {active && (
+                      <span
+                        className="pointer-events-none absolute right-0 bottom-0 left-0 h-[2px] bg-[#F5B700] shadow-[0_0_10px_rgba(245,183,0,0.45)]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
-            <span className="text-[11px] text-slate-400">
+            <span className="pb-2 font-mono text-[11px] text-[#9AA7B8]">
               {battingTeam} · Innings{" "}
-              <span className="font-mono tabular-nums">{activeInnings}</span>
+              <span className="tabular-nums text-[#F5F7FA]">
+                {activeInnings}
+              </span>
             </span>
           </div>
 
           {drawerTab === "SCORECARD" ? (
             <div className="grid gap-3 lg:grid-cols-2">
-              <div className="overflow-x-auto rounded-lg border border-white/[0.05] bg-[#0B0F17]/60">
+              <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#07080B]/85">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-white/[0.05] text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                  <thead className="border-b border-white/[0.08] text-[10px] font-semibold uppercase tracking-wider text-[#9AA7B8]">
                     <tr>
                       <th className="px-3 py-2 font-medium">Batter</th>
                       <th className="px-2 py-2 text-right font-medium">R</th>
@@ -146,12 +149,12 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
                       <th className="px-3 py-2 text-right font-medium">SR</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.04]">
+                  <tbody className="divide-y divide-white/[0.05]">
                     {battingRows.length === 0 ? (
                       <tr>
                         <td
                           colSpan={6}
-                          className="px-3 py-4 text-center text-slate-500"
+                          className="px-3 py-4 text-center text-[#9AA7B8]"
                         >
                           No batting data yet.
                         </td>
@@ -161,16 +164,14 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
                         <tr
                           key={row.name}
                           className={
-                            row.isOut
-                              ? "text-slate-500"
-                              : "text-slate-200"
+                            row.isOut ? "text-[#9AA7B8]" : "text-[#F5F7FA]"
                           }
                         >
                           <td className="px-3 py-2 font-medium">
                             <span className="inline-flex items-center gap-1.5">
                               {row.isStriker && (
                                 <span
-                                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#00E599]"
+                                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F5B700]"
                                   aria-hidden="true"
                                 />
                               )}
@@ -180,19 +181,19 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
                               </span>
                             </span>
                           </td>
-                          <td className="px-2 py-2 text-right font-mono font-semibold tabular-nums">
+                          <td className="px-2 py-2 text-right font-mono font-bold tabular-nums">
                             {row.runs}
                           </td>
-                          <td className="px-2 py-2 text-right font-mono tabular-nums text-slate-400">
+                          <td className="px-2 py-2 text-right font-mono tabular-nums text-[#9AA7B8]">
                             {row.balls}
                           </td>
-                          <td className="px-2 py-2 text-right font-mono tabular-nums text-slate-400">
+                          <td className="px-2 py-2 text-right font-mono tabular-nums text-[#22D3EE]">
                             {row.fours}
                           </td>
-                          <td className="px-2 py-2 text-right font-mono tabular-nums text-slate-400">
+                          <td className="px-2 py-2 text-right font-mono tabular-nums text-[#F5B700]">
                             {row.sixes}
                           </td>
-                          <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-400">
+                          <td className="px-3 py-2 text-right font-mono tabular-nums text-[#9AA7B8]">
                             {row.strikeRate.toFixed(0)}
                           </td>
                         </tr>
@@ -202,9 +203,9 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
                 </table>
               </div>
 
-              <div className="overflow-x-auto rounded-lg border border-white/[0.05] bg-[#0B0F17]/60">
+              <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#07080B]/85">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-white/[0.05] text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                  <thead className="border-b border-white/[0.08] text-[10px] font-semibold uppercase tracking-wider text-[#9AA7B8]">
                     <tr>
                       <th className="px-3 py-2 font-medium">Bowler</th>
                       <th className="px-2 py-2 text-right font-medium">O</th>
@@ -214,39 +215,39 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
                       <th className="px-3 py-2 text-right font-medium">Dots</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.04]">
+                  <tbody className="divide-y divide-white/[0.05]">
                     {bowlingRows.length === 0 ? (
                       <tr>
                         <td
                           colSpan={6}
-                          className="px-3 py-4 text-center text-slate-500"
+                          className="px-3 py-4 text-center text-[#9AA7B8]"
                         >
                           No bowling data yet.
                         </td>
                       </tr>
                     ) : (
                       bowlingRows.map((row) => (
-                        <tr key={row.name} className="text-slate-200">
+                        <tr key={row.name} className="text-[#F5F7FA]">
                           <td className="px-3 py-2 font-medium">{row.name}</td>
-                          <td className="px-2 py-2 text-right font-mono tabular-nums text-slate-400">
+                          <td className="px-2 py-2 text-right font-mono tabular-nums text-[#9AA7B8]">
                             {row.overs}
                           </td>
                           <td className="px-2 py-2 text-right font-mono tabular-nums">
                             {row.runs}
                           </td>
                           <td
-                            className={`px-2 py-2 text-right font-mono font-semibold tabular-nums ${
+                            className={`px-2 py-2 text-right font-mono font-bold tabular-nums ${
                               row.wickets > 0
-                                ? "text-[#FF3B4E]"
-                                : "text-slate-400"
+                                ? "text-[#F43F5E]"
+                                : "text-[#9CA3AF]"
                             }`}
                           >
                             {row.wickets}
                           </td>
-                          <td className="px-2 py-2 text-right font-mono tabular-nums text-slate-400">
+                          <td className="px-2 py-2 text-right font-mono tabular-nums text-[#9AA7B8]">
                             {row.economy.toFixed(1)}
                           </td>
-                          <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-400">
+                          <td className="px-3 py-2 text-right font-mono tabular-nums text-[#9AA7B8]">
                             {row.dots}
                           </td>
                         </tr>
@@ -263,34 +264,42 @@ export function ScorecardDrawer({ open }: ScorecardDrawerProps) {
               currentInnings={activeInnings}
               battingTeam={battingTeam}
             />
+          ) : drawerTab === "SQUADS" ? (
+            <SquadsGrid
+              teamA={teamA}
+              teamB={teamB}
+              battingTeam={battingTeam}
+              currentBatter={scorecard?.currentBatter ?? null}
+              currentBowler={scorecard?.currentBowler ?? null}
+            />
           ) : (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {overCards.length === 0 ? (
-                <div className="col-span-full rounded-lg border border-white/[0.06] bg-[#0B0F17]/60 px-4 py-6 text-center text-xs text-zinc-400">
+                <div className="col-span-full rounded-xl border border-white/[0.08] bg-[#07080B]/80 px-4 py-6 text-center text-xs text-[#9CA3AF]">
                   Over summaries appear once bowling begins.
                 </div>
               ) : (
                 overCards.map((card) => (
                   <div
                     key={`${card.innings}-${card.over}`}
-                    className="rounded-lg border border-white/[0.06] bg-[#0B0F17]/65 px-3 py-2.5"
+                    className="rounded-xl border border-white/[0.08] bg-[#07080B]/85 px-3 py-2.5"
                   >
                     <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-mono font-bold uppercase text-white">
+                      <span className="font-mono font-bold uppercase text-[#F5F7FA]">
                         Over {card.over + 1} · {card.bowlerLabel}
                       </span>
-                      <span className="shrink-0 font-mono tabular-nums text-zinc-300">
+                      <span className="shrink-0 font-mono tabular-nums text-[#9AA7B8]">
                         {pluralize(card.runs, "run")} ·{" "}
                         {pluralize(card.wickets, "wkt")}
                       </span>
                     </div>
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1.5">
                       {card.overBalls.map((ball) => {
                         const tone = getBallTone(ball);
                         return (
                           <span
                             key={ball.seq}
-                            className={`inline-flex h-6 min-w-6 items-center justify-center rounded px-1 font-mono text-[10.5px] font-bold tabular-nums ${getBallChipClasses(tone)}`}
+                            className={`inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 font-mono text-[10.5px] tabular-nums ${getBallChipClasses(tone)}`}
                           >
                             {getBallChipLabel(ball)}
                           </span>

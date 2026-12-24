@@ -1,10 +1,9 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Mic, MicOff, Send, Sparkles } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { isRefusalAnswer } from "@/lib/ballFormat";
-import { MATCH_ID } from "@/lib/config";
 import { pluralize } from "@/lib/formatHelpers";
 import { useMatchStore } from "@/store/useMatchStore";
 
@@ -27,14 +26,23 @@ interface SpeechRecognitionInstance {
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
 
-export function AskAiPanel() {
+interface AskAiPanelProps {
+  readonly promptRequest?: {
+    readonly prompt: string;
+    readonly seq: number;
+  } | null;
+}
+
+export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
   const inputId = useId();
+  const lastPromptSeqRef = useRef(0);
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
+  const activeMatchId = useMatchStore((state) => state.activeMatchId);
   const askHistory = useMatchStore((state) => state.askHistory);
   const ballCount = useMatchStore((state) => state.balls.length);
   const user = useMatchStore((state) => state.user);
@@ -56,7 +64,7 @@ export function AskAiPanel() {
     setError(null);
 
     try {
-      const response = await apiClient.askMatch(MATCH_ID, trimmed);
+      const response = await apiClient.askMatch(activeMatchId, trimmed);
       addAskExchange({
         id: crypto.randomUUID(),
         question: trimmed,
@@ -73,6 +81,22 @@ export function AskAiPanel() {
       setLoading(false);
     }
   };
+
+  const submitQuestionRef = useRef(submitQuestion);
+  useEffect(() => {
+    submitQuestionRef.current = submitQuestion;
+  });
+
+  useEffect(() => {
+    if (!promptRequest || promptRequest.seq <= lastPromptSeqRef.current) {
+      return;
+    }
+    lastPromptSeqRef.current = promptRequest.seq;
+    queueMicrotask(() => {
+      setQuestion(promptRequest.prompt);
+      void submitQuestionRef.current(promptRequest.prompt);
+    });
+  }, [promptRequest]);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -127,15 +151,15 @@ export function AskAiPanel() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-268px)] min-h-[340px] flex-col overflow-hidden bg-[#0B0E14] lg:h-full lg:min-h-0 lg:max-h-none">
+    <div className="flex h-[calc(100dvh-268px)] min-h-[340px] flex-col overflow-hidden bg-[#101218] lg:h-full lg:min-h-0 lg:max-h-none">
       <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-white" />
-          <h3 className="font-mono text-xs font-semibold tracking-wider uppercase text-[#F3F6FA]">
+          <Sparkles className="h-4 w-4 text-[#22D3EE]" />
+          <h3 className="font-mono text-xs font-semibold tracking-wider uppercase text-[#F4F5F7]">
             Ask the Match
           </h3>
         </div>
-        <span className="border border-white/[0.12] bg-[#060709] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider uppercase text-slate-300">
+        <span className="rounded-[4px] border border-white/[0.12] bg-[#07080B] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider uppercase text-[#9CA3AF]">
           Verified Terminal
         </span>
       </div>
@@ -143,30 +167,30 @@ export function AskAiPanel() {
       <div className="slim-scroll flex-1 space-y-3 overflow-y-auto px-4 py-4">
         {askHistory.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2.5 px-4 text-center">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.05] text-slate-300">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#171B24] text-[#22D3EE]">
               <Sparkles className="h-5 w-5" />
             </span>
-            <p className="max-w-[270px] text-sm leading-relaxed text-slate-400">
+            <p className="max-w-[270px] text-sm leading-relaxed text-[#9CA3AF]">
               Ask anything about runs, overs, batters, or wickets in this match.
             </p>
           </div>
         ) : (
           askHistory.map((item) => (
             <div key={item.id} className="space-y-2">
-              <div className="rounded-xl border border-white/[0.06] bg-white/[0.035] px-3 py-2 text-[13px] font-medium text-[#F3F6FA]">
+              <div className="rounded-lg border border-white/[0.08] bg-[#171B24] px-3 py-2 text-[13px] font-medium text-[#F4F5F7]">
                 {item.question}
               </div>
               <div
-                className={`card-rise border px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                className={`card-rise rounded-lg border px-3.5 py-2.5 text-[13px] leading-relaxed ${
                   item.isRefusal
-                    ? "border-slate-500/25 bg-slate-800/35 text-slate-300 backdrop-blur-sm"
-                    : "border-white/[0.08] border-l-2 border-l-[#00E599] bg-[#060709] text-slate-100"
+                    ? "border-white/[0.12] bg-[#0B0D12] text-[#9CA3AF]"
+                    : "border-white/[0.08] border-l-2 border-l-[#22D3EE] bg-[#07080B] text-[#F4F5F7]"
                 }`}
               >
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
                   <span
                     className={`font-mono text-[10px] font-semibold tracking-wider uppercase ${
-                      item.isRefusal ? "text-zinc-300" : "text-[#00E599]"
+                      item.isRefusal ? "text-[#9CA3AF]" : "text-[#22D3EE]"
                     }`}
                   >
                     {item.isRefusal
@@ -174,7 +198,7 @@ export function AskAiPanel() {
                       : "Grounded Answer"}
                   </span>
                   {!item.isRefusal && (
-                    <span className="border border-white/[0.1] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[9.5px] tracking-wider uppercase text-zinc-400">
+                    <span className="rounded border border-white/[0.1] bg-[#101218] px-1.5 py-0.5 font-mono text-[9.5px] tracking-wider uppercase text-[#9CA3AF]">
                       SOURCE:{" "}
                       {pluralize(ballCount, "VERIFIED DELIVERY", "VERIFIED DELIVERIES")}{" "}
                       · 0 HALLUCINATIONS
@@ -189,14 +213,14 @@ export function AskAiPanel() {
       </div>
 
       {listening && (
-        <div className="mx-3.5 mb-2 flex items-center gap-2 rounded-lg bg-[#00E599]/12 px-3 py-1.5">
+        <div className="mx-3.5 mb-2 flex items-center gap-2 rounded-lg bg-[#22D3EE]/14 px-3 py-1.5">
           <div className="flex h-4 items-end gap-0.5" aria-hidden="true">
-            <span className="voice-bar h-2 w-0.5 bg-[#00E599]" />
-            <span className="voice-bar voice-bar-delay-1 h-4 w-0.5 bg-[#00E599]" />
-            <span className="voice-bar voice-bar-delay-2 h-3 w-0.5 bg-[#00E599]" />
-            <span className="voice-bar voice-bar-delay-3 h-4 w-0.5 bg-[#00E599]" />
+            <span className="voice-bar h-2 w-0.5 bg-[#22D3EE]" />
+            <span className="voice-bar voice-bar-delay-1 h-4 w-0.5 bg-[#22D3EE]" />
+            <span className="voice-bar voice-bar-delay-2 h-3 w-0.5 bg-[#22D3EE]" />
+            <span className="voice-bar voice-bar-delay-3 h-4 w-0.5 bg-[#22D3EE]" />
           </div>
-          <span className="text-xs font-medium text-[#00E599]">
+          <span className="text-xs font-medium text-[#22D3EE]">
             Listening...
           </span>
         </div>
@@ -204,14 +228,14 @@ export function AskAiPanel() {
 
       {error && (
         <div
-          className="mx-3.5 mb-2 rounded-lg bg-rose-500/12 px-3 py-1.5 text-xs text-rose-300"
+          className="mx-3.5 mb-2 rounded-lg border border-[#D91636]/50 bg-[#D91636]/18 px-3 py-1.5 text-xs text-[#FCA5A5]"
           role="alert"
         >
           {error}
         </div>
       )}
 
-      <div className="border-t border-white/[0.06] px-3 pt-2.5 pb-3">
+      <div className="border-t border-white/[0.08] px-3 pt-2.5 pb-3">
         <div className="relative mb-2.5">
           <div className="slim-scroll flex gap-1.5 overflow-x-auto pr-5 sm:flex-wrap sm:overflow-visible sm:pr-0">
             {QUICK_PROMPTS.map((prompt) => (
@@ -219,14 +243,14 @@ export function AskAiPanel() {
                 key={prompt}
                 type="button"
                 onClick={() => void submitQuestion(prompt)}
-                className="shrink-0 whitespace-nowrap rounded-full bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-white/[0.08] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+                className="shrink-0 whitespace-nowrap rounded-full border border-white/[0.08] bg-[#171B24] px-3 py-1.5 text-xs font-medium text-[#F4F5F7] transition hover:border-[#F5B700]/40 hover:text-[#F5B700] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
               >
                 {prompt}
               </button>
             ))}
           </div>
           <div
-            className="pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-[#0B0E14] to-transparent sm:hidden"
+            className="pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-[#101218] to-transparent sm:hidden"
             aria-hidden="true"
           />
         </div>
@@ -241,22 +265,22 @@ export function AskAiPanel() {
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask about this match..."
             maxLength={500}
-            className="min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-sm text-[#F3F6FA] placeholder-slate-500 transition focus:border-white/25 focus:outline-none"
+            className="min-w-0 flex-1 rounded-lg border border-white/[0.12] bg-[#090B10] px-3 py-2 text-sm text-[#F4F5F7] placeholder-[#9CA3AF] transition focus:border-[#F5B700] focus:outline-none"
           />
           <button
             type="button"
             onClick={handleToggleVoice}
             aria-pressed={listening}
             aria-label="Toggle voice input"
-            className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+            className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE]/60 ${
               listening
-                ? "bg-[#00E599]/18 text-[#00E599]"
-                : "bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] hover:text-white"
+                ? "bg-[#22D3EE]/18 text-[#22D3EE]"
+                : "bg-[#171B24] text-[#9CA3AF] hover:text-[#F4F5F7]"
             }`}
           >
             {listening && (
               <span
-                className="mic-ring pointer-events-none absolute inset-0 rounded-lg border border-[#00E599]/60"
+                className="mic-ring pointer-events-none absolute inset-0 rounded-lg border border-[#22D3EE]/60"
                 aria-hidden="true"
               />
             )}
@@ -269,7 +293,7 @@ export function AskAiPanel() {
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#00E599] px-3.5 text-xs font-semibold text-[#052016] transition hover:bg-[#19EB9F] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00E599]/60"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#F5B700] px-3.5 text-xs font-bold text-[#07080B] transition hover:bg-[#FFC928] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B700]/60"
           >
             <Send className="h-3.5 w-3.5" />
             <span>{loading ? "..." : "Ask"}</span>

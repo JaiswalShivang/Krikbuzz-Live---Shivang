@@ -163,7 +163,7 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
       const nextBall = state.balls.at(-1);
       const prevBall = prevState.balls.at(-1);
 
-      if (state.selectedMatchId !== prevState.selectedMatchId) {
+      if (state.activeMatchId !== prevState.activeMatchId) {
         lastSeqRef.current = 0;
         engine.resetSequence();
       }
@@ -273,11 +273,11 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
   return (
     <section
       aria-label="Live stadium arena"
-      className={`relative w-full overflow-hidden border-b border-white/[0.08] bg-[#05080D] ${containerShakeClass}`}
+      className={`relative w-full overflow-hidden border-b border-white/[0.08] bg-[#080E18] ${containerShakeClass}`}
     >
       {!showCanvas && (
         <div className="flex items-center justify-between px-3 py-2">
-          <span className="font-mono text-[11px] font-semibold text-zinc-200">
+          <span className="font-mono text-[11px] font-semibold text-[#F5F7FA]">
             {mobileSummary}
           </span>
           <button
@@ -285,7 +285,7 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
             onClick={() => setMobileOpen(true)}
             aria-expanded={false}
             aria-label="Expand stadium arena"
-            className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.15] bg-[#0B0E14] px-2 font-mono text-[10px] text-zinc-200 cursor-pointer"
+            className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.15] bg-[#101218] px-2 font-mono text-[10px] text-[#F4F5F7] cursor-pointer"
           >
             <span>Show</span>
             <ChevronDown className="h-3 w-3" />
@@ -295,7 +295,7 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
 
       {showCanvas && (
         <div
-          className={`relative w-full bg-[#05080D] ${
+          className={`relative w-full bg-[#080E18] ${
             isDesktop ? "h-[clamp(320px,44vh,460px)]" : "aspect-[16/10]"
           }`}
         >
@@ -320,7 +320,7 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
 
             <div className="flex shrink-0 items-center gap-1">
               {isSpeaking && (
-                <span className="hidden rounded border border-[#00E599]/35 bg-[#00E599]/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider uppercase text-[#00E599] backdrop-blur-md sm:inline">
+                <span className="hidden rounded-[4px] border border-[#22D3EE]/45 bg-[#22D3EE]/14 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider uppercase text-[#22D3EE] backdrop-blur-md sm:inline">
                   ON AIR
                 </span>
               )}
@@ -329,10 +329,10 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
                   const isHighlighted = activePreviewChip === chip;
                   const activeCls =
                     chip === "W"
-                      ? "border-[#E11D48] bg-[#E11D48] text-white"
-                      : chip === "1"
-                        ? "border-[#00E599] bg-[#00E599] text-[#060709]"
-                        : "border-[#F5B800] bg-[#F5B800] text-[#060709]";
+                      ? "border-[#F43F5E] bg-[#D91636] text-white"
+                      : chip === "4"
+                        ? "border-[#22D3EE] bg-[#22D3EE]/25 text-[#22D3EE]"
+                        : "border-[#F5B700] bg-[#F5B700] text-[#07080B]";
                   const ariaLabel =
                     chip === "W"
                       ? "Simulate Wicket"
@@ -407,24 +407,26 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
               className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
             >
               {takeover.kind === "WICKET" && (
-                <div className="kinetic-wicket-flash absolute inset-0 bg-[#E11D48]/35" />
+                <div className="kinetic-wicket-flash absolute inset-0 bg-[#D91636]/35" />
               )}
               {takeover.kind === "SIX" && (
-                <div className="floodlight-sweep absolute -inset-y-10 w-1/2 bg-gradient-to-r from-transparent via-[#F5B800]/26 to-transparent" />
+                <div className="floodlight-sweep absolute -inset-y-10 w-1/2 bg-gradient-to-r from-transparent via-[#F5B700]/30 to-transparent" />
               )}
               {takeover.kind === "FOUR" && (
-                <div className="speed-line-slice absolute right-0 bottom-0 left-0 h-0.5 bg-gradient-to-r from-transparent via-[#F5B800] to-transparent" />
+                <div className="speed-line-slice absolute right-0 bottom-0 left-0 h-0.5 bg-gradient-to-r from-transparent via-[#22D3EE] to-transparent" />
               )}
 
-              <div className="absolute inset-x-0 bottom-0 flex min-h-[60px] max-h-[34%] items-end bg-gradient-to-t from-[#05080D]/95 via-[#05080D]/82 to-transparent px-3 pt-4 pb-2 pr-30 sm:min-h-[72px] sm:items-center sm:px-4 sm:pt-4 sm:pb-2.5 sm:pr-36">
+              <div className="absolute inset-x-0 bottom-0 flex min-h-[60px] max-h-[34%] items-end bg-gradient-to-t from-[#07080B]/96 via-[#07080B]/84 to-transparent px-3 pt-4 pb-2 pr-30 sm:min-h-[72px] sm:items-center sm:px-4 sm:pt-4 sm:pb-2.5 sm:pr-36">
                 <div className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
                   <div className="flex min-w-0 items-center gap-2 sm:hidden">
                     {takeover.metric && (
                       <span
                         className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-extrabold tracking-[0.14em] uppercase ${
                           takeover.kind === "WICKET"
-                            ? "bg-[#E11D48] text-white"
-                            : "bg-[#F5B800] text-[#060709]"
+                            ? "bg-[#D91636] text-white"
+                            : takeover.kind === "FOUR"
+                              ? "bg-[#22D3EE] text-[#07080B]"
+                              : "bg-[#F5B700] text-[#07080B]"
                         }`}
                       >
                         {takeover.metric}
@@ -433,16 +435,18 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
                     <div
                       className={`truncate font-display text-xl font-extrabold italic leading-none tracking-tight uppercase ${
                         takeover.kind === "WICKET"
-                          ? "text-white drop-shadow-[0_2px_18px_rgba(225,29,72,0.85)]"
+                          ? "text-white drop-shadow-[0_2px_18px_rgba(217,22,54,0.85)]"
                           : takeover.kind === "OVER"
-                            ? "text-white"
-                            : "text-[#F5B800] drop-shadow-[0_2px_18px_rgba(245,184,0,0.6)]"
+                            ? "text-[#F4F5F7]"
+                            : takeover.kind === "FOUR"
+                              ? "text-[#22D3EE] drop-shadow-[0_2px_18px_rgba(34,211,238,0.55)]"
+                              : "text-[#F5B700] drop-shadow-[0_2px_18px_rgba(245,183,0,0.55)]"
                       }`}
                     >
                       {takeover.headline}
                     </div>
                   </div>
-                  <div className="truncate font-mono text-[10px] font-semibold tracking-wide text-zinc-200 sm:hidden">
+                  <div className="truncate font-mono text-[10px] font-semibold tracking-wide text-[#F4F5F7] sm:hidden">
                     {takeover.subline}
                   </div>
 
@@ -450,8 +454,10 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
                     <span
                       className={`hidden shrink-0 rounded px-2.5 py-0.5 font-mono text-[10px] font-extrabold tracking-[0.18em] uppercase sm:inline ${
                         takeover.kind === "WICKET"
-                          ? "bg-[#E11D48] text-white"
-                          : "bg-[#F5B800] text-[#060709]"
+                          ? "bg-[#D91636] text-white"
+                          : takeover.kind === "FOUR"
+                            ? "bg-[#22D3EE] text-[#07080B]"
+                            : "bg-[#F5B700] text-[#07080B]"
                       }`}
                     >
                       {takeover.metric}
@@ -461,15 +467,17 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
                     <div
                       className={`whitespace-nowrap font-display text-4xl font-extrabold italic leading-none tracking-tight uppercase ${
                         takeover.kind === "WICKET"
-                          ? "text-white drop-shadow-[0_2px_18px_rgba(225,29,72,0.85)]"
+                          ? "text-white drop-shadow-[0_2px_18px_rgba(217,22,54,0.85)]"
                           : takeover.kind === "OVER"
-                            ? "text-white"
-                            : "text-[#F5B800] drop-shadow-[0_2px_18px_rgba(245,184,0,0.6)]"
+                            ? "text-[#F4F5F7]"
+                            : takeover.kind === "FOUR"
+                              ? "text-[#22D3EE] drop-shadow-[0_2px_18px_rgba(34,211,238,0.55)]"
+                              : "text-[#F5B700] drop-shadow-[0_2px_18px_rgba(245,183,0,0.55)]"
                       }`}
                     >
                       {takeover.headline}
                     </div>
-                    <div className="mt-0.5 truncate font-mono text-xs font-semibold tracking-wide text-zinc-200">
+                    <div className="mt-0.5 truncate font-mono text-xs font-semibold tracking-wide text-[#F4F5F7]">
                       {takeover.subline}
                     </div>
                   </div>

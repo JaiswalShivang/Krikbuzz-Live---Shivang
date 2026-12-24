@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Lock, Trophy, X } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
-import { MATCH_ID } from "@/lib/config";
 import { pluralize, safeVibrate } from "@/lib/formatHelpers";
 import {
   deriveInningsBattingStats,
@@ -36,9 +35,9 @@ const BUCKETS: readonly {
   hint: string;
   topAccent: string;
 }[] = [
-  { value: "0-5", label: "0–5", hint: "Quiet over", topAccent: "bg-sky-400" },
-  { value: "6-10", label: "6–10", hint: "Steady pace", topAccent: "bg-[#00E599]" },
-  { value: "11+", label: "11+", hint: "Big over", topAccent: "bg-[#F5B800]" },
+  { value: "0-5", label: "0–5", hint: "Quiet over", topAccent: "bg-[#22D3EE]" },
+  { value: "6-10", label: "6–10", hint: "Steady pace", topAccent: "bg-[#F5B700]" },
+  { value: "11+", label: "11+", hint: "Big over", topAccent: "bg-[#FF9F1C]" },
 ];
 
 function getBucketForRuns(runs: number): PredictionBucket {
@@ -47,7 +46,17 @@ function getBucketForRuns(runs: number): PredictionBucket {
   return "11+";
 }
 
-export function PredictLeaderboardPanel() {
+interface PredictLeaderboardPanelProps {
+  readonly preselectBucket?: {
+    readonly bucket: PredictionBucket;
+    readonly seq: number;
+  } | null;
+}
+
+export function PredictLeaderboardPanel({
+  preselectBucket = null,
+}: PredictLeaderboardPanelProps) {
+  const activeMatchId = useMatchStore((state) => state.activeMatchId);
   const scorecard = useMatchStore((state) => state.scorecard);
   const balls = useMatchStore((state) => state.balls);
   const displayedScorecard = useMatchStore((state) => state.displayedScorecard);
@@ -126,6 +135,15 @@ export function PredictLeaderboardPanel() {
     over: number;
   } | null>(null);
   const [selectedBucket, setSelectedBucket] = useState<PredictionBucket>("6-10");
+
+  useEffect(() => {
+    if (!preselectBucket) {
+      return;
+    }
+    queueMicrotask(() => {
+      setSelectedBucket(preselectBucket.bucket);
+    });
+  }, [preselectBucket]);
   const [boardView, setBoardView] = useState<"LEADERBOARD" | "MY_PICKS">("LEADERBOARD");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -214,7 +232,7 @@ export function PredictLeaderboardPanel() {
 
     try {
       const response = await apiClient.submitPrediction(
-        MATCH_ID,
+        activeMatchId,
         {
           innings: targetInnings,
           over: targetOver,
@@ -243,10 +261,10 @@ export function PredictLeaderboardPanel() {
   const ringOffset = ringCircumference * (1 - ringRatio);
   const ringColor =
     ballsLeftBeforeLock <= 1
-      ? "#E11D48"
+      ? "#D91636"
       : ballsLeftBeforeLock <= 3
-        ? "#F5B800"
-        : "#00E599";
+        ? "#FF9F1C"
+        : "#F5B700";
 
   const myPicksList = useMemo(() => {
     return Object.values(predictionsByKey)
@@ -285,36 +303,36 @@ export function PredictLeaderboardPanel() {
   }, [predictionsByKey, visibleBalls]);
 
   return (
-    <div className="slim-scroll flex flex-col bg-[#0B0E14] pb-[102px] lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pb-0">
+    <div className="slim-scroll flex flex-col bg-[#101218] pb-[102px] lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pb-0">
       {scoreToast && (
         <div
-          className="toast-pop fixed top-16 right-4 z-40 flex items-center gap-2 rounded-full border border-[#00E599]/35 bg-[#0C1C17]/95 px-4 py-2 text-xs font-semibold tracking-wide text-[#00E599] shadow-[0_0_24px_-6px_rgba(0,229,153,0.45)] backdrop-blur-md"
+          className="toast-pop fixed top-16 right-4 z-40 flex items-center gap-2 rounded-full border border-[#F5B700]/40 bg-[#101218]/96 px-4 py-2 text-xs font-semibold tracking-wide text-[#F5B700] shadow-[0_0_24px_-6px_rgba(245,183,0,0.45)] backdrop-blur-md"
           role="status"
           aria-live="polite"
         >
-          <Trophy className="h-3.5 w-3.5 shrink-0 text-[#F5B800]" />
+          <Trophy className="h-3.5 w-3.5 shrink-0 text-[#F5B700]" />
           <span>{scoreToast}</span>
           <button
             type="button"
             onClick={() => setScoreToast(null)}
             aria-label="Dismiss score alert"
-            className="text-zinc-400 transition hover:text-white cursor-pointer"
+            className="text-[#9CA3AF] transition hover:text-[#F4F5F7] cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
 
-      <div className="border-b border-white/[0.08] bg-[#080B10] px-4 py-3">
+      <div className="border-b border-white/[0.08] bg-[#0B0D12] px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#00E599] animate-pulse" />
-            <span className="font-mono text-[10.5px] font-bold tracking-wider uppercase text-zinc-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#F5B700] animate-pulse" />
+            <span className="font-mono text-[10.5px] font-bold tracking-wider uppercase text-[#F4F5F7]">
               Over {currentOver + 1} Live
             </span>
           </div>
-          <span className="font-mono text-[10.5px] font-semibold tabular-nums text-zinc-400">
-            <strong className="text-white">{liveOverRuns}</strong>{" "}
+          <span className="font-mono text-[10.5px] font-semibold tabular-nums text-[#9CA3AF]">
+            <strong className="text-[#F4F5F7]">{liveOverRuns}</strong>{" "}
             {liveOverRuns === 1 ? "run" : "runs"} · {ballsLeftBeforeLock} left
           </span>
         </div>
@@ -323,35 +341,47 @@ export function PredictLeaderboardPanel() {
           <div
             className={`h-full transition-[width] duration-300 ${
               liveOverBucket === "11+"
-                ? "bg-[#F5B800]"
+                ? "bg-[#FF9F1C]"
                 : liveOverBucket === "6-10"
-                  ? "bg-[#00E599]"
-                  : "bg-sky-400"
+                  ? "bg-[#F5B700]"
+                  : "bg-[#22D3EE]"
             }`}
             style={{ width: `${Math.max(4, liveProgressPct)}%` }}
           />
           <span
-            className="pointer-events-none absolute top-0 bottom-0 left-[33.3%] w-px bg-black/70"
+            className="pointer-events-none absolute top-0 bottom-0 left-[33.3%] w-px bg-[#07080B]"
             aria-hidden="true"
           />
           <span
-            className="pointer-events-none absolute top-0 bottom-0 left-[66.6%] w-px bg-black/70"
+            className="pointer-events-none absolute top-0 bottom-0 left-[66.6%] w-px bg-[#07080B]"
             aria-hidden="true"
           />
         </div>
 
         <div className="mt-1.5 flex items-center justify-between font-mono text-[9.5px] font-semibold uppercase tracking-wider">
-          <span className={liveOverBucket === "0-5" ? "text-sky-300" : "text-zinc-400"}>
+          <span
+            className={
+              liveOverBucket === "0-5" ? "text-[#22D3EE]" : "text-[#9CA3AF]"
+            }
+          >
             0–5
           </span>
-          <span className={liveOverBucket === "6-10" ? "text-[#00E599]" : "text-zinc-400"}>
+          <span
+            className={
+              liveOverBucket === "6-10" ? "text-[#F5B700]" : "text-[#9CA3AF]"
+            }
+          >
             6–10
           </span>
-          <span className={liveOverBucket === "11+" ? "text-[#F5B800]" : "text-zinc-400"}>
+          <span
+            className={
+              liveOverBucket === "11+" ? "text-[#FF9F1C]" : "text-[#9CA3AF]"
+            }
+          >
             11+
           </span>
           {liveOverPick && (
-            <span className="rounded bg-[#00E599]/15 px-1.5 py-0.5 text-[#00E599]">
+            <span className="rounded bg-[#F5B700]/16 px-1.5 py-0.5 text-[#F5B700]">
               Your Pick: {liveOverPick.bucket} ·{" "}
               {liveOverPick.bucket === liveOverBucket ? "On Track" : "Live"}
             </span>
@@ -359,13 +389,13 @@ export function PredictLeaderboardPanel() {
         </div>
       </div>
 
-      <div className="border-b border-white/[0.08] bg-[#0B0E14] px-4 py-3">
+      <div className="border-b border-white/[0.08] bg-[#101218] px-4 py-3">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div>
-            <h3 className="font-mono text-[11px] font-bold tracking-wider uppercase text-white">
+            <h3 className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#F5F7FA]">
               Predict Over {targetOver + 1}
             </h3>
-            <p className="mt-0.5 font-mono text-[10px] text-zinc-400">
+            <p className="mt-0.5 font-mono text-[10px] text-[#9AA7B8]">
               INN {targetInnings} ·{" "}
               {targetLocked
                 ? "OVER LOCKED"
@@ -380,6 +410,7 @@ export function PredictLeaderboardPanel() {
           <div className="flex shrink-0 items-center gap-2">
             {!targetLocked && ballsLeftBeforeLock > 0 && (
               <div
+                role="img"
                 className={`relative inline-flex h-[38px] w-[38px] items-center justify-center ${
                   ballsLeftBeforeLock === 1 ? "animate-pulse" : ""
                 }`}
@@ -404,20 +435,22 @@ export function PredictLeaderboardPanel() {
                     strokeLinecap="round"
                     strokeDasharray={ringCircumference}
                     strokeDashoffset={ringOffset}
-                    style={{ transition: "stroke-dashoffset 280ms ease, stroke 200ms ease" }}
+                    style={{
+                      transition: "stroke-dashoffset 280ms ease, stroke 200ms ease",
+                    }}
                   />
                 </svg>
-                <span className="absolute font-mono text-[10px] font-bold tabular-nums text-white">
+                <span className="absolute font-mono text-[10px] font-bold tabular-nums text-[#F5F7FA]">
                   {ballsLeftBeforeLock}b
                 </span>
               </div>
             )}
 
             <span
-              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase ${
+              className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase ${
                 targetLocked
-                  ? "border-[#E11D48]/45 bg-[#E11D48]/15 text-rose-300"
-                  : "border-[#00E599]/35 bg-[#00E599]/12 text-[#00E599]"
+                  ? "border-[#D91636]/55 bg-[#D91636]/18 text-[#FCA5A5]"
+                  : "border-[#F5B700]/45 bg-[#F5B700]/14 text-[#F5B700]"
               }`}
             >
               {targetLocked && <Lock className="h-3 w-3" />}
@@ -432,47 +465,47 @@ export function PredictLeaderboardPanel() {
             role="group"
             aria-label="Select over"
           >
-          {Array.from({ length: maxOvers }, (_, overIdx) => {
-            const locked = isOverLocked(activeInnings, overIdx);
-            const isSelected =
-              targetInnings === activeInnings && targetOver === overIdx;
-            const picked = hasPredictedOver(
-              predictionsByKey,
-              activeInnings,
-              overIdx,
-            );
-            return (
-              <button
-                key={overIdx}
-                type="button"
-                onClick={() => {
-                  setSelectedTarget({ innings: activeInnings, over: overIdx });
-                  setFeedback(null);
-                }}
-                className={`flex flex-col items-center rounded border py-1.5 text-[10.5px] transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
-                  isSelected
-                    ? "border-white/45 bg-white/[0.1] text-white"
-                    : locked
-                      ? "border-white/[0.04] bg-white/[0.02] text-zinc-400"
-                      : "border-white/[0.08] bg-white/[0.03] text-zinc-300 hover:bg-white/[0.07]"
-                }`}
-              >
-                <span className="font-mono font-bold tabular-nums">
-                  Ov {overIdx + 1}
-                </span>
-                <span
-                  className={`mt-0.5 text-[9.5px] ${
-                    picked ? "font-semibold text-[#00E599]" : "text-zinc-400"
+            {Array.from({ length: maxOvers }, (_, overIdx) => {
+              const locked = isOverLocked(activeInnings, overIdx);
+              const isSelected =
+                targetInnings === activeInnings && targetOver === overIdx;
+              const picked = hasPredictedOver(
+                predictionsByKey,
+                activeInnings,
+                overIdx,
+              );
+              return (
+                <button
+                  key={overIdx}
+                  type="button"
+                  onClick={() => {
+                    setSelectedTarget({ innings: activeInnings, over: overIdx });
+                    setFeedback(null);
+                  }}
+                  className={`flex flex-col items-center rounded-lg border py-1.5 text-[10.5px] transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
+                    isSelected
+                      ? "border-[#F5B700]/65 bg-[#171B24] text-[#F4F5F7]"
+                      : locked
+                        ? "border-white/[0.05] bg-[#07080B]/60 text-[#9CA3AF]"
+                        : "border-white/[0.08] bg-[#0B0D12] text-[#9CA3AF] hover:text-[#F4F5F7]"
                   }`}
                 >
-                  {picked ? picked.bucket : locked ? "Lock" : "Open"}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="font-mono font-bold tabular-nums">
+                    Ov {overIdx + 1}
+                  </span>
+                  <span
+                    className={`mt-0.5 text-[9.5px] ${
+                      picked ? "font-semibold text-[#F5B700]" : "text-[#9CA3AF]"
+                    }`}
+                  >
+                    {picked ? picked.bucket : locked ? "Lock" : "Open"}
+                  </span>
+                </button>
+              );
+            })}
           </div>
           <div
-            className="pointer-events-none absolute top-0 right-0 bottom-0 w-5 bg-gradient-to-l from-[#0B0E14] to-transparent sm:hidden"
+            className="pointer-events-none absolute top-0 right-0 bottom-0 w-5 bg-gradient-to-l from-[#101218] to-transparent sm:hidden"
             aria-hidden="true"
           />
         </div>
@@ -492,20 +525,20 @@ export function PredictLeaderboardPanel() {
                 aria-checked={active}
                 disabled={targetLocked || Boolean(existingPrediction)}
                 onClick={() => setSelectedBucket(bucket.value)}
-                className={`relative flex flex-col items-center justify-center overflow-hidden rounded-lg border px-2 py-3 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/50 ${
+                className={`relative flex flex-col items-center justify-center overflow-hidden rounded-lg border px-2 py-3 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
                   active
-                    ? "border-white/45 bg-white/[0.1] text-white shadow-[0_0_20px_-8px_rgba(255,255,255,0.35)]"
-                    : "border-white/[0.08] bg-[#080B10] text-zinc-200 hover:border-white/20"
+                    ? "border-[#F5B700]/70 bg-[#171B24] text-[#F4F5F7] shadow-[0_0_20px_-8px_rgba(245,183,0,0.35)]"
+                    : "border-white/[0.08] bg-[#07080B]/80 text-[#F4F5F7] hover:border-white/22"
                 }`}
               >
                 <span
-                  className={`absolute top-0 right-0 left-0 h-[2px] ${bucket.topAccent} ${active ? "opacity-100" : "opacity-35"}`}
+                  className={`absolute top-0 right-0 left-0 h-[2.5px] ${bucket.topAccent} ${active ? "opacity-100" : "opacity-40"}`}
                   aria-hidden="true"
                 />
-                <span className="font-mono text-lg font-extrabold leading-none tabular-nums text-white">
+                <span className="font-mono text-lg font-extrabold leading-none tabular-nums text-[#F4F5F7]">
                   {bucket.label}
                 </span>
-                <span className="mt-1 text-[10.5px] text-zinc-400">
+                <span className="mt-1 text-[10.5px] text-[#9CA3AF]">
                   {bucket.hint}
                 </span>
               </button>
@@ -517,11 +550,11 @@ export function PredictLeaderboardPanel() {
           type="button"
           onClick={() => void handleSubmit()}
           disabled={targetLocked || Boolean(existingPrediction) || submitting}
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-white py-2.5 text-xs font-bold tracking-wide text-[#060709] transition hover:bg-zinc-200 disabled:bg-white/[0.06] disabled:text-zinc-400 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#F5B700] py-2.5 text-xs font-bold tracking-wide text-[#07080B] transition hover:bg-[#FFC928] active:scale-[0.99] disabled:bg-white/[0.06] disabled:text-[#9CA3AF] cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B700]/60"
         >
           {existingPrediction ? (
             <>
-              <Check className="h-3.5 w-3.5 text-[#047857]" />
+              <Check className="h-3.5 w-3.5 text-[#F5B700]" />
               <span>
                 Locked {existingPrediction.bucket} for Over {targetOver + 1}
               </span>
@@ -543,10 +576,10 @@ export function PredictLeaderboardPanel() {
 
         {feedback && (
           <div
-            className={`mt-2 rounded px-3 py-1.5 text-xs font-medium ${
+            className={`mt-2 rounded-lg px-3 py-1.5 text-xs font-medium ${
               feedback.kind === "success"
-                ? "bg-[#00E599]/12 text-[#00E599]"
-                : "bg-[#E11D48]/15 text-rose-300"
+                ? "bg-[#F5B700]/14 text-[#F5B700]"
+                : "bg-[#D91636]/18 text-[#FCA5A5]"
             }`}
           >
             {feedback.text}
@@ -554,10 +587,10 @@ export function PredictLeaderboardPanel() {
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col bg-[#0B0E14]">
+      <div className="flex min-h-0 flex-1 flex-col bg-[#101218]">
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-2">
           <div
-            className="inline-flex rounded-md border border-white/[0.08] bg-[#060709] p-0.5"
+            className="inline-flex rounded-lg border border-white/[0.08] bg-[#07080B] p-0.5"
             role="tablist"
             aria-label="Prediction board views"
           >
@@ -566,13 +599,13 @@ export function PredictLeaderboardPanel() {
               role="tab"
               aria-selected={boardView === "LEADERBOARD"}
               onClick={() => setBoardView("LEADERBOARD")}
-              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase transition cursor-pointer ${
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase transition cursor-pointer ${
                 boardView === "LEADERBOARD"
-                  ? "bg-white/[0.14] text-white"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "bg-[#171B24] text-[#F5B700]"
+                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
               }`}
             >
-              <Trophy className="h-3 w-3 text-[#F5B800]" />
+              <Trophy className="h-3 w-3 text-[#F5B700]" />
               <span>Leaderboard</span>
             </button>
             <button
@@ -580,16 +613,16 @@ export function PredictLeaderboardPanel() {
               role="tab"
               aria-selected={boardView === "MY_PICKS"}
               onClick={() => setBoardView("MY_PICKS")}
-              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase transition cursor-pointer ${
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase transition cursor-pointer ${
                 boardView === "MY_PICKS"
-                  ? "bg-white/[0.14] text-white"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  ? "bg-[#171B24] text-[#F5B700]"
+                  : "text-[#9CA3AF] hover:text-[#F4F5F7]"
               }`}
             >
               <span>My Picks ({myPicksList.length})</span>
             </button>
           </div>
-          <span className="font-mono text-[10.5px] tabular-nums text-zinc-400">
+          <span className="font-mono text-[10.5px] tabular-nums text-[#9AA7B8]">
             {boardView === "LEADERBOARD"
               ? `${leaderboard.length} ranked`
               : `${myPicksList.filter((item) => item.isSettled).length} scored`}
@@ -599,7 +632,7 @@ export function PredictLeaderboardPanel() {
         {boardView === "MY_PICKS" ? (
           <div className="slim-scroll flex-1 overflow-y-auto px-4 py-2.5">
             {myPicksList.length === 0 ? (
-              <div className="rounded border border-white/[0.08] bg-[#080B10] px-3 py-5 text-center text-xs text-zinc-400">
+              <div className="rounded-lg border border-white/[0.08] bg-[#07080B]/80 px-3 py-5 text-center text-xs text-[#9CA3AF]">
                 No picks locked yet. Select an open over above to play.
               </div>
             ) : (
@@ -607,13 +640,13 @@ export function PredictLeaderboardPanel() {
                 {myPicksList.map((item) => (
                   <div
                     key={`${item.pick.innings}:${item.pick.over}`}
-                    className="flex items-center justify-between gap-2 rounded border border-white/[0.08] bg-[#080B10] px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#07080B]/80 px-3 py-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <div className="font-mono text-[11px] font-bold text-white">
+                      <div className="font-mono text-[11px] font-bold text-[#F5F7FA]">
                         Over {item.pick.over + 1} · Picked {item.pick.bucket}
                       </div>
-                      <div className="mt-0.5 font-mono text-[10px] text-zinc-400">
+                      <div className="mt-0.5 font-mono text-[10px] text-[#9AA7B8]">
                         Inn {item.pick.innings}
                         {item.actualRuns !== null
                           ? ` · Actual ${pluralize(item.actualRuns, "run")}`
@@ -621,14 +654,14 @@ export function PredictLeaderboardPanel() {
                       </div>
                     </div>
                     <span
-                      className={`shrink-0 rounded px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                      className={`shrink-0 rounded-[4px] px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
                         item.statusLabel === "EXACT"
-                          ? "bg-[#00E599]/18 text-[#00E599]"
+                          ? "bg-[#F5B700] text-[#07080B]"
                           : item.statusLabel === "ADJACENT"
-                            ? "bg-[#F5B800]/18 text-[#F5B800]"
+                            ? "bg-[#FF9F1C]/18 text-[#FBBF24]"
                             : item.statusLabel === "MISS"
-                              ? "bg-white/[0.08] text-zinc-300"
-                              : "bg-sky-500/18 text-sky-300"
+                              ? "bg-white/[0.08] text-[#9CA3AF]"
+                              : "bg-[#22D3EE]/18 text-[#22D3EE]"
                       }`}
                     >
                       {item.isSettled
@@ -643,55 +676,55 @@ export function PredictLeaderboardPanel() {
         ) : leaderboard.length === 0 ? (
           <div className="flex flex-1 flex-col gap-2.5 px-4 py-2.5">
             <div className="grid grid-cols-3 gap-2">
-              <div className="rounded border border-[#00E599]/30 bg-[#00E599]/[0.07] p-2 text-center">
-                <div className="font-mono text-sm font-extrabold tabular-nums text-[#00E599]">
+              <div className="rounded-lg border border-[#F5B700]/30 bg-[#F5B700]/[0.08] p-2 text-center">
+                <div className="font-mono text-sm font-extrabold tabular-nums text-[#F5B700]">
                   +10
                 </div>
-                <div className="mt-0.5 font-mono text-[9.5px] font-semibold uppercase text-zinc-300">
+                <div className="mt-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#F4F5F7]">
                   Exact
                 </div>
               </div>
-              <div className="rounded border border-[#F5B800]/30 bg-[#F5B800]/[0.07] p-2 text-center">
-                <div className="font-mono text-sm font-extrabold tabular-nums text-[#F5B800]">
+              <div className="rounded-lg border border-[#FF9F1C]/30 bg-[#FF9F1C]/[0.08] p-2 text-center">
+                <div className="font-mono text-sm font-extrabold tabular-nums text-[#FF9F1C]">
                   +3
                 </div>
-                <div className="mt-0.5 font-mono text-[9.5px] font-semibold uppercase text-zinc-300">
+                <div className="mt-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#F4F5F7]">
                   Adjacent
                 </div>
               </div>
-              <div className="rounded border border-white/[0.1] bg-white/[0.03] p-2 text-center">
-                <div className="font-mono text-sm font-extrabold tabular-nums text-zinc-300">
+              <div className="rounded-lg border border-white/[0.1] bg-[#07080B]/70 p-2 text-center">
+                <div className="font-mono text-sm font-extrabold tabular-nums text-[#9CA3AF]">
                   0
                 </div>
-                <div className="mt-0.5 font-mono text-[9.5px] font-semibold uppercase text-zinc-400">
+                <div className="mt-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#9CA3AF]">
                   Miss
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded border border-white/[0.08] bg-[#080B10] px-2.5 py-2">
-                <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-400">
+              <div className="rounded-lg border border-white/[0.08] bg-[#07080B]/80 px-2.5 py-2">
+                <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
                   Top Batter
                 </div>
-                <div className="mt-0.5 truncate text-xs font-semibold text-white">
+                <div className="mt-0.5 truncate text-xs font-semibold text-[#F4F5F7]">
                   {topLeaders.topBatter?.name ?? "—"}
                 </div>
-                <div className="font-mono text-[11px] font-bold tabular-nums text-[#F5B800]">
+                <div className="font-mono text-[11px] font-bold tabular-nums text-[#F5B700]">
                   {topLeaders.topBatter
                     ? `${topLeaders.topBatter.runs} (${topLeaders.topBatter.balls})`
                     : "Waiting"}
                 </div>
               </div>
 
-              <div className="rounded border border-white/[0.08] bg-[#080B10] px-2.5 py-2">
-                <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-400">
+              <div className="rounded-lg border border-white/[0.08] bg-[#07080B]/80 px-2.5 py-2">
+                <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
                   Best Bowler
                 </div>
-                <div className="mt-0.5 truncate text-xs font-semibold text-white">
+                <div className="mt-0.5 truncate text-xs font-semibold text-[#F4F5F7]">
                   {topLeaders.bestBowler?.name ?? "—"}
                 </div>
-                <div className="font-mono text-[11px] font-bold tabular-nums text-[#60A5FA]">
+                <div className="font-mono text-[11px] font-bold tabular-nums text-[#22D3EE]">
                   {topLeaders.bestBowler
                     ? `${topLeaders.bestBowler.wickets}/${topLeaders.bestBowler.runs} (${topLeaders.bestBowler.overs})`
                     : "Waiting"}
@@ -699,35 +732,44 @@ export function PredictLeaderboardPanel() {
               </div>
             </div>
 
-            <div className="rounded border border-white/[0.08] bg-[#080B10] px-2.5 py-2">
-              <div className="mb-1.5 flex items-center justify-between font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-400">
+            <div className="rounded-lg border border-white/[0.08] bg-[#07080B]/80 px-2.5 py-2">
+              <div className="mb-1.5 flex items-center justify-between font-mono text-[9.5px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
                 <span>Innings {displayInnings} Over Breakdown</span>
-                <span>{overBreakdown.length}/{maxOvers} ov</span>
+                <span>
+                  {overBreakdown.length}/{maxOvers} ov
+                </span>
               </div>
               <div className="grid grid-cols-5 gap-1.5">
                 {Array.from({ length: maxOvers }, (_, overIdx) => {
                   const summary = overBreakdown.find((o) => o.over === overIdx);
                   const isLiveOver = overIdx === currentOver && Boolean(summary);
+                  const hasWicket = Boolean(summary && summary.wickets > 0);
                   return (
                     <div
                       key={overIdx}
-                      className={`rounded border px-1.5 py-1 text-center font-mono ${
+                      className={`rounded-md border px-1.5 py-1 text-center font-mono ${
                         summary
-                          ? isLiveOver
-                            ? "border-[#00E599]/40 bg-[#00E599]/[0.08]"
-                            : summary.runs >= 11
-                              ? "border-[#F5B800]/35 bg-[#F5B800]/[0.07]"
-                              : "border-white/[0.1] bg-white/[0.04]"
+                          ? hasWicket
+                            ? "border-[#D91636]/55 bg-[#D91636]/18"
+                            : isLiveOver
+                              ? "border-[#F5B700]/50 bg-[#F5B700]/12"
+                              : summary.runs >= 11
+                                ? "border-[#FF9F1C]/45 bg-[#FF9F1C]/10"
+                                : "border-white/[0.1] bg-[#171B24]"
                           : "border-white/[0.06] bg-white/[0.02]"
                       }`}
                     >
-                      <div className="text-[9px] text-zinc-400">
+                      <div className="text-[9px] text-[#9CA3AF]">
                         OV {overIdx + 1}
                       </div>
-                      <div className="mt-0.5 text-xs font-bold tabular-nums text-white">
+                      <div className="mt-0.5 text-xs font-bold tabular-nums text-[#F4F5F7]">
                         {summary ? `${summary.runs}` : "—"}
                       </div>
-                      <div className="text-[9px] tabular-nums text-zinc-400">
+                      <div
+                        className={`text-[9px] tabular-nums ${
+                          hasWicket ? "text-[#FCA5A5]" : "text-[#9CA3AF]"
+                        }`}
+                      >
                         {summary ? `${summary.wickets}w` : ""}
                       </div>
                     </div>
@@ -739,7 +781,7 @@ export function PredictLeaderboardPanel() {
         ) : (
           <div className="slim-scroll flex-1 overflow-y-auto overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/[0.05] text-[10.5px] font-semibold uppercase text-zinc-400">
+              <thead className="border-b border-white/[0.06] text-[10.5px] font-semibold uppercase text-[#9CA3AF]">
                 <tr>
                   <th className="px-4 py-2 font-medium">#</th>
                   <th className="px-4 py-2 font-medium">Fan</th>
@@ -757,17 +799,17 @@ export function PredictLeaderboardPanel() {
                       key={entry.userId}
                       className={
                         isFlashing
-                          ? "row-flash text-white"
+                          ? "row-flash text-[#F4F5F7]"
                           : isMe
-                            ? "bg-[#00E599]/[0.08] text-white"
+                            ? "bg-[#F5B700]/[0.1] text-[#F4F5F7]"
                             : isFirst
-                              ? "bg-[#F5B800]/[0.06] text-white"
-                              : "text-zinc-200"
+                              ? "bg-[#22D3EE]/[0.08] text-[#F4F5F7]"
+                              : "text-[#F4F5F7]"
                       }
                     >
                       <td
                         className={`px-4 py-2 font-mono font-bold tabular-nums ${
-                          isFirst ? "text-[#F5B800]" : "text-zinc-400"
+                          isFirst ? "text-[#FBBF24]" : "text-[#9AA7B8]"
                         }`}
                       >
                         {entry.rank}
@@ -775,21 +817,21 @@ export function PredictLeaderboardPanel() {
                       <td className="px-4 py-2 font-medium">
                         {entry.userName}
                         {isMe && (
-                          <span className="ml-1.5 rounded bg-[#00E599]/18 px-1.5 py-0.5 text-[10px] font-semibold text-[#00E599]">
+                          <span className="ml-1.5 rounded bg-[#F5B700] px-1.5 py-0.5 text-[10px] font-bold text-[#07080B]">
                             You
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums text-zinc-400">
+                      <td className="px-4 py-2 text-right font-mono tabular-nums text-[#9CA3AF]">
                         {entry.exactHits}/{entry.predictionsScored}
                       </td>
                       <td
                         className={`px-4 py-2 text-right font-mono font-bold tabular-nums ${
                           isMe
-                            ? "text-[#00E599]"
+                            ? "text-[#F5B700]"
                             : isFirst
-                              ? "text-[#F5B800]"
-                              : "text-white"
+                              ? "text-[#22D3EE]"
+                              : "text-[#F4F5F7]"
                         }`}
                       >
                         {entry.points}

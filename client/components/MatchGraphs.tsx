@@ -61,6 +61,20 @@ function buildProgression(
   return { points, wicketDots };
 }
 
+function buildRoundedTopBarPath(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): string {
+  const radius = Math.min(r, w / 2, h);
+  if (h <= radius) {
+    return `M${x},${y + h} L${x},${y} L${x + w},${y} L${x + w},${y + h} Z`;
+  }
+  return `M${x},${y + h} L${x},${y + radius} Q${x},${y} ${x + radius},${y} L${x + w - radius},${y} Q${x + w},${y} ${x + w},${y + radius} L${x + w},${y + h} Z`;
+}
+
 export function MatchGraphs({
   balls,
   totalOvers,
@@ -95,17 +109,18 @@ export function MatchGraphs({
 
   if (balls.length === 0) {
     return (
-      <div className="rounded-lg border border-white/[0.06] bg-[#0B0F17]/60 px-4 py-8 text-center text-xs text-zinc-400">
+      <div className="rounded-xl border border-white/[0.08] bg-[#07080B]/80 px-4 py-8 text-center text-xs text-[#9CA3AF]">
         Graphs populate after the first completed delivery
       </div>
     );
   }
 
-  const isInd = battingTeam.toUpperCase() === "IND";
-  const activeColor = isInd ? "#3B82F6" : "#F5B800";
+  const amberColor = "#F5B700";
+  const cyanColor = "#22D3EE";
+  const crimsonColor = "#D91636";
 
   const lineW = 420;
-  const lineH = 136;
+  const lineH = 140;
   const padL = 30;
   const padR = 14;
   const padT = 16;
@@ -128,28 +143,28 @@ export function MatchGraphs({
 
   return (
     <div className="grid gap-3 lg:grid-cols-2">
-      <div className="rounded-lg border border-white/[0.06] bg-[#0B0F17]/65 px-3 py-3">
-        <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
-          <span className="font-mono font-semibold tracking-wider uppercase text-zinc-200">
+      <div className="rounded-xl border border-white/[0.08] bg-[#07080B]/85 px-3.5 py-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <span className="font-mono font-semibold tracking-wider uppercase text-[#F4F5F7]">
             Score Progression
           </span>
-          <div className="flex items-center gap-2.5 text-[10px] text-zinc-400">
-            <span className="inline-flex items-center gap-1">
+          <div className="flex items-center gap-3 text-[10px] text-[#9CA3AF]">
+            <span className="inline-flex items-center gap-1.5">
               <span
-                className="inline-block h-[2px] w-3"
-                style={{ backgroundColor: activeColor }}
+                className="inline-block h-[2.5px] w-3.5 rounded-full"
+                style={{ backgroundColor: amberColor }}
               />
-              <span>{battingTeam}</span>
+              <span className="font-semibold text-[#F4F5F7]">{battingTeam}</span>
             </span>
             {currentInnings === 2 && (
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block h-[2px] w-3 border-t border-dashed border-slate-400" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-[2px] w-3.5 border-t border-dashed border-[#9CA3AF]" />
                 <span>Inn 1</span>
               </span>
             )}
-            <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-2 w-2 rounded-full bg-[#E11D48]" />
-              <span>Wkt</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-2 w-2 rounded-full bg-[#D91636] shadow-[0_0_8px_rgba(217,22,54,0.8)]" />
+              <span>Wicket over</span>
             </span>
           </div>
         </div>
@@ -178,7 +193,7 @@ export function MatchGraphs({
                   x={padL - 5}
                   y={y + 3}
                   textAnchor="end"
-                  fill="#A1A1AA"
+                  fill="#9AA7B8"
                   fontSize="9"
                   fontFamily="var(--font-jetbrains-mono), monospace"
                 >
@@ -196,7 +211,7 @@ export function MatchGraphs({
                 x={x}
                 y={lineH - 5}
                 textAnchor="middle"
-                fill="#A1A1AA"
+                fill="#9AA7B8"
                 fontSize="9.5"
                 fontFamily="var(--font-jetbrains-mono), monospace"
               >
@@ -208,8 +223,8 @@ export function MatchGraphs({
           {inn1.points.length > 1 && (
             <polyline
               fill="none"
-              stroke={currentInnings === 2 ? "#94A3B8" : activeColor}
-              strokeWidth={currentInnings === 2 ? "1.75" : "2.5"}
+              stroke={currentInnings === 2 ? "#9CA3AF" : amberColor}
+              strokeWidth={currentInnings === 2 ? "1.75" : "2.6"}
               strokeDasharray={currentInnings === 2 ? "4 3" : undefined}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -220,8 +235,8 @@ export function MatchGraphs({
           {inn2.points.length > 1 && (
             <polyline
               fill="none"
-              stroke={activeColor}
-              strokeWidth="2.5"
+              stroke={amberColor}
+              strokeWidth="2.6"
               strokeLinecap="round"
               strokeLinejoin="round"
               points={toPts(inn2.points)}
@@ -229,61 +244,68 @@ export function MatchGraphs({
           )}
 
           {activeSeries.wicketDots.map((pt, idx) => (
-            <circle
-              key={`w-${pt.xIdx}-${idx}`}
-              cx={toX(pt.xIdx)}
-              cy={toY(pt.runs)}
-              r="3.8"
-              fill="#E11D48"
-              stroke="#060709"
-              strokeWidth="1.2"
-            />
+            <g key={`w-${pt.xIdx}-${idx}`}>
+              <circle
+                cx={toX(pt.xIdx)}
+                cy={toY(pt.runs)}
+                r="6.5"
+                fill="rgba(217,22,54,0.28)"
+              />
+              <circle
+                cx={toX(pt.xIdx)}
+                cy={toY(pt.runs)}
+                r="3.8"
+                fill={crimsonColor}
+                stroke="#07080B"
+                strokeWidth="1.2"
+              />
+            </g>
           ))}
 
           {activeLast && (
             <circle
               cx={toX(activeLast.xIdx)}
               cy={toY(activeLast.runs)}
-              r="3.6"
-              fill={activeColor}
-              stroke="#FFFFFF"
+              r="3.8"
+              fill={amberColor}
+              stroke="#07080B"
               strokeWidth="1.2"
             />
           )}
         </svg>
       </div>
 
-      <div className="rounded-lg border border-white/[0.06] bg-[#0B0F17]/65 px-3 py-3">
-        <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
-          <span className="font-mono font-semibold tracking-wider uppercase text-zinc-200">
+      <div className="rounded-xl border border-white/[0.08] bg-[#07080B]/85 px-3.5 py-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <span className="font-mono font-semibold tracking-wider uppercase text-[#F4F5F7]">
             Runs Per Over
           </span>
           {activeBarSummary ? (
-            <span className="font-mono text-[10.5px] text-zinc-200">
+            <span className="font-mono text-[10.5px] text-[#F4F5F7]">
               Ov {activeBarSummary.over + 1}:{" "}
-              <span className="text-[#F5B800]">
+              <span className="text-[#22D3EE]">
                 {pluralize(activeBarSummary.runs, "run")}
               </span>{" "}
               ·{" "}
-              <span className="text-[#FB7185]">
+              <span className="text-[#FCA5A5]">
                 {pluralize(activeBarSummary.wickets, "wicket")}
               </span>
             </span>
           ) : (
-            <span className="text-[10px] text-zinc-400">
-              Red cap marks wicket overs
+            <span className="text-[10px] text-[#9CA3AF]">
+              Crimson bars indicate overs with a wicket.
             </span>
           )}
         </div>
 
         <svg
-          viewBox="0 0 420 136"
+          viewBox="0 0 420 140"
           className="h-36 w-full select-none"
           role="img"
           aria-label="Runs per over bar chart"
         >
           {[0.25, 0.5, 0.75, 1].map((ratio) => {
-            const y = 112 - ratio * 84;
+            const y = 116 - ratio * 84;
             return (
               <line
                 key={ratio}
@@ -305,16 +327,16 @@ export function MatchGraphs({
             const wickets = summary?.wickets ?? 0;
             const hasWicket = wickets > 0;
             const slotWidth = 384 / Math.max(totalOvers, 1);
-            const barWidth = Math.min(46, slotWidth * 0.58);
+            const barWidth = Math.min(48, slotWidth * 0.58);
             const x = 20 + overIdx * slotWidth + (slotWidth - barWidth) / 2;
             const barHeight =
-              runs > 0 ? Math.max(6, (runs / maxOverRuns) * 80) : 2;
-            const y = 112 - barHeight;
+              runs > 0 ? Math.max(7, (runs / maxOverRuns) * 80) : 3;
+            const y = 116 - barHeight;
             const fill = !summary
-              ? "rgba(255,255,255,0.06)"
+              ? "rgba(255,255,255,0.07)"
               : hasWicket
-                ? "rgba(225,29,72,0.72)"
-                : activeColor;
+                ? crimsonColor
+                : cyanColor;
 
             return (
               <g
@@ -332,34 +354,19 @@ export function MatchGraphs({
                     : undefined
                 }
               >
-                <rect
-                  x={x}
-                  y={y}
-                  width={barWidth}
-                  height={barHeight}
-                  rx="4"
+                <path
+                  d={buildRoundedTopBarPath(x, y, barWidth, barHeight, 6)}
                   fill={fill}
-                  opacity={summary ? 0.88 : 0.4}
+                  opacity={summary ? 0.92 : 0.4}
                 />
-
-                {hasWicket && (
-                  <rect
-                    x={x}
-                    y={y}
-                    width={barWidth}
-                    height={3.5}
-                    rx="2"
-                    fill="#FF3B4E"
-                  />
-                )}
 
                 {summary && (
                   <text
                     x={x + barWidth / 2}
-                    y={Math.max(12, y - 5)}
+                    y={Math.max(13, y - 6)}
                     textAnchor="middle"
-                    fill="#F3F6FA"
-                    fontSize="10"
+                    fill="#F5F7FA"
+                    fontSize="10.5"
                     fontWeight="700"
                     fontFamily="var(--font-jetbrains-mono), monospace"
                   >
@@ -369,9 +376,9 @@ export function MatchGraphs({
 
                 <text
                   x={x + barWidth / 2}
-                  y="129"
+                  y="133"
                   textAnchor="middle"
-                  fill="#A1A1AA"
+                  fill="#9AA7B8"
                   fontSize="9.5"
                   fontFamily="var(--font-jetbrains-mono), monospace"
                 >

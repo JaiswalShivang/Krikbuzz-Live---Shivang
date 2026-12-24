@@ -43,42 +43,44 @@ export function HighlightsPulseCard() {
   }, [balls, activeInnings, maxOvers]);
 
   return (
-    <div className="shrink-0 border-b border-white/[0.08] bg-[#0A0D12]">
+    <div className="shrink-0 border-b border-white/[0.08] bg-[#0B0D12]">
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 px-3 py-2 text-xs sm:flex sm:items-center sm:justify-between sm:gap-4 sm:px-4">
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-zinc-400">
+          <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-[#9CA3AF]">
             Boundaries
           </span>
-          <span className="font-mono text-[11.5px] font-bold tabular-nums text-[#F5B800]">
-            {pulseMetrics.fours}×4 · {pulseMetrics.sixes}×6
+          <span className="font-mono text-[11.5px] font-bold tabular-nums">
+            <span className="text-[#22D3EE]">{pulseMetrics.fours}×4</span>
+            <span className="mx-1 text-[#9CA3AF]">·</span>
+            <span className="text-[#F5B700]">{pulseMetrics.sixes}×6</span>
           </span>
         </div>
 
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-zinc-400">
+          <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-[#9CA3AF]">
             Dot Balls
           </span>
-          <span className="font-mono text-[11.5px] font-bold tabular-nums text-[#F3F6FA]">
+          <span className="font-mono text-[11.5px] font-bold tabular-nums text-[#F4F5F7]">
             {pulseMetrics.dots}
           </span>
         </div>
 
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-zinc-400">
+          <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-[#9CA3AF]">
             Run Rate
           </span>
-          <span className="font-mono text-[11.5px] font-bold tabular-nums text-[#00E599]">
+          <span className="font-mono text-[11.5px] font-bold tabular-nums text-[#F5B700]">
             {(scorecard?.runRate ?? 0).toFixed(2)}
           </span>
         </div>
 
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-zinc-400">
+          <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-[#9CA3AF]">
             This Over
           </span>
-          <span className="truncate font-mono text-[11.5px] font-bold tabular-nums text-zinc-200">
+          <span className="truncate font-mono text-[11.5px] font-bold tabular-nums text-[#F4F5F7]">
             {pulseMetrics.thisOver
-              ? `${pulseMetrics.thisOver.runs} runs · ${pulseMetrics.thisOver.wickets} wkt`
+              ? `${pluralize(pulseMetrics.thisOver.runs, "run")} · ${pulseMetrics.thisOver.wickets} wkt`
               : "—"}
           </span>
         </div>
@@ -90,18 +92,18 @@ export function HighlightsPulseCard() {
             type="button"
             onClick={() => setSummaryOpen((prev) => !prev)}
             aria-expanded={summaryOpen}
-            className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[11px] font-semibold text-[#F5B800] transition hover:bg-white/[0.03] cursor-pointer sm:px-4"
+            className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[11px] font-semibold text-[#FBBF24] transition hover:bg-white/[0.03] cursor-pointer sm:px-4"
           >
             <span className="flex min-w-0 flex-wrap items-center gap-1.5">
               <Sparkles className="h-3 w-3 shrink-0" />
               <span>
                 Innings {latestSummary.innings} AI Summary (3 Highlights)
               </span>
-              <span className="rounded border border-[#F5B800]/30 bg-[#F5B800]/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold tracking-wider text-amber-200">
+              <span className="rounded border border-[#F59E0B]/35 bg-[#F59E0B]/12 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold tracking-wider text-[#FDE68A]">
                 Based on {pluralize(latestSummaryBallCount, "verified delivery", "verified deliveries")}
               </span>
             </span>
-            <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] font-semibold tracking-wider uppercase text-[#F5B800]">
+            <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] font-semibold tracking-wider uppercase text-[#FBBF24]">
               <span>{summaryOpen ? "Hide" : "View"}</span>
               {summaryOpen ? (
                 <ChevronUp className="h-3.5 w-3.5 shrink-0" />
@@ -112,10 +114,10 @@ export function HighlightsPulseCard() {
           </button>
 
           {summaryOpen && (
-            <ul className="space-y-1 border-t border-white/[0.05] px-3 py-2 text-xs text-zinc-200 sm:px-4">
+            <ul className="space-y-1 border-t border-white/[0.05] px-3 py-2 text-xs text-[#F5F7FA] sm:px-4">
               {latestSummary.highlights.slice(0, 3).map((bullet, idx) => (
                 <li key={idx} className="flex items-baseline gap-2">
-                  <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-[#F5B800]">
+                  <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-[#F5B700]">
                     0{idx + 1}
                   </span>
                   <span className="min-w-0 leading-snug">{bullet}</span>

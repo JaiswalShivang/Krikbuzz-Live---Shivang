@@ -574,10 +574,10 @@ export class HawkEyeEngine {
     const h = this.height;
     const cx = w * 0.5;
     const cy = h * 0.625;
-    const ovalRy = h * 0.415;
-    const ovalRx = Math.min(w * 0.495, ovalRy * 2.95);
+    const ovalRy = w < 520 ? h * 0.39 : h * 0.415;
+    const ovalRx = Math.min(w < 520 ? w * 0.455 : w * 0.485, ovalRy * 2.95);
     const topY = cy - ovalRy * 0.36;
-    const bottomY = cy + ovalRy * 0.32;
+    const bottomY = cy + ovalRy * (w < 520 ? 0.25 : 0.3);
     const topHalfW = Math.min(48, Math.max(22, ovalRx * 0.072));
     const bottomHalfW = Math.min(82, Math.max(36, ovalRx * 0.138));
     return { cx, cy, ovalRx, ovalRy, topY, bottomY, topHalfW, bottomHalfW };
@@ -1453,7 +1453,7 @@ export class HawkEyeEngine {
         : ball?.extraType === "WD"
           ? 20
           : 0);
-    const keeperY = Math.min(h - 38, g.bottomY + 22);
+    const keeperY = Math.min(h - 14, g.bottomY + Math.max(28, 34 * scale));
     this.drawCharacter(ctx, keeperX, keeperY, bowlKit, {
       role: "keeper",
       heightPx: 33 * scale,

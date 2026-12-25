@@ -68,7 +68,7 @@ export function ClassicMatchesGrid() {
         </h2>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {CLASSIC_VIDEOS.map((video) => {
           const isPlaying = Boolean(playingIds[video.id]);
           const watchUrl = `https://www.youtube.com/watch?v=${video.id}`;
@@ -97,17 +97,12 @@ export function ClassicMatchesGrid() {
                       className="object-cover transition duration-300 group-hover:scale-[1.02]"
                     />
                     <div
-                      className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/80 via-black/30 to-transparent p-3"
+                      className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/75 to-transparent p-2.5"
                       aria-hidden="true"
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="rounded bg-[#F5B700] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#07080B] uppercase">
-                          {video.channel}
-                        </span>
-                        <span className="truncate text-xs font-medium text-white">
-                          {video.overlayTitle}
-                        </span>
-                      </div>
+                      <span className="rounded bg-[#F5B700] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#07080B] uppercase">
+                        {video.channel}
+                      </span>
                     </div>
 
                     <button
@@ -120,13 +115,6 @@ export function ClassicMatchesGrid() {
                         <Play className="h-5 w-5 fill-current pl-0.5" />
                       </span>
                     </button>
-
-                    <div
-                      className="pointer-events-none absolute right-2.5 bottom-2.5 flex items-center gap-1.5 rounded-md bg-black/75 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm"
-                      aria-hidden="true"
-                    >
-                      <span>Watch on YouTube</span>
-                    </div>
                   </>
                 )}
               </div>

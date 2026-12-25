@@ -16,8 +16,8 @@ export interface MatchWsCallbacks {
   readonly onOfflineCountdown: (seconds: number) => void;
 }
 
-const MIN_BACKOFF_MS = 600;
-const MAX_BACKOFF_MS = 10000;
+const MIN_BACKOFF_MS = 1000;
+const MAX_BACKOFF_MS = 20000;
 const PING_INTERVAL_MS = 5000;
 
 export class MatchWebSocketClient {

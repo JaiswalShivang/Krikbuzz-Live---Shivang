@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { User } from "lucide-react";
 import { getPlayerPhotoUrl } from "@/lib/playerPhotos";
 import { getTeamMeta } from "@/lib/teamMeta";
 
@@ -52,7 +53,8 @@ export function PlayerAvatar({
   accent = "neutral",
 }: PlayerAvatarProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const photoUrl = getPlayerPhotoUrl(name);
+  const isPlaceholder = !name.trim() || name.trim().toLowerCase() === "waiting";
+  const photoUrl = isPlaceholder ? null : getPlayerPhotoUrl(name);
   const showPhoto = Boolean(photoUrl) && failedUrl !== photoUrl;
   const teamMeta = teamCode ? getTeamMeta(teamCode) : null;
   const initials = getInitials(name);
@@ -71,6 +73,13 @@ export function PlayerAvatar({
           onError={() => setFailedUrl(photoUrl)}
           className="h-full w-full object-cover object-top"
         />
+      ) : isPlaceholder ? (
+        <div
+          className="flex h-full w-full items-center justify-center bg-[#171B24] text-[#9CA3AF]"
+          aria-hidden="true"
+        >
+          <User className={size === "xs" ? "h-3 w-3" : size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"} />
+        </div>
       ) : (
         <div
           className={`flex h-full w-full items-center justify-center font-display font-extrabold tracking-wide ${

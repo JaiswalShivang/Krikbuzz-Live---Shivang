@@ -266,7 +266,7 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
 
         <div
           ref={carouselRef}
-          className="slim-scroll flex snap-x snap-proximity items-stretch gap-3 overflow-x-auto pb-1"
+          className="flex snap-x snap-proximity items-stretch gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={{ touchAction: "pan-x pan-y" }}
         >
           <button
@@ -376,6 +376,14 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
                         ? "Reminder active · Tap to clear"
                         : item.footer}
                   </span>
+                  {item.kind !== "RESULT" && (
+                    <Bell
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        reminded ? "text-[#F5B700]" : "text-[#9CA3AF]"
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
                 </div>
               </button>
             );
@@ -394,6 +402,27 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
           />
 
           <div className="relative">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {isCompleted ? (
+                  <span className="rounded-[4px] border border-white/[0.14] bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] font-bold text-[#F4F5F7] uppercase">
+                    Result
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-[4px] bg-[#D91636] px-2 py-0.5 font-mono text-[10px] font-bold text-white uppercase">
+                    <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                    <span>Live</span>
+                  </span>
+                )}
+                <span className="font-mono text-[10.5px] font-medium text-[#9CA3AF] uppercase">
+                  Krikbuzz Cup · {totalOvers} Overs
+                </span>
+              </div>
+              <span className="font-mono text-[11px] font-semibold tabular-nums text-[#F5B700]">
+                {battingTeam} {runs}/{wickets} ({oversText} ov)
+              </span>
+            </div>
+
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
                 <CountryFlag code={teamA} size="md" />
@@ -420,9 +449,39 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
               {winCaptionRight} — follow ball-by-ball commentary, live pitch
               tracking, over predictions, and match Q&amp;A.
             </p>
+
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              <div className="rounded-lg border border-white/[0.06] bg-[#0B0E14] px-3 py-2">
+                <div className="font-mono text-[9.5px] text-[#9CA3AF] uppercase">
+                  India
+                </div>
+                <div className="mt-0.5 font-mono text-xs font-bold tabular-nums text-[#F4F5F7]">
+                  {cardIndScore}
+                </div>
+              </div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0B0E14] px-3 py-2">
+                <div className="font-mono text-[9.5px] text-[#9CA3AF] uppercase">
+                  Australia
+                </div>
+                <div className="mt-0.5 font-mono text-xs font-bold tabular-nums text-[#E5E7EB]">
+                  {cardAusScore}
+                </div>
+              </div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#0B0E14] px-3 py-2">
+                <div className="font-mono text-[9.5px] text-[#9CA3AF] uppercase">
+                  Win Prob
+                </div>
+                <div className="mt-0.5 font-mono text-xs font-bold tabular-nums text-[#22D3EE]">
+                  {winProb.battingTeam} {winProb.battingPct}%
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="relative mt-5 flex items-center justify-end border-t border-white/[0.08] pt-4">
+          <div className="relative mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+            <span className="font-mono text-[11px] text-[#9CA3AF]">
+              Ball-by-ball telemetry · Live chat · Predictions
+            </span>
             <button
               type="button"
               onClick={() => onNavigate()}
@@ -456,33 +515,62 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
                   <th className="py-2 pl-2 text-right font-medium">PTS</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06] font-mono tabular-nums">
-                {STANDINGS.map((row) => (
-                  <tr key={row.code} className="text-[#E5E7EB]">
-                    <td className="py-2.5 pr-2 text-[#9CA3AF]">{row.pos}</td>
-                    <td className="py-2.5 pr-2 font-sans">
-                      <span className="flex items-center gap-2 font-semibold text-[#F4F5F7]">
-                        <CountryFlag code={row.code} size="sm" />
-                        <span>{row.name}</span>
-                        {row.active && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#D91636]" />
-                        )}
-                      </span>
-                    </td>
-                    <td className="px-2 py-2.5 text-right text-[#9CA3AF]">
-                      {row.played}
-                    </td>
-                    <td className="px-2 py-2.5 text-right">{row.won}</td>
-                    <td className="px-2 py-2.5 text-right text-[#22D3EE]">
-                      {row.nrr}
-                    </td>
-                    <td className="py-2.5 pl-2 text-right font-bold text-[#F5B700]">
-                      {row.pts}
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="font-mono tabular-nums">
+                {STANDINGS.map((row) => {
+                  const isCutoff = row.pos === 2;
+                  const isNegative = row.nrr.startsWith("-");
+                  return (
+                    <tr
+                      key={row.code}
+                      className={`text-[#E5E7EB] ${
+                        isCutoff
+                          ? "border-b border-dashed border-[#F5B700]/45"
+                          : "border-b border-white/[0.06] last:border-b-0"
+                      }`}
+                    >
+                      <td className="py-2.5 pr-2 text-[#9CA3AF]">{row.pos}</td>
+                      <td className="py-2.5 pr-2 font-sans">
+                        <span className="flex items-center gap-2 font-semibold text-[#F4F5F7]">
+                          <CountryFlag code={row.code} size="sm" />
+                          <span>{row.name}</span>
+                          {row.active && (
+                            <span
+                              className="h-1.5 w-1.5 rounded-full bg-[#D91636]"
+                              title="Playing live"
+                              aria-label="Playing live"
+                            />
+                          )}
+                        </span>
+                      </td>
+                      <td className="px-2 py-2.5 text-right text-[#9CA3AF]">
+                        {row.played}
+                      </td>
+                      <td className="px-2 py-2.5 text-right">{row.won}</td>
+                      <td
+                        className={`px-2 py-2.5 text-right ${
+                          isNegative ? "text-[#FCA5A5]" : "text-[#22D3EE]"
+                        }`}
+                      >
+                        {row.nrr}
+                      </td>
+                      <td className="py-2.5 pl-2 text-right font-bold text-[#F5B700]">
+                        {row.pts}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
+          </div>
+          <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-[#9CA3AF]">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="h-1.5 w-1.5 rounded-full bg-[#D91636]"
+                aria-hidden="true"
+              />
+              <span>Playing live</span>
+            </span>
+            <span>Dashed line marks qualification cutoff</span>
           </div>
         </div>
       </section>

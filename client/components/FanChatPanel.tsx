@@ -149,16 +149,24 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
         <h3 className="font-mono text-xs font-semibold tracking-wider uppercase text-[#F4F5F7]">
           Fan Chat
         </h3>
+        <span className="font-mono text-[10.5px] tabular-nums text-[#9CA3AF]">
+          {chat.length === 0 ? "Open room" : `${chat.length} msg`}
+        </span>
       </div>
 
-      <div className="shrink-0 border-b border-white/[0.06] bg-[#0B0D12] px-4 py-2">
-        <div className="mb-1.5 flex items-center justify-between gap-2 text-[10.5px]">
-          <span className="font-medium text-[#F4F5F7]">Who wins from here?</span>
+      <div className="shrink-0 border-b border-white/[0.06] bg-[#0B0D12] px-4 py-2.5">
+        <div className="mb-2 flex items-center justify-between gap-2 text-[10.5px]">
+          <div className="min-w-0">
+            <span className="mr-1.5 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider uppercase text-[#9CA3AF]">
+              Fan Poll
+            </span>
+            <span className="font-medium text-[#F4F5F7]">Who wins?</span>
+          </div>
           <div className="flex items-center gap-1.5">
             {[
-              { code: teamA, pct: pctA },
-              { code: teamB, pct: pctB },
-            ].map(({ code, pct }) => {
+              { code: teamA, pct: pctA, dotColor: metaA.barColor },
+              { code: teamB, pct: pctB, dotColor: metaB.barColor },
+            ].map(({ code, pct, dotColor }) => {
               const selected = pollVote === code;
               return (
                 <button
@@ -166,13 +174,20 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
                   type="button"
                   aria-pressed={selected}
                   onClick={() => handlePollVote(code)}
-                  className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold transition cursor-pointer ${
+                  className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[10px] font-bold transition cursor-pointer ${
                     selected
                       ? "border-[#F5B700] bg-[#F5B700] text-[#07080B]"
-                      : "border-white/[0.1] bg-[#171B24] text-[#9CA3AF] hover:text-[#F4F5F7]"
+                      : "border-white/[0.12] bg-[#171B24] text-[#E5E7EB] hover:border-white/25"
                   }`}
                 >
-                  {code} {pct}%
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: selected ? "#07080B" : dotColor }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {code} {pct}%
+                  </span>
                 </button>
               );
             })}
@@ -197,8 +212,18 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
         />
         <div className="slim-scroll h-full space-y-2.5 overflow-y-auto px-4 py-3.5">
           {chat.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-sm text-[#9CA3AF]">
-              No messages yet. Say hello to fellow fans.
+            <div className="flex h-full items-center justify-center px-2">
+              <div className="w-full rounded-xl border border-white/[0.07] bg-[#0B0E14] px-4 py-7 text-center">
+                <span className="mx-auto mb-2.5 inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#171B24] text-[#F5B700]">
+                  <Send className="h-4 w-4" />
+                </span>
+                <p className="text-sm font-medium text-[#F4F5F7]">
+                  No messages yet
+                </p>
+                <p className="mt-1 text-xs text-[#9CA3AF]">
+                  Say hello and react live with fellow fans.
+                </p>
+              </div>
             </div>
           ) : (
             chat.map((msg) => {

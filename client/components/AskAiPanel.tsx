@@ -78,8 +78,8 @@ function renderFormattedAnswer(answer: string): ReactNode {
 
 const QUICK_PROMPTS = [
   "Who is the top scorer?",
-  "Runs in the last over?",
-  "Total wickets so far?",
+  "Last over?",
+  "Wickets?",
 ];
 
 interface AskAiPanelProps {
@@ -230,23 +230,17 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
       )}
 
       <div className="border-t border-white/[0.08] px-3 pt-2.5 pb-3">
-        <div className="relative mb-2.5">
-          <div className="slim-scroll flex gap-1.5 overflow-x-auto pr-5 sm:flex-wrap sm:overflow-visible sm:pr-0">
-            {QUICK_PROMPTS.map((prompt) => (
-              <button
-                key={prompt}
-                type="button"
-                onClick={() => void submitQuestion(prompt)}
-                className="shrink-0 whitespace-nowrap rounded-full border border-white/[0.08] bg-[#171B24] px-3 py-1.5 text-xs font-medium text-[#F4F5F7] transition hover:border-[#F5B700]/40 hover:text-[#F5B700] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
-              >
-                {prompt}
-              </button>
-            ))}
-          </div>
-          <div
-            className="pointer-events-none absolute top-0 right-0 bottom-0 w-6 bg-gradient-to-l from-[#101218] to-transparent sm:hidden"
-            aria-hidden="true"
-          />
+        <div className="mb-2.5 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {QUICK_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => void submitQuestion(prompt)}
+              className="shrink-0 whitespace-nowrap rounded-full border border-white/[0.08] bg-[#171B24] px-3 py-1.5 text-xs font-medium text-[#F4F5F7] transition hover:border-[#F5B700]/40 hover:text-[#F5B700] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
+            >
+              {prompt}
+            </button>
+          ))}
         </div>
 
         <form onSubmit={handleSubmit} className="flex gap-2">

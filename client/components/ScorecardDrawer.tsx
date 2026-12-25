@@ -141,13 +141,15 @@ export function ScorecardDrawer({
                 })}
               </div>
 
-              <div className="flex items-center gap-3 pb-2">
-                <span className="font-mono text-[11px] text-[#9AA7B8]">
-                  {battingTeam} · Innings{" "}
-                  <span className="tabular-nums text-[#F5F7FA]">
-                    {activeInnings}
+              <div className="flex items-center gap-3 px-1 pt-2.5 pb-1.5 lg:pt-0 lg:pb-2">
+                {drawerTab !== "SQUADS" && (
+                  <span className="text-[11px] font-medium text-[#9CA3AF]">
+                    {battingTeam} · Innings{" "}
+                    <span className="font-mono font-semibold tabular-nums text-[#F4F5F7]">
+                      {activeInnings}
+                    </span>
                   </span>
-                </span>
+                )}
                 {onClose && (
                   <button
                     type="button"

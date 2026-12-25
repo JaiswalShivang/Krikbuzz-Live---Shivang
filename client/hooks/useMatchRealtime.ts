@@ -125,7 +125,7 @@ export function useMatchRealtime(
     };
 
     refreshMatches();
-    const intervalMs = activeTab === "HOME" ? 3500 : 8000;
+    const intervalMs = activeTab === "HOME" ? 5000 : 10000;
     const timer = setInterval(refreshMatches, intervalMs);
     return () => clearInterval(timer);
   }, [activeTab]);

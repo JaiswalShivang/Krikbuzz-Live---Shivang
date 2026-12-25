@@ -22,9 +22,13 @@ import { computeWinProbability } from "@/lib/winProbability";
 
 interface BroadcastScorebugProps {
   readonly drawerRequest?: { readonly tab: DrawerTab; readonly seq: number } | null;
+  readonly compactMobile?: boolean;
 }
 
-export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugProps) {
+export function BroadcastScorebug({
+  drawerRequest = null,
+  compactMobile = false,
+}: BroadcastScorebugProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [preferredTab, setPreferredTab] = useState<DrawerTab | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -64,7 +68,7 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
     const overBalls = innBalls.filter((b) => b.over === currentOver);
     const legalInOver = overBalls.filter((b) => b.isLegal).length;
     const emptySlots = Math.max(0, 6 - legalInOver);
-    const overRuns = overBalls.reduce((sum, b) => sum + b.runs, 0);
+    const overRuns = overBalls.reduce((sum, b) => sum + b.runs + b.extras, 0);
     return { overBalls, emptySlots, overNumber: currentOver + 1, overRuns };
   }, [balls, activeInnings, totalOvers]);
 
@@ -119,7 +123,7 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
       className="relative w-full border-b border-white/[0.08] bg-[#101218]"
       style={{ backgroundImage: heroLighting }}
     >
-      <div className="space-y-2.5 px-3 py-3 lg:hidden">
+      <div className={`${compactMobile ? "px-3 py-2" : "space-y-2.5 px-3 py-3"} lg:hidden`}>
         <div className="flex items-center justify-between gap-2">
           <div
             className="flex min-w-0 items-center gap-2"
@@ -127,11 +131,11 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
             aria-atomic="true"
           >
             <CountryFlag code={battingTeam} size="sm" />
-            <div className="flex min-h-[40px] min-w-0 items-center gap-1.5">
-              <span className="font-display text-xl font-extrabold leading-none tracking-tight text-[#F4F5F7]">
+            <div className={`flex ${compactMobile ? "min-h-[30px]" : "min-h-[40px]"} min-w-0 items-center gap-1.5`}>
+              <span className={`font-display ${compactMobile ? "text-lg" : "text-xl"} font-extrabold leading-none tracking-tight text-[#F4F5F7]`}>
                 {battingTeam}
               </span>
-              <span className="inline-flex min-h-[36px] items-center font-display text-3xl font-extrabold leading-none tracking-tight text-[#F4F5F7] tabular-nums">
+              <span className={`inline-flex ${compactMobile ? "min-h-[26px] text-2xl" : "min-h-[36px] text-3xl"} items-center font-display font-extrabold leading-none tracking-tight text-[#F4F5F7] tabular-nums`}>
                 {!scorecard && balls.length === 0 ? (
                   <span
                     role="status"
@@ -158,6 +162,9 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
               : `CRR ${(scorecard?.runRate ?? 0).toFixed(2)}`}
           </span>
         </div>
+
+        {!compactMobile && (
+          <>
 
         <div className="space-y-1">
           <div className="flex items-center justify-between font-mono text-[10px] font-bold tabular-nums">
@@ -207,6 +214,9 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
               <strong className="truncate font-semibold text-[#F5F7FA]">
                 {scorecard?.currentBatter ?? "Waiting"}
               </strong>
+              <span className="hidden shrink-0 font-mono text-[8.5px] font-semibold uppercase text-[#9CA3AF] sm:inline">
+                BAT
+              </span>
               {strikerFigure && (
                 <span className="shrink-0 font-mono tabular-nums text-[#F5B700]">
                   {strikerFigure.runs}* ({strikerFigure.balls})
@@ -224,6 +234,9 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
               <strong className="truncate font-semibold text-[#F5F7FA]">
                 {scorecard?.currentBowler ?? "Waiting"}
               </strong>
+              <span className="hidden shrink-0 font-mono text-[8.5px] font-semibold uppercase text-[#9CA3AF] sm:inline">
+                BOWL
+              </span>
               {bowlerFigures && (
                 <span className="shrink-0 font-mono tabular-nums text-[#9AA7B8]">
                   {bowlerFigures.wickets}-{bowlerFigures.runs}
@@ -249,7 +262,7 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
                 <span
                   key={`m-empty-${idx}`}
                   aria-hidden="true"
-                  className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[4px] border border-dashed border-white/[0.14] bg-[#07080B]/70"
+                  className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[4px] border border-dashed border-white/[0.24] bg-[#07080B]/70"
                 />
               ))}
             </div>
@@ -273,6 +286,8 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
             </button>
           </div>
         </div>
+          </>
+        )}
       </div>
 
       <div className="hidden lg:grid lg:min-h-[108px] lg:grid-cols-12 lg:items-center">
@@ -322,7 +337,7 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
             <span className={`font-mono ${battingMeta.textClass}`}>
               {winProb.battingTeam} {winProb.battingPct}%
             </span>
-            <span className="rounded-full bg-[#07080B]/80 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#F5B700]">
+            <span className="rounded-full border border-white/[0.08] bg-[#07080B]/80 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#E5E7EB]">
               {centerStatusText}
             </span>
             <span className={`font-mono ${bowlingMeta.textClass}`}>
@@ -370,12 +385,17 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
                   {winProb.requiredRate.toFixed(2)}
                 </strong>
               </span>
-            ) : (
+            ) : (scorecard?.legalBalls ?? 0) > 0 || runs > 0 ? (
               <span>
                 Projected{" "}
                 <strong className="font-mono text-[#F5F7FA]">
                   {winProb.projectedScore}
                 </strong>
+              </span>
+            ) : (
+              <span>
+                Projected{" "}
+                <strong className="font-mono text-[#9CA3AF]">—</strong>
               </span>
             )}
           </div>
@@ -395,7 +415,7 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
                   <span className="truncate text-xs font-bold text-[#F4F5F7]">
                     {scorecard?.currentBatter ?? "Waiting"}
                   </span>
-                  <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider uppercase text-[#F5B700]">
+                  <span className="shrink-0 font-mono text-[9px] font-semibold tracking-wider uppercase text-[#9CA3AF]">
                     BAT
                   </span>
                 </div>
@@ -426,7 +446,7 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
                   <span className="truncate text-xs font-bold text-[#F4F5F7]">
                     {scorecard?.currentBowler ?? "Waiting"}
                   </span>
-                  <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider uppercase text-[#22D3EE]">
+                  <span className="shrink-0 font-mono text-[9px] font-semibold tracking-wider uppercase text-[#9CA3AF]">
                     BOWL
                   </span>
                 </div>
@@ -467,20 +487,22 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
                 <span
                   key={`empty-${idx}`}
                   aria-hidden="true"
-                  className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-dashed border-white/[0.14] bg-[#07080B]/70"
+                  className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-dashed border-white/[0.24] bg-[#07080B]/70"
                 />
               ))}
             </div>
             <span className="shrink-0 rounded-md border border-white/[0.08] bg-[#0B0E14] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#9CA3AF]">
-              Ov {currentOverStrip.overNumber} · {currentOverStrip.overRuns}r
+              Ov {currentOverStrip.overNumber} · {pluralize(currentOverStrip.overRuns, "run")}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="px-3 pb-2 lg:hidden">
-        <ScorecardDrawer open={drawerOpen} preferredTab={preferredTab} />
-      </div>
+      {!compactMobile && (
+        <div className="px-3 pb-2 lg:hidden">
+          <ScorecardDrawer open={drawerOpen} preferredTab={preferredTab} />
+        </div>
+      )}
     </section>
   );
 }

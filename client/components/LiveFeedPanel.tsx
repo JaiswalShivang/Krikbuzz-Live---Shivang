@@ -208,12 +208,17 @@ export function LiveFeedPanel({
             >
               {(
                 [
-                  { id: "ALL", label: "All" },
+                  { id: "ALL", label: "All", shortLabel: "All" },
                   {
                     id: "BOUNDARIES",
                     label: `Boundaries (${filterCounts.boundaries})`,
+                    shortLabel: `4s/6s (${filterCounts.boundaries})`,
                   },
-                  { id: "WICKETS", label: `Wickets (${filterCounts.wickets})` },
+                  {
+                    id: "WICKETS",
+                    label: `Wickets (${filterCounts.wickets})`,
+                    shortLabel: `W (${filterCounts.wickets})`,
+                  },
                 ] as const
               ).map((item) => {
                 const active = filter === item.id;
@@ -229,7 +234,8 @@ export function LiveFeedPanel({
                         : "border-white/[0.08] bg-[#171B24] text-[#9CA3AF] hover:text-[#F4F5F7]"
                     }`}
                   >
-                    {item.label}
+                    <span className="sm:hidden">{item.shortLabel}</span>
+                    <span className="hidden sm:inline">{item.label}</span>
                   </button>
                 );
               })}
@@ -242,7 +248,7 @@ export function LiveFeedPanel({
         </div>
 
         {orderedBalls.length === 0 ? (
-          filter === "ALL" && balls.length === 0 ? (
+          filter === "ALL" && balls.length === 0 && connectionStatus !== "OFFLINE" ? (
             <div
               role="status"
               aria-label="Loading live deliveries"

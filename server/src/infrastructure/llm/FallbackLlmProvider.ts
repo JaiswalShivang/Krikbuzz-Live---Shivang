@@ -5,19 +5,28 @@ import type {
 
 export class FallbackLlmProvider implements ILlmProvider {
   readonly name: string;
+  private readonly providers: readonly ILlmProvider[];
 
   constructor(
-    private readonly primary: ILlmProvider,
-    private readonly fallback: ILlmProvider,
+    primaryOrProviders: ILlmProvider | readonly ILlmProvider[],
+    fallback?: ILlmProvider,
   ) {
-    this.name = `${primary.name}+${fallback.name}`;
+    const chain = Array.isArray(primaryOrProviders)
+      ? [...primaryOrProviders]
+      : fallback
+        ? [primaryOrProviders, fallback]
+        : [primaryOrProviders];
+    this.providers = chain;
+    this.name = Array.from(new Set(chain.map((p) => p.name))).join("+");
   }
 
   async generate(request: LlmRequest): Promise<string | null> {
-    const primaryResult = await this.primary.generate(request);
-    if (primaryResult !== null) {
-      return primaryResult;
+    for (const provider of this.providers) {
+      const result = await provider.generate(request);
+      if (result !== null) {
+        return result;
+      }
     }
-    return this.fallback.generate(request);
+    return null;
   }
 }

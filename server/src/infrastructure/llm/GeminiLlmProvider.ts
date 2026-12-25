@@ -3,6 +3,7 @@ import type {
   LlmRequest,
 } from "../../core/interfaces/ILlmProvider.js";
 import type { ILogger } from "../../core/interfaces/ILogger.js";
+import { computeRateLimitCooldownMs } from "./rateLimitCooldown.js";
 
 interface GeminiResponse {
   candidates?: Array<{
@@ -13,8 +14,6 @@ interface GeminiResponse {
     };
   }>;
 }
-
-const RATE_LIMIT_COOLDOWN_MS = 30000;
 
 export class GeminiLlmProvider implements ILlmProvider {
   readonly name = "gemini";
@@ -59,11 +58,17 @@ export class GeminiLlmProvider implements ILlmProvider {
       });
 
       if (!response.ok) {
-        if (response.status === 429) {
-          this.cooldownUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS;
-        }
         const body = await response.text();
+        if (response.status === 429) {
+          this.cooldownUntil =
+            Date.now() +
+            computeRateLimitCooldownMs(
+              body,
+              response.headers.get("retry-after"),
+            );
+        }
         this.logger.warn("gemini request failed", {
+          model: this.model,
           status: response.status,
           body: body.slice(0, 220),
         });

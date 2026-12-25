@@ -3,6 +3,7 @@ import type {
   LlmRequest,
 } from "../../core/interfaces/ILlmProvider.js";
 import type { ILogger } from "../../core/interfaces/ILogger.js";
+import { computeRateLimitCooldownMs } from "./rateLimitCooldown.js";
 
 interface GroqResponse {
   choices?: Array<{
@@ -11,8 +12,6 @@ interface GroqResponse {
     };
   }>;
 }
-
-const RATE_LIMIT_COOLDOWN_MS = 60000;
 
 export class GroqLlmProvider implements ILlmProvider {
   readonly name = "groq";
@@ -52,11 +51,17 @@ export class GroqLlmProvider implements ILlmProvider {
       );
 
       if (!response.ok) {
-        if (response.status === 429) {
-          this.cooldownUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS;
-        }
         const body = await response.text();
+        if (response.status === 429) {
+          this.cooldownUntil =
+            Date.now() +
+            computeRateLimitCooldownMs(
+              body,
+              response.headers.get("retry-after"),
+            );
+        }
         this.logger.warn("groq request failed", {
+          model: this.model,
           status: response.status,
           body: body.slice(0, 220),
         });

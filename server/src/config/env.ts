@@ -25,9 +25,11 @@ export interface AppConfig {
   readonly llmApiKey: string | null;
   readonly llmProvider: LlmProviderType;
   readonly llmModel: string | null;
+  readonly llmSecondaryModel?: string | null;
   readonly llmFallbackApiKey: string | null;
   readonly llmFallbackProvider: LlmProviderType;
   readonly llmFallbackModel: string | null;
+  readonly groqModels?: readonly string[];
   readonly chatRateLimitMax: number;
   readonly chatRateLimitWindowMs: number;
   readonly authRateLimitMax: number;
@@ -71,10 +73,22 @@ export function loadConfig(): AppConfig {
     throw new Error("JWT_SECRET must be set and at least 16 characters long");
   }
 
-  const rawLlmKey = process.env["LLM_API_KEY"]?.trim();
+  const rawLlmKey =
+    process.env["LLM_API_KEY"]?.trim() || process.env["GEMINI_API_KEY"]?.trim();
   const rawLlmModel = process.env["LLM_MODEL"]?.trim();
-  const rawFallbackKey = process.env["LLM_FALLBACK_API_KEY"]?.trim();
+  const rawSecondaryModel = process.env["LLM_SECONDARY_MODEL"]?.trim();
+  const rawFallbackKey =
+    process.env["LLM_FALLBACK_API_KEY"]?.trim() ||
+    process.env["GROQ_API_KEY"]?.trim();
   const rawFallbackModel = process.env["LLM_FALLBACK_MODEL"]?.trim();
+  const rawGroqModels = process.env["GROQ_MODELS"]?.trim();
+  const parsedGroqModels = (
+    rawGroqModels && rawGroqModels.length > 0
+      ? rawGroqModels.split(",")
+      : ["openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]
+  )
+    .map((m) => m.trim())
+    .filter((m) => m.length > 0);
 
   return {
     port: parsePositiveInt(process.env["PORT"], 4000),
@@ -112,11 +126,16 @@ export function loadConfig(): AppConfig {
     llmApiKey: rawLlmKey && rawLlmKey.length > 0 ? rawLlmKey : null,
     llmProvider: parseLlmProvider(process.env["LLM_PROVIDER"]),
     llmModel: rawLlmModel && rawLlmModel.length > 0 ? rawLlmModel : null,
+    llmSecondaryModel:
+      rawSecondaryModel && rawSecondaryModel.length > 0
+        ? rawSecondaryModel
+        : "gemini-2.5-flash-lite",
     llmFallbackApiKey:
       rawFallbackKey && rawFallbackKey.length > 0 ? rawFallbackKey : null,
     llmFallbackProvider: parseLlmProvider(process.env["LLM_FALLBACK_PROVIDER"]),
     llmFallbackModel:
       rawFallbackModel && rawFallbackModel.length > 0 ? rawFallbackModel : null,
+    groqModels: parsedGroqModels,
     chatRateLimitMax: parsePositiveInt(process.env["CHAT_RATE_LIMIT_MAX"], 5),
     chatRateLimitWindowMs: parsePositiveInt(
       process.env["CHAT_RATE_LIMIT_WINDOW_MS"],

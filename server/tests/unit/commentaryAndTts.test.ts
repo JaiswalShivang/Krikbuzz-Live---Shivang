@@ -3,6 +3,9 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createTtsRouter } from "../../src/http/routes/ttsRouter.js";
 import type { ILlmProvider } from "../../src/core/interfaces/ILlmProvider.js";
+import { FallbackLlmProvider } from "../../src/infrastructure/llm/FallbackLlmProvider.js";
+import { GeminiLlmProvider } from "../../src/infrastructure/llm/GeminiLlmProvider.js";
+import { computeRateLimitCooldownMs } from "../../src/infrastructure/llm/rateLimitCooldown.js";
 import type { ITtsSynthesizer } from "../../src/infrastructure/tts/EdgeTtsSynthesizer.js";
 import { LruTtsCache } from "../../src/infrastructure/tts/LruTtsCache.js";
 import { AiMatchService } from "../../src/services/AiMatchService.js";
@@ -525,5 +528,87 @@ describe("AiMatchService expanded fallback answers", () => {
     await pubSub.subscribe("match:demo", () => {});
     await service.generateInningsSummary(match, 1, [sixBall]);
     expect(generate).toHaveBeenCalledTimes(3);
+  });
+
+  it("chains multi-model fallback providers and applies 10m cooldown for daily quota 429 vs 30s for bursts", async () => {
+    expect(
+      computeRateLimitCooldownMs("You exceeded your current quota", null),
+    ).toBe(600000);
+    expect(computeRateLimitCooldownMs("Rate limit", "120")).toBe(600000);
+    expect(computeRateLimitCooldownMs("Too many requests per minute", "15")).toBe(
+      30000,
+    );
+
+    const calls: string[] = [];
+    const primary: ILlmProvider = {
+      name: "gemini",
+      generate: async () => {
+        calls.push("p1");
+        return null;
+      },
+    };
+    const secondary: ILlmProvider = {
+      name: "gemini",
+      generate: async () => {
+        calls.push("p2");
+        return null;
+      },
+    };
+    const groqFallback: ILlmProvider = {
+      name: "groq",
+      generate: async () => {
+        calls.push("groq");
+        return "Grounded fallback response";
+      },
+    };
+
+    const chain = new FallbackLlmProvider([primary, secondary, groqFallback]);
+    expect(chain.name).toBe("gemini+groq");
+    const out = await chain.generate({
+      systemPrompt: "sys",
+      userPrompt: "usr",
+      temperature: 0,
+    });
+    expect(out).toBe("Grounded fallback response");
+    expect(calls).toEqual(["p1", "p2", "groq"]);
+
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      const target = String(url);
+      if (target.includes("gemini-2.5-flash-lite")) {
+        return new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: "Secondary OK" }] } }],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          error: { code: 429, message: "You exceeded your current quota" },
+        }),
+        { status: 429 },
+      );
+    });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    try {
+      const logger = new SilentLogger();
+      const g1 = new GeminiLlmProvider("test-key", "gemini-2.5-flash", logger);
+      const g2 = new GeminiLlmProvider("test-key", "gemini-2.5-flash-lite", logger);
+      const multi = new FallbackLlmProvider([g1, g2]);
+
+      expect(
+        await multi.generate({ systemPrompt: "s", userPrompt: "u", temperature: 0 }),
+      ).toBe("Secondary OK");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      expect(
+        await multi.generate({ systemPrompt: "s", userPrompt: "u", temperature: 0 }),
+      ).toBe("Secondary OK");
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

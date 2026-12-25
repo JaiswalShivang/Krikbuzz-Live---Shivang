@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-Real-time, horizontally scaled live cricket match centre built for sub-second WebSocket fan-out, zero-gap reconnect replay, live over predictions, moderated fan chat, and strictly grounded AI match intelligence.
+Real-time, horizontally scaled live cricket match centre built for sub-second WebSocket fan-out, zero-gap reconnect replay, live over predictions, moderated fan chat, and strictly grounded AI match intelligence. See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full production topology, data flow, AI fallback chain, and trade-offs.
 
 ## Architecture
 
@@ -25,7 +25,7 @@ flowchart LR
 | **M2** Sequenced live feed & scorecard | Implemented | Globally monotonic `seq` per match (never resets to `1` on demo loop rollover), legal-ball-only over counter (`0.1`–`4.6`), cricket strike rotation, zero-`NaN` run rate, lenient `since` defaulting (`0`) |
 | **M3** Sub-second WS fan-out & zero-gap replay | Implemented | Native `ws` hub at `/ws?matchId=<id>&since=<seq>`, per-socket `BUFFERING` queue -> Redis Sorted Set (`ZRANGEBYSCORE`) / Postgres fallback -> deduplicated flush & rollover reset handling |
 | **M4** Over predictions & leaderboard | Implemented | `0-5`, `6-10`, `11+` buckets, Zod `400` validation, over-lock enforcement, DB unique constraint `(matchId, userId, innings, over)` (`409` on duplicate), `10/3/0` scoring |
-| **M5** Fan chat, rate limit & AI moderation | Implemented | Redis sliding-window rate limit (`5 req / 10s` -> `429`), `clientMsgId` idempotency (`EX 30 NX`), fast local filter + `750ms`-budgeted LLM moderation (`422`) |
+| **M5** Fan chat, rate limit & AI moderation | Implemented | Redis sliding-window rate limit (`5 req / 10s` -> `429`), `clientMsgId` idempotency (`EX 30 NX`), fast local filter + `550ms`-budgeted LLM moderation (`422`) |
 | **M6** Grounded AI commentary & Ask the Match | Implemented | Non-blocking async ball commentary (`maxTokens: 24`, `900ms` budget, fallback pool); `Ask the Match` grounded strictly on SQL `MATCH_DATA` JSON (`temperature: 0`) + deterministic fallback guardrails |
 | **M7** Responsive mobile-first UI & accessibility | Implemented | Next.js 16 + Tailwind CSS, Desktop Command Deck (`1440x900`) & Mobile App (`390x844`), WCAG 2.0 A/AA verified with `axe-core`, loading/empty/error states |
 | **G1** Multi-instance WS hub & failover | Implemented | 2 API instances (`api-1`, `api-2`) behind Nginx `least_conn`, Redis Pub/Sub fan-out, atomic Lua Redis leader election for simulator |
@@ -46,7 +46,7 @@ Open `http://localhost:3000` (API & WebSocket gateway at `http://localhost:8080`
 
 ### Environment Variables
 
-- **Backend (`docker-compose.yml` / `server/.env`):** `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, `SIMULATOR_ENABLED=true`, `LLM_API_KEY` (optional; deterministic fallbacks activate cleanly if unset/quota-limited), `MAX_WS_CONNECTIONS=5000`.
+- **Backend (`docker-compose.yml` / `server/.env`):** `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, `SIMULATOR_ENABLED=true`, `SIMULATOR_INTERVAL_MS=2500`, `GEMINI_API_KEY` / `LLM_API_KEY` (optional; deterministic fallbacks activate cleanly if unset/quota-limited), `MAX_WS_CONNECTIONS=5000`.
 - **Frontend (`client/.env.local`):** `NEXT_PUBLIC_API_URL=http://localhost:8080`, `NEXT_PUBLIC_WS_URL=ws://localhost:8080`.
 
 ## API & WebSocket Contract
@@ -79,11 +79,11 @@ npm run test:all
 Individual commands:
 
 ```bash
-# Server unit & contract tests (36 tests)
+# Server unit & contract tests (38 tests)
 npm --prefix server test
 
-# Client lint, typecheck & unit tests (22 tests)
-pnpm --dir client lint && pnpm --dir client exec tsc --noEmit && node --test client/tests/pitchAndAudio.test.ts && node --test client/tests/pwaInstall.test.ts
+# Client lint, typecheck & unit tests (23 tests)
+pnpm --dir client lint && npm --prefix client run typecheck && npm --prefix client test
 
 # 7-phase live certification suite against Docker (:8080) or deployed URLs
 npm run test:certify
@@ -96,7 +96,7 @@ npm run test:e2e
 
 ### Latest Verified Live Benchmark Summary (`http://localhost:8080` + `http://localhost:3000`)
 
-- **Unit & Contract:** `36/36` server Vitest tests + `22/22` client Node tests + clean `eslint` / `tsc` / `next build`.
+- **Unit & Contract:** `38/38` server Vitest tests + `23/23` client Node tests + clean `eslint` / `tsc` / `next build`.
 - **Phase A (API Contract & M1 Auth/RBAC):** `20/20` `/api/health` split `api-2:10, api-1:10`; `FAN=403`, `ADMIN=200`.
 - **Phase C (300-Client WS Fan-out & 75-Client Storm):** `50` clients `6.9ms` P95, `150` clients `16.1ms` P95, `300` clients `11.9ms` P50 / `22.0ms` P95 / `24.5ms` P99 / `27.1ms` Max (`0` gaps, `0` dups); `75`-client simultaneous reconnect storm (`0` gaps, `0` dups).
 - **Phase D & E (Predictions & Moderated Chat):** `10x` prediction race `1×201 / 9×409`; `20/20` chat WS fan-out in `2.0ms`; `5×201 / 3×429` sliding-window burst + retry idempotency; `3/3` adversarial moderation blocked (`422`).

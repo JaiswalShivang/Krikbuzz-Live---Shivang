@@ -2,6 +2,7 @@ node_modules
 dist
 .env
 .env.prod
+*.pem
 server/src/generated
 .next
 *.log

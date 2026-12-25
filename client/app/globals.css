@@ -43,9 +43,9 @@ body {
   background-color: var(--kb-bg);
   color: var(--kb-ink);
   color-scheme: dark;
-  overflow-x: hidden;
-  overscroll-behavior-y: contain;
-  touch-action: manipulation;
+  overflow-x: clip;
+  overscroll-behavior-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .studio-canvas {

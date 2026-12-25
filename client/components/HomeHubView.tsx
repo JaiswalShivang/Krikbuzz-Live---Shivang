@@ -223,7 +223,7 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
           : "First innings in progress";
 
   return (
-    <div className="slim-scroll flex-1 overflow-y-auto bg-[#07080B] pb-[calc(env(safe-area-inset-bottom)+74px)] lg:pb-6">
+    <div className="slim-scroll w-full bg-[#07080B] pb-[calc(env(safe-area-inset-bottom)+78px)] lg:flex-1 lg:overflow-y-auto lg:pb-6">
       {toast && (
         <div
           className="toast-pop fixed right-4 bottom-20 z-50 flex items-center gap-2 rounded-lg border border-[#F5B700]/45 bg-[#101218]/96 px-4 py-2 text-xs font-semibold text-[#F5B700] shadow-lg backdrop-blur-md lg:bottom-6"
@@ -269,7 +269,8 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
 
         <div
           ref={carouselRef}
-          className="slim-scroll flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto pb-1"
+          className="slim-scroll flex snap-x snap-proximity items-stretch gap-3 overflow-x-auto pb-1"
+          style={{ touchAction: "pan-x pan-y" }}
         >
           <button
             type="button"
@@ -389,7 +390,7 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
         aria-label="Matchday command and standings"
         className="mx-auto mt-5 grid w-full max-w-[1280px] grid-cols-1 gap-5 px-4 lg:grid-cols-12 lg:px-6"
       >
-        <div className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/[0.09] bg-[#101218] p-5 lg:col-span-7">
+        <div className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/[0.09] bg-[#101218] p-4 sm:p-5 lg:col-span-7">
           <div
             className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-[#F5B700]/10 blur-3xl"
             aria-hidden="true"
@@ -455,7 +456,7 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
             <button
               type="button"
               onClick={() => onNavigate()}
-              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#F5B700] px-5 text-xs font-bold text-[#07080B] transition hover:bg-[#FFC928] cursor-pointer active:scale-[0.98]"
+              className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#F5B700] px-5 text-xs font-bold text-[#07080B] transition hover:bg-[#FFC928] cursor-pointer active:scale-[0.98] sm:w-auto"
             >
               <span>Watch Live Match</span>
               <ArrowRight className="h-4 w-4" />

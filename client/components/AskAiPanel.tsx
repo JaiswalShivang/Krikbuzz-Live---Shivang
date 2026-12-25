@@ -151,7 +151,7 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-268px)] min-h-[340px] flex-col overflow-hidden bg-[#101218] lg:h-full lg:min-h-0 lg:max-h-none">
+    <div className="flex h-[min(520px,calc(100dvh-250px))] min-h-[320px] flex-col overflow-hidden bg-[#101218] lg:h-full lg:min-h-0 lg:max-h-none">
       <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[#22D3EE]" />

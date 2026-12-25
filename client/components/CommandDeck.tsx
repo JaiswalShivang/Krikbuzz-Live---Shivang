@@ -315,7 +315,7 @@ export function CommandDeck() {
     activeTab === "PREDICT" || activeTab === "CHAT" || activeTab === "ASK AI";
 
   return (
-    <div className="studio-canvas min-h-screen w-full overflow-x-hidden text-[#F4F5F7] lg:h-dvh lg:overflow-hidden">
+    <div className="studio-canvas min-h-screen w-full overflow-x-clip text-[#F4F5F7] lg:h-dvh lg:overflow-hidden">
       <div className="studio-grain fixed inset-0 z-0" aria-hidden="true" />
       <div
         className={`relative z-10 flex min-h-screen w-full flex-col lg:h-dvh lg:min-h-0 ${

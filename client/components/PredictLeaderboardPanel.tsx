@@ -56,6 +56,7 @@ export function PredictLeaderboardPanel({
   const user = useMatchStore((state) => state.user);
   const token = useMatchStore((state) => state.token);
   const openAuthModal = useMatchStore((state) => state.openAuthModal);
+  const clearAuth = useMatchStore((state) => state.clearAuth);
   const recordPrediction = useMatchStore((state) => state.recordPrediction);
 
   const visibleBalls = useMemo(() => {
@@ -146,7 +147,11 @@ export function PredictLeaderboardPanel({
     if (delta >= 10) {
       safeVibrate([20, 30, 20, 30, 40]);
     }
-    const completedOver = Math.max(1, currentOver);
+    const lastBall = useMatchStore.getState().balls.at(-1);
+    const completedOver =
+      lastBall !== undefined
+        ? lastBall.over + 1
+        : Math.max(1, currentOver);
     setScoreToast(`+${delta} PTS · ${hitLabel} · OVER ${completedOver}`);
     setFlashUserId(user.id);
     if (toastTimerRef.current) {
@@ -212,9 +217,14 @@ export function PredictLeaderboardPanel({
         text: `Locked ${response.prediction.bucket} runs for Over ${targetOver + 1}.`,
       });
     } catch (err) {
-      const message =
-        err instanceof ApiError ? err.message : "Could not submit prediction";
-      setFeedback({ kind: "error", text: message });
+      if (err instanceof ApiError && err.status === 401) {
+        clearAuth();
+        openAuthModal("Session expired. Sign in again to continue.");
+      } else {
+        const message =
+          err instanceof ApiError ? err.message : "Could not submit prediction";
+        setFeedback({ kind: "error", text: message });
+      }
     } finally {
       setSubmitting(false);
     }

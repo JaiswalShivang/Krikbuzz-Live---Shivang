@@ -600,6 +600,7 @@ export const useMatchStore = create<MatchState>((set) => ({
         pendingScorecardsBySeq: {},
         recapSummary: null,
         chat: [],
+        leaderboard: [],
         inningsSummaries: [],
         predictionsByKey: {},
         eventFlash: null,

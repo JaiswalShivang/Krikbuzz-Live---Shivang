@@ -47,6 +47,7 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
   const teamA = useMatchStore((state) => state.teamA);
   const teamB = useMatchStore((state) => state.teamB);
   const openAuthModal = useMatchStore((state) => state.openAuthModal);
+  const clearAuth = useMatchStore((state) => state.clearAuth);
   const addChatMessage = useMatchStore((state) => state.addChatMessage);
 
   useEffect(() => {
@@ -96,6 +97,17 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
     return () => clearInterval(timer);
   }, [rateLimitSeconds]);
 
+  useEffect(() => {
+    if (recentSendTimes.length === 0) {
+      return;
+    }
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setRecentSendTimes((prev) => prev.filter((ts) => now - ts < 10000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [recentSendTimes.length]);
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!user || !token) {
@@ -129,7 +141,10 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
       setDraft("");
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 429) {
+        if (err.status === 401) {
+          clearAuth();
+          openAuthModal("Session expired. Sign in again to continue.");
+        } else if (err.status === 429) {
           setRateLimitSeconds(10);
         } else if (err.status === 422) {
           setModerationError(err.message);

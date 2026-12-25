@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, ApiError } from "@/lib/apiClient";
 import { WS_URL } from "@/lib/config";
 import {
   installUserInteractionTracker,
@@ -117,7 +117,11 @@ export function useMatchRealtime(
             current.setMatchMeta(matched);
           }
         })
-        .catch(() => {});
+        .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          useMatchStore.getState().clearAuth();
+        }
+      });
     };
 
     refreshMatches();
@@ -139,7 +143,11 @@ export function useMatchRealtime(
         }
         useMatchStore.getState().setPredictions(res.predictions);
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          useMatchStore.getState().clearAuth();
+        }
+      });
   }, [activeMatchId, authToken]);
 
   useEffect(() => {
@@ -415,6 +423,16 @@ export function useMatchRealtime(
             | undefined;
           if (Array.isArray(payload?.leaderboard)) {
             current.setLeaderboard(payload.leaderboard);
+            if (current.token) {
+              void apiClient
+                .getMyPredictions(targetMatchId, current.token)
+                .then((res) => {
+                  if (useMatchStore.getState().activeMatchId === targetMatchId) {
+                    useMatchStore.getState().setPredictions(res.predictions);
+                  }
+                })
+                .catch(() => {});
+            }
           }
           return;
         }

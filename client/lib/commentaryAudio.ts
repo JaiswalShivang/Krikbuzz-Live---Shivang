@@ -257,6 +257,45 @@ function createPinkNoiseBuffer(
   return buffer;
 }
 
+export type SfxCueKind = "WICKET" | "SIX" | "FOUR" | "NONE";
+
+export interface SfxCuePlan {
+  readonly kind: SfxCueKind;
+  readonly tickFrequencies: readonly number[];
+  readonly hasCrowdSwell: boolean;
+}
+
+export function getSfxCuePlan(
+  ball: Pick<BallRecord, "isWicket" | "runs">,
+): SfxCuePlan {
+  if (ball.isWicket) {
+    return {
+      kind: "WICKET",
+      tickFrequencies: [1108, 740],
+      hasCrowdSwell: true,
+    };
+  }
+  if (ball.runs === 6) {
+    return {
+      kind: "SIX",
+      tickFrequencies: [784, 1046, 1568],
+      hasCrowdSwell: true,
+    };
+  }
+  if (ball.runs === 4) {
+    return {
+      kind: "FOUR",
+      tickFrequencies: [880, 1175],
+      hasCrowdSwell: true,
+    };
+  }
+  return {
+    kind: "NONE",
+    tickFrequencies: [],
+    hasCrowdSwell: false,
+  };
+}
+
 export class StadiumSfxEngine {
   private context: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -301,13 +340,91 @@ export class StadiumSfxEngine {
     if (!ctx || ctx.state !== "running") {
       return;
     }
-    if (ball.isWicket) {
+    const plan = getSfxCuePlan(ball);
+    if (plan.kind === "WICKET") {
       this.playWicketRattleAndGasp();
       return;
     }
-    if (ball.runs === 4 || ball.runs === 6) {
-      this.playBatCrackAndSwell(ball.runs === 6 ? 1 : 0.85);
+    if (plan.kind === "SIX") {
+      this.playSixSting();
+      return;
     }
+    if (plan.kind === "FOUR") {
+      this.playFourSting();
+    }
+  }
+
+  playEnableConfirmation(): void {
+    const ctx = this.context;
+    if (!ctx) {
+      return;
+    }
+    const trigger = () => {
+      if (this.context?.state !== "running") {
+        return;
+      }
+      this.playToneTick(720, 0, 0.065, 0.2, "triangle");
+      this.playToneTick(960, 0.075, 0.09, 0.24, "triangle");
+    };
+    if (ctx.state === "running") {
+      trigger();
+      return;
+    }
+    void ctx
+      .resume()
+      .then(trigger)
+      .catch(() => undefined);
+  }
+
+  private playToneTick(
+    freq: number,
+    offsetSec: number,
+    durationSec: number,
+    peakGain: number,
+    wave: OscillatorType = "triangle",
+    endFreq?: number,
+  ): void {
+    const ctx = this.context;
+    const output = this.masterGain;
+    if (!ctx || !output || ctx.state !== "running") {
+      return;
+    }
+    const start = ctx.currentTime + offsetSec;
+    const osc = ctx.createOscillator();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, start);
+    if (endFreq !== undefined) {
+      osc.frequency.exponentialRampToValueAtTime(endFreq, start + durationSec);
+    }
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.linearRampToValueAtTime(peakGain, start + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + durationSec);
+
+    osc.connect(gain);
+    gain.connect(output);
+
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
+    osc.start(start);
+    osc.stop(start + durationSec + 0.01);
+  }
+
+  private playFourSting(): void {
+    this.playBatCrackAndSwell(0.88);
+    this.playToneTick(880, 0.055, 0.08, 0.34, "triangle");
+    this.playToneTick(1175, 0.135, 0.14, 0.38, "sine");
+  }
+
+  private playSixSting(): void {
+    this.playToneTick(195, 0, 0.15, 0.48, "triangle", 88);
+    this.playBatCrackAndSwell(1.05);
+    this.playToneTick(784, 0.06, 0.075, 0.32, "triangle");
+    this.playToneTick(1046, 0.135, 0.085, 0.36, "triangle");
+    this.playToneTick(1568, 0.225, 0.24, 0.42, "sine");
   }
 
   private stopActiveCrowdSwell(): void {
@@ -423,8 +540,9 @@ export class StadiumSfxEngine {
 
     const baseTime = ctx.currentTime;
     const clicks = [
-      { offset: 0, freq: 3400, gain: 0.92 },
-      { offset: 0.08, freq: 4100, gain: 0.78 },
+      { offset: 0, freq: 3200, gain: 0.94 },
+      { offset: 0.052, freq: 4200, gain: 0.82 },
+      { offset: 0.112, freq: 2650, gain: 0.68 },
     ];
 
     for (const click of clicks) {
@@ -462,7 +580,10 @@ export class StadiumSfxEngine {
       source.stop(start + duration);
     }
 
-    this.playCrowdSwell(0.75, 0.18, 0.18);
+    this.playToneTick(1108, 0.04, 0.075, 0.36, "square");
+    this.playToneTick(740, 0.13, 0.14, 0.38, "triangle");
+    this.playToneTick(210, 0.09, 0.32, 0.34, "sawtooth", 82);
+    this.playCrowdSwell(0.9, 0.22, 0.18);
   }
 
   silence(): void {

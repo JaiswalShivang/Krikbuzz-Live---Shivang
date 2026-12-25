@@ -4,6 +4,7 @@ import {
   HIGH_PRIORITY_LOCK_MS,
   createInitialSpeechGateState,
   evaluateSpeechBatch,
+  getSfxCuePlan,
   selectCommentaryVoice,
   shouldSpeakCommentary,
   type VoiceLike,
@@ -352,6 +353,27 @@ describe("commentaryAudio voice selection and speech gating", () => {
       stripOverPrefix("Cracked through cover for four."),
       "Cracked through cover for four.",
     );
+  });
+
+  it("maps 4, 6, and wicket to distinct tick-tick SFX cue plans", () => {
+    const four = getSfxCuePlan({ isWicket: false, runs: 4 });
+    assert.equal(four.kind, "FOUR");
+    assert.equal(four.tickFrequencies.length, 2);
+    assert.equal(four.hasCrowdSwell, true);
+
+    const six = getSfxCuePlan({ isWicket: false, runs: 6 });
+    assert.equal(six.kind, "SIX");
+    assert.equal(six.tickFrequencies.length, 3);
+    assert.ok(six.tickFrequencies[2]! > six.tickFrequencies[0]!);
+
+    const wicket = getSfxCuePlan({ isWicket: true, runs: 0 });
+    assert.equal(wicket.kind, "WICKET");
+    assert.equal(wicket.tickFrequencies.length, 2);
+    assert.ok(wicket.tickFrequencies[0]! > wicket.tickFrequencies[1]!);
+
+    const dot = getSfxCuePlan({ isWicket: false, runs: 0 });
+    assert.equal(dot.kind, "NONE");
+    assert.equal(dot.tickFrequencies.length, 0);
   });
 });
 

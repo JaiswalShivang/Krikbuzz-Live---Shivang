@@ -345,6 +345,7 @@ export function useLiveCommentaryAudio(): CommentaryAudioState {
           sfxRef.current = new StadiumSfxEngine();
         }
         sfxRef.current.unlock();
+        sfxRef.current.playEnableConfirmation();
 
         if (typeof window !== "undefined" && "speechSynthesis" in window) {
           const warmup = new SpeechSynthesisUtterance("");

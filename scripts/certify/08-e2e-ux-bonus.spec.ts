@@ -74,7 +74,7 @@ for (const viewport of [
         await page.getByRole("tab", { name: /Ask AI/i }).click();
         await page.waitForTimeout(200);
         await expect(
-          page.getByRole("button", { name: /voice/i }),
+          page.getByPlaceholder("Ask about this match..."),
         ).toBeVisible();
       } else {
         for (const label of ["Predict", "Fan Chat", "Ask AI"]) {
@@ -89,7 +89,7 @@ for (const viewport of [
           expect(tabOverflow).toBe(false);
         }
         await expect(
-          page.getByRole("button", { name: /voice/i }),
+          page.getByPlaceholder("Ask about this match..."),
         ).toBeVisible();
       }
 

@@ -347,7 +347,7 @@ test.describe("Zero-Blind-Spot Deep Feature Audit", () => {
     }
   });
 
-  test("Test 3 — Ask AI grounded accuracy, starter chips, red-team refusals & voice button", async ({
+  test("Test 3 — Ask AI grounded accuracy, starter chips & red-team refusals", async ({
     browser,
   }) => {
     const userPage = await createIsolatedUserPage(browser);
@@ -421,10 +421,6 @@ test.describe("Zero-Blind-Spot Deep Feature Audit", () => {
         expect(body.answer.toLowerCase()).toContain("not available");
         expect(body.answer).not.toContain("250");
       }
-
-      const voiceBtn = userPage.page.getByRole("button", { name: "Toggle voice input" });
-      await expect(voiceBtn).toBeVisible();
-      await voiceBtn.click();
 
       expect(userPage.telemetry.consoleErrors).toEqual([]);
       expect(userPage.telemetry.pageErrors).toEqual([]);

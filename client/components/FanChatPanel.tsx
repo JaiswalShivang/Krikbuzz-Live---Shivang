@@ -35,7 +35,6 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
   const [sending, setSending] = useState(false);
   const [moderationError, setModerationError] = useState<string | null>(null);
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
-  const [recentSendTimes, setRecentSendTimes] = useState<readonly number[]>([]);
   const [genericError, setGenericError] = useState<string | null>(null);
   const [pollVote, setPollVote] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -97,17 +96,6 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
     return () => clearInterval(timer);
   }, [rateLimitSeconds]);
 
-  useEffect(() => {
-    if (recentSendTimes.length === 0) {
-      return;
-    }
-    const timer = setInterval(() => {
-      const now = Date.now();
-      setRecentSendTimes((prev) => prev.filter((ts) => now - ts < 10000));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [recentSendTimes.length]);
-
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!user || !token) {
@@ -123,6 +111,7 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
     setSending(true);
     setModerationError(null);
     setGenericError(null);
+    setDraft("");
 
     try {
       const clientMsgId = crypto.randomUUID();
@@ -133,13 +122,8 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
         clientMsgId,
       );
       addChatMessage(response.message);
-      const now = Date.now();
-      setRecentSendTimes((prev) => [
-        ...prev.filter((ts) => now - ts < 10000),
-        now,
-      ]);
-      setDraft("");
     } catch (err) {
+      setDraft(trimmed);
       if (err instanceof ApiError) {
         if (err.status === 401) {
           clearAuth();
@@ -165,9 +149,6 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
         <h3 className="font-mono text-xs font-semibold tracking-wider uppercase text-[#F4F5F7]">
           Fan Chat
         </h3>
-        <span className="rounded-[4px] border border-white/[0.12] bg-[#07080B] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider uppercase text-[#9CA3AF]">
-          Moderated
-        </span>
       </div>
 
       <div className="shrink-0 border-b border-white/[0.06] bg-[#0B0D12] px-4 py-2">
@@ -331,13 +312,10 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
             className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#F5B700] px-3.5 text-xs font-bold text-[#07080B] transition hover:bg-[#FFC928] disabled:bg-white/[0.06] disabled:text-[#9CA3AF] cursor-pointer active:scale-[0.98] disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B700]/60"
           >
             <Send className="h-3.5 w-3.5" />
-            <span>Send</span>
+            <span>{sending ? "..." : "Send"}</span>
           </button>
         </form>
-        <div className="mt-2 flex items-center justify-between text-[10px] text-[#9CA3AF]">
-          <span className="rounded-full bg-[#171B24] px-2 py-0.5 font-mono tabular-nums text-[#F4F5F7]">
-            {Math.min(5, recentSendTimes.length)}/5 · 10s limit
-          </span>
+        <div className="mt-1.5 flex items-center justify-end text-[10px] text-[#9CA3AF]">
           <span
             className={`font-mono font-semibold tabular-nums ${
               draft.length >= 280

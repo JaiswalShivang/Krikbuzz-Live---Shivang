@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Mic, MicOff, Send, Sparkles } from "lucide-react";
+import { Send, Sparkles } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { isRefusalAnswer } from "@/lib/ballFormat";
 import { pluralize } from "@/lib/formatHelpers";
@@ -12,19 +12,6 @@ const QUICK_PROMPTS = [
   "Runs in the last over?",
   "Total wickets so far?",
 ];
-
-interface SpeechRecognitionInstance {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start: () => void;
-  stop: () => void;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-}
-
-type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
 
 interface AskAiPanelProps {
   readonly promptRequest?: {
@@ -37,10 +24,9 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
   const inputId = useId();
   const lastPromptSeqRef = useRef(0);
   const [question, setQuestion] = useState("");
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   const activeMatchId = useMatchStore((state) => state.activeMatchId);
   const askHistory = useMatchStore((state) => state.askHistory);
@@ -62,6 +48,8 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
 
     setLoading(true);
     setError(null);
+    setQuestion("");
+    setPendingQuestion(trimmed);
 
     try {
       const response = await apiClient.askMatch(activeMatchId, trimmed);
@@ -72,12 +60,13 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
         isRefusal: isRefusalAnswer(response.answer),
         createdAt: new Date().toISOString(),
       });
-      setQuestion("");
     } catch (err) {
+      setQuestion(trimmed);
       const message =
         err instanceof ApiError ? err.message : "Failed to answer right now";
       setError(message);
     } finally {
+      setPendingQuestion(null);
       setLoading(false);
     }
   };
@@ -103,53 +92,6 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
     void submitQuestion(question);
   };
 
-  const handleToggleVoice = () => {
-    if (listening) {
-      recognitionRef.current?.stop();
-      setListening(false);
-      return;
-    }
-
-    const speechWindow = window as unknown as {
-      SpeechRecognition?: SpeechRecognitionCtor;
-      webkitSpeechRecognition?: SpeechRecognitionCtor;
-    };
-    const Recognition =
-      speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
-
-    if (!Recognition) {
-      setError("Voice input is not supported in this browser");
-      return;
-    }
-
-    setError(null);
-    const recognition = new Recognition();
-    recognition.lang = "en-US";
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-
-    recognition.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
-      if (transcript) {
-        setQuestion(transcript);
-      }
-    };
-
-    recognition.onerror = () => {
-      setListening(false);
-      setError("Voice capture failed. Check microphone permissions.");
-    };
-
-    recognition.onend = () => {
-      setListening(false);
-      recognitionRef.current = null;
-    };
-
-    recognitionRef.current = recognition;
-    setListening(true);
-    recognition.start();
-  };
-
   return (
     <div className="flex h-[min(520px,calc(100dvh-250px))] min-h-[320px] flex-col overflow-hidden bg-[#101218] lg:h-full lg:min-h-0 lg:max-h-none">
       <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
@@ -159,13 +101,25 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
             Ask the Match
           </h3>
         </div>
-        <span className="rounded-[4px] border border-white/[0.12] bg-[#07080B] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider uppercase text-[#9CA3AF]">
-          Verified Terminal
-        </span>
       </div>
 
       <div className="slim-scroll flex-1 space-y-3 overflow-y-auto px-4 py-4">
-        {askHistory.length === 0 ? (
+        {pendingQuestion && (
+          <div className="space-y-2">
+            <div className="rounded-lg border border-white/[0.08] bg-[#171B24] px-3 py-2 text-[13px] font-medium text-[#F4F5F7]">
+              {pendingQuestion}
+            </div>
+            <div
+              role="status"
+              className="rounded-lg border border-white/[0.08] border-l-2 border-l-[#22D3EE] bg-[#07080B] px-3.5 py-2.5 text-[13px] text-[#9CA3AF]"
+            >
+              <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-[#22D3EE]">
+                Checking verified match data...
+              </span>
+            </div>
+          </div>
+        )}
+        {askHistory.length === 0 && !pendingQuestion ? (
           <div className="flex h-full flex-col items-center justify-center gap-2.5 px-4 text-center">
             <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#171B24] text-[#22D3EE]">
               <Sparkles className="h-5 w-5" />
@@ -212,20 +166,6 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
         )}
       </div>
 
-      {listening && (
-        <div className="mx-3.5 mb-2 flex items-center gap-2 rounded-lg bg-[#22D3EE]/14 px-3 py-1.5">
-          <div className="flex h-4 items-end gap-0.5" aria-hidden="true">
-            <span className="voice-bar h-2 w-0.5 bg-[#22D3EE]" />
-            <span className="voice-bar voice-bar-delay-1 h-4 w-0.5 bg-[#22D3EE]" />
-            <span className="voice-bar voice-bar-delay-2 h-3 w-0.5 bg-[#22D3EE]" />
-            <span className="voice-bar voice-bar-delay-3 h-4 w-0.5 bg-[#22D3EE]" />
-          </div>
-          <span className="text-xs font-medium text-[#22D3EE]">
-            Listening...
-          </span>
-        </div>
-      )}
-
       {error && (
         <div
           className="mx-3.5 mb-2 rounded-lg border border-[#D91636]/50 bg-[#D91636]/18 px-3 py-1.5 text-xs text-[#FCA5A5]"
@@ -255,7 +195,7 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
           />
         </div>
 
-        <form onSubmit={handleSubmit} className="flex gap-1.5">
+        <form onSubmit={handleSubmit} className="flex gap-2">
           <input
             id={inputId}
             name="question"
@@ -267,29 +207,6 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
             maxLength={500}
             className="min-w-0 flex-1 rounded-lg border border-white/[0.12] bg-[#090B10] px-3 py-2 text-sm text-[#F4F5F7] placeholder-[#9CA3AF] transition focus:border-[#F5B700] focus:outline-none"
           />
-          <button
-            type="button"
-            onClick={handleToggleVoice}
-            aria-pressed={listening}
-            aria-label="Toggle voice input"
-            className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#22D3EE]/60 ${
-              listening
-                ? "bg-[#22D3EE]/18 text-[#22D3EE]"
-                : "bg-[#171B24] text-[#9CA3AF] hover:text-[#F4F5F7]"
-            }`}
-          >
-            {listening && (
-              <span
-                className="mic-ring pointer-events-none absolute inset-0 rounded-lg border border-[#22D3EE]/60"
-                aria-hidden="true"
-              />
-            )}
-            {listening ? (
-              <MicOff className="h-4 w-4" />
-            ) : (
-              <Mic className="h-4 w-4" />
-            )}
-          </button>
           <button
             type="submit"
             disabled={loading}

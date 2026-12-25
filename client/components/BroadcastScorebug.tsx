@@ -151,8 +151,8 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
           </div>
 
           <span className="shrink-0 font-mono text-[10px] font-semibold tracking-wider uppercase tabular-nums text-[#F5B700]">
-            {activeInnings === 2 && winProb.runsNeeded !== null
-              ? `${winProb.runsNeeded} off ${winProb.ballsRemaining}`
+            {activeInnings === 2 && winProb.requiredRate !== null
+              ? `RRR ${winProb.requiredRate.toFixed(2)}`
               : `CRR ${(scorecard?.runRate ?? 0).toFixed(2)}`}
           </span>
         </div>

@@ -195,14 +195,14 @@ export function LiveFeedPanel({
           compactDesktop ? "min-h-0 flex-1" : ""
         }`}
       >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101218] px-4 py-2">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101218] px-3 py-2 sm:px-4">
           <h2 className="shrink-0 text-xs font-bold tracking-wide text-[#F4F5F7]">
             Ball-by-Ball
           </h2>
 
           <div className="relative flex min-w-0 items-center gap-1.5">
             <div
-              className="slim-scroll flex items-center gap-1 overflow-x-auto pr-3 sm:pr-0"
+              className="slim-scroll flex items-center gap-1 overflow-x-auto pr-2 sm:pr-0"
               role="group"
               aria-label="Filter deliveries"
             >
@@ -223,7 +223,7 @@ export function LiveFeedPanel({
                     type="button"
                     aria-pressed={active}
                     onClick={() => setFilter(item.id)}
-                    className={`shrink-0 rounded-md border px-2.5 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap transition cursor-pointer ${
+                    className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold whitespace-nowrap transition cursor-pointer sm:px-2.5 ${
                       active
                         ? "border-[#F5B700] bg-[#F5B700] text-[#07080B]"
                         : "border-white/[0.08] bg-[#171B24] text-[#9CA3AF] hover:text-[#F4F5F7]"

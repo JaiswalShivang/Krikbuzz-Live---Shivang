@@ -1,7 +1,6 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   HawkEyeEngine,
   type KineticTakeover,
@@ -16,46 +15,10 @@ interface LiveMatchStageProps {
   readonly isSpeaking: boolean;
 }
 
-type PreviewChip = "4" | "6" | "W" | "1";
-
 interface FloatingReaction {
   readonly id: number;
   readonly emoji: string;
   readonly rightOffset: number;
-}
-
-function buildPreviewBall(
-  chip: PreviewChip,
-  base: BallRecord | null,
-  seq: number,
-): BallRecord {
-  const runs = chip === "6" ? 6 : chip === "4" ? 4 : chip === "1" ? 1 : 0;
-  const commentary =
-    chip === "6"
-      ? "Smashed over deep mid-wicket into the stands"
-      : chip === "4"
-        ? "Cracked through cover past the diving fielder"
-        : chip === "W"
-          ? "Yorker crashes straight into the middle stump"
-          : "Pushed cleanly into the cover gap for one";
-  return {
-    id: `preview-${chip}-${seq}`,
-    matchId: base?.matchId ?? "demo",
-    seq,
-    innings: base?.innings ?? 1,
-    over: base?.over ?? 2,
-    ballInOver: base?.ballInOver ?? 4,
-    isLegal: true,
-    runs,
-    extras: 0,
-    extraType: null,
-    isWicket: chip === "W",
-    wicketType: chip === "W" ? "bowled" : null,
-    batter: base?.batter ?? "S. Smith",
-    bowler: base?.bowler ?? "K. Yadav",
-    commentary,
-    createdAt: new Date().toISOString(),
-  };
 }
 
 function triggerHaptic(ball: BallRecord): void {
@@ -67,28 +30,16 @@ function triggerHaptic(ball: BallRecord): void {
 }
 
 function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
-  const battingTeam = useMatchStore(
-    (state) => state.displayedScorecard?.battingTeam ?? state.teamA,
-  );
-  const scoreRuns = useMatchStore((state) => state.displayedScorecard?.runs ?? 0);
-  const scoreWickets = useMatchStore((state) => state.displayedScorecard?.wickets ?? 0);
-
   const reducedMotion = usePrefersReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<HawkEyeEngine | null>(null);
-  const previewSeqRef = useRef<number>(800000);
   const lastSeqRef = useRef<number>(0);
   const reactionIdRef = useRef<number>(0);
-  const previewChipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [mobileOpen, setMobileOpen] = useState(true);
   const [matchesDesktop, setMatchesDesktop] = useState<boolean | null>(null);
   const [takeover, setTakeover] = useState<KineticTakeover | null>(null);
   const [, setTelemetryLabel] = useState<string | null>(null);
   const [, setReactions] = useState<readonly FloatingReaction[]>([]);
-  const [activePreviewChip, setActivePreviewChip] = useState<PreviewChip | null>(
-    null,
-  );
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
@@ -101,8 +52,7 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
   const isDesktop = variant === "desktop";
   const isViewportActive =
     matchesDesktop !== null && (isDesktop ? matchesDesktop : !matchesDesktop);
-  const showCanvas = isDesktop || mobileOpen;
-  const shouldRunEngine = showCanvas && isViewportActive;
+  const shouldRunEngine = isViewportActive;
 
   const spawnReaction = useCallback(
     (emoji: string) => {
@@ -209,147 +159,37 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
       useMatchStore.getState().setRevealHoldActive(false);
       engine.destroy();
       engineRef.current = null;
-      if (previewChipTimerRef.current) {
-        clearTimeout(previewChipTimerRef.current);
-        previewChipTimerRef.current = null;
-      }
     };
   }, [shouldRunEngine, reducedMotion, spawnReaction]);
-
-  const handlePreview = useCallback(
-    (chip: PreviewChip) => {
-      const engine = engineRef.current;
-      if (!engine) {
-        return;
-      }
-      previewSeqRef.current += 1;
-      const latestBall = useMatchStore.getState().balls.at(-1) ?? null;
-      const previewBall = buildPreviewBall(
-        chip,
-        latestBall,
-        previewSeqRef.current,
-      );
-      setActivePreviewChip(chip);
-      if (previewChipTimerRef.current) {
-        clearTimeout(previewChipTimerRef.current);
-      }
-      previewChipTimerRef.current = setTimeout(() => {
-        setActivePreviewChip(null);
-      }, 1700);
-      engine.triggerBall(previewBall, false, true);
-      if (chip === "6") spawnReaction("💥");
-      if (chip === "4") spawnReaction("🔥");
-      if (chip === "W") spawnReaction("🎯");
-    },
-    [spawnReaction],
-  );
 
   const containerShakeClass =
     takeover?.kind === "WICKET" || takeover?.kind === "SIX"
       ? "micro-shake"
       : "";
 
-  const latestBallForMobile = useMatchStore((state) => {
-    if (mobileOpen) {
-      return null;
-    }
-    return (
-      state.balls.find((entry) => entry.seq === state.displayedLastSeq) ??
-      state.balls.at(-1) ??
-      null
-    );
-  });
-  const mobileSummary = latestBallForMobile
-    ? `${latestBallForMobile.isWicket ? "WICKET" : latestBallForMobile.runs === 6 ? "SIX" : latestBallForMobile.runs === 4 ? "FOUR" : `${latestBallForMobile.runs + latestBallForMobile.extras}R`} · ${latestBallForMobile.batter}`
-    : `${battingTeam} ${scoreRuns}/${scoreWickets}`;
-
   return (
     <section
       aria-label="Live stadium arena"
       className={`relative w-full overflow-hidden border-b border-white/[0.08] bg-[#080E18] ${containerShakeClass}`}
     >
-      {!showCanvas && (
-        <div className="flex items-center justify-between px-3 py-2">
-          <span className="font-mono text-[11px] font-semibold text-[#F5F7FA]">
-            {mobileSummary}
-          </span>
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            aria-expanded={false}
-            aria-label="Expand stadium arena"
-            className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.15] bg-[#101218] px-2 font-mono text-[10px] text-[#F4F5F7] cursor-pointer"
-          >
-            <span>Show</span>
-            <ChevronDown className="h-3 w-3" />
-          </button>
-        </div>
-      )}
+      <div
+        className={`relative w-full bg-[#080E18] ${
+          isDesktop ? "h-[clamp(320px,44vh,460px)]" : "aspect-[16/10]"
+        }`}
+      >
+        <canvas
+          ref={canvasRef}
+          className="block h-full w-full"
+          aria-label="Broadcast night stadium pitch tracking arena"
+        />
 
-      {showCanvas && (
-        <div
-          className={`relative w-full bg-[#080E18] ${
-            isDesktop ? "h-[clamp(320px,44vh,460px)]" : "aspect-[16/10]"
-          }`}
-        >
-          <canvas
-            ref={canvasRef}
-            className="block h-full w-full"
-            aria-label="Broadcast night stadium pitch tracking arena"
-          />
-
-          <div className="absolute top-2.5 right-2.5 z-10 flex items-center justify-end gap-1">
-            {isSpeaking && (
-                <span className="hidden rounded-[4px] border border-[#22D3EE]/45 bg-[#22D3EE]/14 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider uppercase text-[#22D3EE] backdrop-blur-md sm:inline">
-                  ON AIR
-                </span>
-              )}
-              <div className="flex items-center gap-1" role="group" aria-label="Preview event">
-                {(["4", "6", "W", "1"] as const).map((chip) => {
-                  const isHighlighted = activePreviewChip === chip;
-                  const activeCls =
-                    chip === "W"
-                      ? "border-[#F43F5E] bg-[#D91636] text-white"
-                      : chip === "4"
-                        ? "border-[#22D3EE] bg-[#22D3EE]/25 text-[#22D3EE]"
-                        : "border-[#F5B700] bg-[#F5B700] text-[#07080B]";
-                  const ariaLabel =
-                    chip === "W"
-                      ? "Simulate Wicket"
-                      : chip === "1"
-                        ? "Simulate 1 Run"
-                        : `Simulate ${chip} Runs`;
-                  return (
-                    <button
-                      key={chip}
-                      type="button"
-                      onClick={() => handlePreview(chip)}
-                      title={ariaLabel}
-                      aria-label={ariaLabel}
-                      className={`inline-flex h-6 w-6 items-center justify-center rounded border font-mono text-[10px] font-bold backdrop-blur-md transition cursor-pointer ${
-                        isHighlighted
-                          ? activeCls
-                          : "border-white/[0.15] bg-[#06080D]/72 text-zinc-200 hover:border-white/35 hover:text-white"
-                      }`}
-                    >
-                      {chip}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {!isDesktop && (
-                <button
-                  type="button"
-                  onClick={() => setMobileOpen(false)}
-                  aria-expanded={true}
-                  aria-label="Collapse stadium arena"
-                  className="inline-flex h-6 w-6 items-center justify-center rounded border border-white/[0.15] bg-[#06080D]/72 text-zinc-200 backdrop-blur-md cursor-pointer"
-                >
-                  <ChevronUp className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
+        {isSpeaking && (
+          <div className="pointer-events-none absolute top-2.5 right-2.5 z-10 flex items-center justify-end">
+            <span className="rounded-[4px] border border-[#22D3EE]/45 bg-[#22D3EE]/14 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider uppercase text-[#22D3EE] backdrop-blur-md">
+              ON AIR
+            </span>
+          </div>
+        )}
 
           {takeover && (
             <div
@@ -436,7 +276,6 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
             </div>
           )}
         </div>
-      )}
     </section>
   );
 }

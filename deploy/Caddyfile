@@ -1,0 +1,17 @@
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	reverse_proxy nginx:8080 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+		flush_interval -1
+		transport http {
+			versions 1.1
+			dial_timeout 5s
+			read_timeout 0
+			write_timeout 0
+		}
+	}
+}

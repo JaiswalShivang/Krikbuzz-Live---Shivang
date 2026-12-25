@@ -69,7 +69,11 @@ export class MatchSimulator implements ISimulator {
           return;
         }
       }
-      const result = await this.simulationService.simulateNextBall(this.matchId);
+      const result = await this.simulationService.simulateNextBall(
+        this.matchId,
+        undefined,
+        { triggerSource: "simulator" },
+      );
       this.logger.info("simulated ball emitted", {
         matchId: this.matchId,
         seq: result.ball.seq,

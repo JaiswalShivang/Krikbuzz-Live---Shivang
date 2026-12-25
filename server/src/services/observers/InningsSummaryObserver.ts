@@ -15,7 +15,9 @@ export class InningsSummaryObserver implements IBallLifecycleObserver {
     }
 
     void this.aiService
-      .generateInningsSummary(event.match, event.ball.innings, event.allBalls)
+      .generateInningsSummary(event.match, event.ball.innings, event.allBalls, {
+        forceAi: event.triggerSource === "admin",
+      })
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : "Unknown error";
         this.logger.error("innings summary observer failed", {

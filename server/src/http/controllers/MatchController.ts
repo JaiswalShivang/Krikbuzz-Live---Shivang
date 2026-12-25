@@ -98,6 +98,7 @@ export class MatchController {
     const result = await this.simulationService.simulateNextBall(
       matchId,
       override,
+      { triggerSource: "admin" },
     );
     res.status(200).json({
       ball: result.ball,

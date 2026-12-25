@@ -17,7 +17,9 @@ export class AiCommentaryObserver implements IBallLifecycleObserver {
     );
 
     void this.aiService
-      .enrichBallCommentary(event.ball)
+      .enrichBallCommentary(event.ball, {
+        forceAi: event.triggerSource === "admin",
+      })
       .catch((err: unknown) => {
         const message = err instanceof Error ? err.message : "Unknown error";
         this.logger.error("ai commentary observer failed", {

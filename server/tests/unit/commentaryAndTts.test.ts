@@ -461,4 +461,69 @@ describe("AiMatchService expanded fallback answers", () => {
     const unknownPlayer = await service.askMatch("demo", "How many runs did Tendulkar score?");
     expect(unknownPlayer).toBe(refusal);
   });
+
+  it("skips upstream LLM for idle background commentary and innings summary when 0 WS clients are subscribed, but allows forceAi or active viewers", async () => {
+    const matches = new InMemoryMatchRepository();
+    const summaries = new InMemoryInningsSummaryRepository();
+    const pubSub = new InMemoryPubSubBus();
+    const calculator = new ScorecardCalculator();
+    const contextBuilder = new MatchContextBuilder(calculator);
+    const generate = vi.fn<ILlmProvider["generate"]>(async () =>
+      "- Highlight 1\n- Highlight 2\n- Highlight 3",
+    );
+    const llm: ILlmProvider = { name: "mock", generate };
+
+    const service = new AiMatchService(
+      matches,
+      summaries,
+      contextBuilder,
+      llm,
+      pubSub,
+      "api-test",
+      new SilentLogger(),
+    );
+
+    const match = {
+      id: "demo",
+      title: "IND vs AUS",
+      teamA: "IND",
+      teamB: "AUS",
+      status: "LIVE" as const,
+      currentInnings: 1,
+      totalOvers: 5,
+    };
+    matches.seedMatch(match);
+
+    const sixBall = {
+      id: "b-idle-6",
+      matchId: "demo",
+      seq: 1,
+      innings: 1,
+      over: 0,
+      ballInOver: 1,
+      isLegal: true,
+      runs: 6,
+      extras: 0,
+      extraType: null,
+      isWicket: false,
+      wicketType: null,
+      batter: "V. Kohli",
+      bowler: "M. Starc",
+      commentary: null,
+      createdAt: new Date(),
+    };
+    matches.seedBall(sixBall);
+
+    await service.enrichBallCommentary(sixBall);
+    await service.generateInningsSummary(match, 1, [sixBall]);
+    expect(generate).toHaveBeenCalledTimes(0);
+
+    await service.enrichBallCommentary(sixBall, { forceAi: true });
+    await service.generateInningsSummary(match, 1, [sixBall], { forceAi: true });
+    expect(generate).toHaveBeenCalledTimes(2);
+
+    await pubSub.subscribe("match:demo", () => {});
+    await service.generateInningsSummary(match, 1, [sixBall]);
+    expect(generate).toHaveBeenCalledTimes(3);
+  });
 });

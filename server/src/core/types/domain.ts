@@ -258,4 +258,5 @@ export interface BallPersistedEvent {
   readonly wasReset: boolean;
   readonly overCompleted: boolean;
   readonly inningsCompleted: boolean;
+  readonly triggerSource?: "simulator" | "admin";
 }

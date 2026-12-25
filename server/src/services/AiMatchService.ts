@@ -16,6 +16,8 @@ import type { MatchContextBuilder } from "./MatchContextBuilder.js";
 import type { RuntimeMetrics } from "./RuntimeMetrics.js";
 
 const COMMENTARY_BUDGET_MS = 900;
+const COMMENTARY_MIN_INTERVAL_MS = 10000;
+const COMMENTARY_COOLDOWN_MS = 60000;
 
 const COMMENTARY_SYSTEM_PROMPT = [
   "You are a dramatic Indian TV cricket broadcaster.",
@@ -30,6 +32,8 @@ function pluralize(count: number, singular: string, plural: string): string {
 
 export class AiMatchService {
   private readonly latestSeqByMatch = new Map<string, number>();
+  private lastCommentaryLlmAt = 0;
+  private commentaryCooldownUntil = 0;
 
   constructor(
     private readonly matches: IMatchRepository,
@@ -60,7 +64,10 @@ export class AiMatchService {
     }
   }
 
-  async enrichBallCommentary(ball: BallRecord): Promise<void> {
+  async enrichBallCommentary(
+    ball: BallRecord,
+    options?: { readonly forceAi?: boolean },
+  ): Promise<void> {
     this.markBallBroadcast(ball.matchId, ball.seq);
 
     try {
@@ -73,23 +80,37 @@ export class AiMatchService {
         extraType: ball.extraType,
       };
 
+      const forceAi = options?.forceAi === true;
       const isHighImpact = ball.isWicket || ball.runs === 4 || ball.runs === 6;
+      const now = Date.now();
+      const canAttemptBackgroundAi =
+        isHighImpact &&
+        now >= this.commentaryCooldownUntil &&
+        now - this.lastCommentaryLlmAt >= COMMENTARY_MIN_INTERVAL_MS;
 
-      const activeSubscribers = isHighImpact
-        ? await this.pubSub
-            .getSubscriberCount(`match:${ball.matchId}`)
-            .catch(() => 0)
-        : 0;
+      let raw: string | null = null;
+      if (forceAi || canAttemptBackgroundAi) {
+        const activeSubscribers = forceAi
+          ? 1
+          : await this.pubSub
+              .getSubscriberCount(`match:${ball.matchId}`)
+              .catch(() => 0);
 
-      const raw =
-        isHighImpact && activeSubscribers > 0
-          ? await this.generateWithBudget({
-              systemPrompt: COMMENTARY_SYSTEM_PROMPT,
-              userPrompt: JSON.stringify(deliveryFacts),
-              temperature: 0.7,
-              maxTokens: 24,
-            })
-          : null;
+        if (activeSubscribers > 0) {
+          if (!forceAi) {
+            this.lastCommentaryLlmAt = now;
+          }
+          raw = await this.generateWithBudget({
+            systemPrompt: COMMENTARY_SYSTEM_PROMPT,
+            userPrompt: JSON.stringify(deliveryFacts),
+            temperature: 0.7,
+            maxTokens: 24,
+          });
+          if (!raw && !forceAi) {
+            this.commentaryCooldownUntil = Date.now() + COMMENTARY_COOLDOWN_MS;
+          }
+        }
+      }
 
       const latestSeq = this.latestSeqByMatch.get(ball.matchId) ?? 0;
       if (ball.seq < latestSeq) {
@@ -161,6 +182,7 @@ export class AiMatchService {
     match: MatchRecord,
     innings: number,
     allBalls: readonly BallRecord[],
+    options?: { readonly forceAi?: boolean },
   ): Promise<void> {
     const anchorBallId = allBalls.find((b) => b.innings === innings)?.id ?? null;
     const context = this.contextBuilder.buildSingleInnings(
@@ -176,13 +198,23 @@ export class AiMatchService {
       resultText: innings === 2 ? fullContext.scorecard.resultText : null,
     };
 
-    const generated = await this.llm.generate({
-      systemPrompt:
-        "You are a cricket analyst. Given the innings JSON, return strictly 3 concise bullet highlights (one per line, no intro text, no facts outside the JSON). For innings 2, NEVER claim the batting team chased the target unless resultText explicitly states they won.",
-      userPrompt: JSON.stringify(summaryPayload),
-      temperature: 0.1,
-      maxTokens: 200,
-    });
+    const forceAi = options?.forceAi === true;
+    const activeSubscribers = forceAi
+      ? 1
+      : await this.pubSub
+          .getSubscriberCount(`match:${match.id}`)
+          .catch(() => 0);
+
+    const generated =
+      activeSubscribers > 0
+        ? await this.llm.generate({
+            systemPrompt:
+              "You are a cricket analyst. Given the innings JSON, return strictly 3 concise bullet highlights (one per line, no intro text, no facts outside the JSON). For innings 2, NEVER claim the batting team chased the target unless resultText explicitly states they won.",
+            userPrompt: JSON.stringify(summaryPayload),
+            temperature: 0.1,
+            maxTokens: 200,
+          })
+        : null;
 
     const latestBalls = await this.matches.getBallsByMatch(match.id);
     const currentAnchorId =

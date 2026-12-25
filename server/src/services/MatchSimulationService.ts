@@ -33,6 +33,7 @@ export class MatchSimulationService {
   async simulateNextBall(
     matchId: string,
     override?: SimulatedDeliveryOverride,
+    options?: { readonly triggerSource?: "simulator" | "admin" },
   ): Promise<SimulatedBallResult> {
     const allowAutoReset = matchId === "demo" || matchId === "eng-vs-sa";
 
@@ -118,6 +119,7 @@ export class MatchSimulationService {
       wasReset: result.wasReset,
       overCompleted,
       inningsCompleted,
+      triggerSource: options?.triggerSource ?? "simulator",
     };
 
     for (const observer of this.observers) {

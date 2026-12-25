@@ -1,11 +1,80 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Send, Sparkles } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { isRefusalAnswer } from "@/lib/ballFormat";
-import { pluralize } from "@/lib/formatHelpers";
 import { useMatchStore } from "@/store/useMatchStore";
+
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const tokens = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+  return tokens.map((token, idx) => {
+    if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-[#FFFFFF]">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (token.startsWith("*") && token.endsWith("*") && token.length > 2) {
+      return (
+        <em key={idx} className="italic text-[#E5E7EB]">
+          {token.slice(1, -1)}
+        </em>
+      );
+    }
+    if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-[#171B24] px-1 py-0.5 font-mono text-[12px] text-[#22D3EE]"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    }
+    return <Fragment key={idx}>{token}</Fragment>;
+  });
+}
+
+function renderFormattedAnswer(answer: string): ReactNode {
+  const lines = answer
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (lines.length <= 1) {
+    return <p>{renderInlineMarkdown(answer.trim())}</p>;
+  }
+
+  return (
+    <div className="space-y-1.5">
+      {lines.map((line, idx) => {
+        const bulletMatch = /^[-*•]\s+(.+)$/.exec(line);
+        if (bulletMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-2">
+              <span
+                className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#22D3EE]"
+                aria-hidden="true"
+              />
+              <span>{renderInlineMarkdown(bulletMatch[1])}</span>
+            </div>
+          );
+        }
+        return <p key={idx}>{renderInlineMarkdown(line)}</p>;
+      })}
+    </div>
+  );
+}
 
 const QUICK_PROMPTS = [
   "Who is the top scorer?",
@@ -30,7 +99,6 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
 
   const activeMatchId = useMatchStore((state) => state.activeMatchId);
   const askHistory = useMatchStore((state) => state.askHistory);
-  const ballCount = useMatchStore((state) => state.balls.length);
   const user = useMatchStore((state) => state.user);
   const openAuthModal = useMatchStore((state) => state.openAuthModal);
   const addAskExchange = useMatchStore((state) => state.addAskExchange);
@@ -106,16 +174,15 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
       <div className="slim-scroll flex-1 space-y-3 overflow-y-auto px-4 py-4">
         {pendingQuestion && (
           <div className="space-y-2">
-            <div className="rounded-lg border border-white/[0.08] bg-[#171B24] px-3 py-2 text-[13px] font-medium text-[#F4F5F7]">
+            <div className="ml-6 rounded-xl rounded-tr-sm border border-white/[0.08] bg-[#171B24] px-3.5 py-2 text-[13px] font-medium text-[#F4F5F7]">
               {pendingQuestion}
             </div>
             <div
               role="status"
-              className="rounded-lg border border-white/[0.08] border-l-2 border-l-[#22D3EE] bg-[#07080B] px-3.5 py-2.5 text-[13px] text-[#9CA3AF]"
+              className="mr-3 flex items-center gap-2 rounded-xl rounded-tl-sm border border-white/[0.08] border-l-2 border-l-[#22D3EE] bg-[#0B0E14] px-3.5 py-2.5 text-[12.5px] text-[#9CA3AF]"
             >
-              <span className="font-mono text-[10px] font-semibold tracking-wider uppercase text-[#22D3EE]">
-                Checking verified match data...
-              </span>
+              <span className="h-1.5 w-1.5 rounded-full bg-[#22D3EE] animate-pulse" />
+              <span>Checking match data...</span>
             </div>
           </div>
         )}
@@ -131,35 +198,22 @@ export function AskAiPanel({ promptRequest = null }: AskAiPanelProps) {
         ) : (
           askHistory.map((item) => (
             <div key={item.id} className="space-y-2">
-              <div className="rounded-lg border border-white/[0.08] bg-[#171B24] px-3 py-2 text-[13px] font-medium text-[#F4F5F7]">
+              <div className="ml-6 rounded-xl rounded-tr-sm border border-white/[0.08] bg-[#171B24] px-3.5 py-2 text-[13px] font-medium text-[#F4F5F7]">
                 {item.question}
               </div>
               <div
-                className={`card-rise rounded-lg border px-3.5 py-2.5 text-[13px] leading-relaxed ${
+                className={`card-rise mr-3 rounded-xl rounded-tl-sm border px-3.5 py-2.5 text-[13px] leading-relaxed ${
                   item.isRefusal
-                    ? "border-white/[0.12] bg-[#0B0D12] text-[#9CA3AF]"
-                    : "border-white/[0.08] border-l-2 border-l-[#22D3EE] bg-[#07080B] text-[#F4F5F7]"
+                    ? "border-white/[0.1] bg-[#0B0D12] text-[#9CA3AF]"
+                    : "border-white/[0.08] border-l-2 border-l-[#22D3EE] bg-[#0B0E14] text-[#E5E7EB]"
                 }`}
               >
-                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
-                  <span
-                    className={`font-mono text-[10px] font-semibold tracking-wider uppercase ${
-                      item.isRefusal ? "text-[#9CA3AF]" : "text-[#22D3EE]"
-                    }`}
-                  >
-                    {item.isRefusal
-                      ? "GUARDRAIL · OUT OF MATCH SCOPE"
-                      : "Grounded Answer"}
-                  </span>
-                  {!item.isRefusal && (
-                    <span className="rounded border border-white/[0.1] bg-[#101218] px-1.5 py-0.5 font-mono text-[9.5px] tracking-wider uppercase text-[#9CA3AF]">
-                      SOURCE:{" "}
-                      {pluralize(ballCount, "VERIFIED DELIVERY", "VERIFIED DELIVERIES")}{" "}
-                      · 0 HALLUCINATIONS
-                    </span>
-                  )}
-                </div>
-                {item.answer}
+                {item.isRefusal && (
+                  <div className="mb-1 text-[10.5px] font-semibold tracking-wide uppercase text-[#9CA3AF]">
+                    Out of match scope
+                  </div>
+                )}
+                {renderFormattedAnswer(item.answer)}
               </div>
             </div>
           ))

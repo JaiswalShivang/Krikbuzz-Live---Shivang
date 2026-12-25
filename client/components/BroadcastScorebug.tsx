@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { CountryFlag } from "@/components/CountryFlag";
+import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { RollingNumber } from "@/components/RollingNumber";
 import { ScorecardDrawer, type DrawerTab } from "@/components/ScorecardDrawer";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
@@ -63,7 +64,8 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
     const overBalls = innBalls.filter((b) => b.over === currentOver);
     const legalInOver = overBalls.filter((b) => b.isLegal).length;
     const emptySlots = Math.max(0, 6 - legalInOver);
-    return { overBalls, emptySlots };
+    const overRuns = overBalls.reduce((sum, b) => sum + b.runs, 0);
+    return { overBalls, emptySlots, overNumber: currentOver + 1, overRuns };
   }, [balls, activeInnings, totalOvers]);
 
   const strikerFigure = useMemo(
@@ -194,24 +196,40 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
         </div>
 
         <div className="space-y-1.5">
-          <div className="min-w-0 truncate text-[11px] text-[#9AA7B8]">
-            <strong className="font-semibold text-[#F5F7FA]">
-              {scorecard?.currentBatter ?? "Waiting"}
-            </strong>
-            {strikerFigure && (
-              <span className="ml-1 font-mono tabular-nums text-[#F5F7FA]">
-                {strikerFigure.runs}* ({strikerFigure.balls})
-              </span>
-            )}
-            <span className="mx-1.5 text-white/20">·</span>
-            <strong className="font-semibold text-[#F5F7FA]">
-              {scorecard?.currentBowler ?? "Waiting"}
-            </strong>
-            {bowlerFigures && (
-              <span className="ml-1 font-mono tabular-nums text-[#9AA7B8]">
-                {bowlerFigures.wickets}-{bowlerFigures.runs}
-              </span>
-            )}
+          <div className="flex min-w-0 items-center gap-2 text-[11px] text-[#9AA7B8]">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <PlayerAvatar
+                name={scorecard?.currentBatter ?? "Waiting"}
+                teamCode={battingMeta.code}
+                size="xs"
+                accent="amber"
+              />
+              <strong className="truncate font-semibold text-[#F5F7FA]">
+                {scorecard?.currentBatter ?? "Waiting"}
+              </strong>
+              {strikerFigure && (
+                <span className="shrink-0 font-mono tabular-nums text-[#F5B700]">
+                  {strikerFigure.runs}* ({strikerFigure.balls})
+                </span>
+              )}
+            </div>
+            <span className="shrink-0 text-white/20">·</span>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <PlayerAvatar
+                name={scorecard?.currentBowler ?? "Waiting"}
+                teamCode={bowlingMeta.code}
+                size="xs"
+                accent="cyan"
+              />
+              <strong className="truncate font-semibold text-[#F5F7FA]">
+                {scorecard?.currentBowler ?? "Waiting"}
+              </strong>
+              {bowlerFigures && (
+                <span className="shrink-0 font-mono tabular-nums text-[#9AA7B8]">
+                  {bowlerFigures.wickets}-{bowlerFigures.runs}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center justify-between gap-2">
@@ -363,41 +381,68 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
           </div>
         </div>
 
-        <div className="col-span-4 flex flex-col justify-between gap-2.5 px-5 py-3">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex min-w-0 items-center justify-between gap-1.5 rounded-lg border border-white/[0.08] bg-[#171B24] px-2.5 py-1.5">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F5B700]" />
-                <span className="truncate text-[11px] font-semibold text-[#F4F5F7]">
-                  {scorecard?.currentBatter ?? "Waiting"}
-                </span>
+        <div className="col-span-4 flex flex-col justify-between gap-2 px-5 py-2.5">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-[#F5B700]/25 bg-[#141821] px-2.5 py-1.5">
+              <PlayerAvatar
+                name={scorecard?.currentBatter ?? "Waiting"}
+                teamCode={battingMeta.code}
+                size="md"
+                accent="amber"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-xs font-bold text-[#F4F5F7]">
+                    {scorecard?.currentBatter ?? "Waiting"}
+                  </span>
+                  <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider uppercase text-[#F5B700]">
+                    BAT
+                  </span>
+                </div>
+                <div className="mt-0.5 truncate font-mono text-[11px] tabular-nums text-[#9CA3AF]">
+                  {strikerFigure ? (
+                    <>
+                      <strong className="font-bold text-[#F5B700]">
+                        {strikerFigure.runs}*
+                      </strong>{" "}
+                      ({strikerFigure.balls}) · SR {strikerSr}
+                    </>
+                  ) : (
+                    <span>At crease</span>
+                  )}
+                </div>
               </div>
-              {strikerFigure && (
-                <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#9CA3AF]">
-                  <strong className="font-bold text-[#F4F5F7]">
-                    {strikerFigure.runs}*
-                  </strong>{" "}
-                  ({strikerFigure.balls}){" "}
-                  <span className="text-[10px]">SR {strikerSr}</span>
-                </span>
-              )}
             </div>
 
-            <div className="flex min-w-0 items-center justify-between gap-1.5 rounded-lg border border-white/[0.08] bg-[#171B24] px-2.5 py-1.5">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#22D3EE]" />
-                <span className="truncate text-[11px] font-semibold text-[#F4F5F7]">
-                  {scorecard?.currentBowler ?? "Waiting"}
-                </span>
+            <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-[#22D3EE]/25 bg-[#141821] px-2.5 py-1.5">
+              <PlayerAvatar
+                name={scorecard?.currentBowler ?? "Waiting"}
+                teamCode={bowlingMeta.code}
+                size="md"
+                accent="cyan"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-xs font-bold text-[#F4F5F7]">
+                    {scorecard?.currentBowler ?? "Waiting"}
+                  </span>
+                  <span className="shrink-0 font-mono text-[9px] font-bold tracking-wider uppercase text-[#22D3EE]">
+                    BOWL
+                  </span>
+                </div>
+                <div className="mt-0.5 truncate font-mono text-[11px] tabular-nums text-[#9CA3AF]">
+                  {bowlerFigures ? (
+                    <>
+                      <strong className="font-bold text-[#22D3EE]">
+                        {bowlerFigures.wickets}-{bowlerFigures.runs}
+                      </strong>{" "}
+                      ({bowlerFigures.overs} ov)
+                    </>
+                  ) : (
+                    <span>Bowling</span>
+                  )}
+                </div>
               </div>
-              {bowlerFigures && (
-                <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#9CA3AF]">
-                  <strong className="font-bold text-[#F4F5F7]">
-                    {bowlerFigures.wickets}-{bowlerFigures.runs}
-                  </strong>{" "}
-                  ({bowlerFigures.overs})
-                </span>
-              )}
             </div>
           </div>
 
@@ -426,6 +471,9 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
                 />
               ))}
             </div>
+            <span className="shrink-0 rounded-md border border-white/[0.08] bg-[#0B0E14] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#9CA3AF]">
+              Ov {currentOverStrip.overNumber} · {currentOverStrip.overRuns}r
+            </span>
           </div>
         </div>
       </div>

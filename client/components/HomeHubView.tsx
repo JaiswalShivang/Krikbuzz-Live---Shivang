@@ -6,9 +6,6 @@ import {
   Bell,
   ChevronLeft,
   ChevronRight,
-  MessageSquare,
-  Sparkles,
-  Target,
   Trophy,
   X,
 } from "lucide-react";
@@ -223,7 +220,7 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
           : "First innings in progress";
 
   return (
-    <div className="slim-scroll w-full bg-[#07080B] pb-[calc(env(safe-area-inset-bottom)+78px)] lg:flex-1 lg:overflow-y-auto lg:pb-6">
+    <div className="slim-scroll w-full bg-[#07080B] pb-4 lg:flex-1 lg:overflow-y-auto lg:pb-6">
       {toast && (
         <div
           className="toast-pop fixed right-4 bottom-20 z-50 flex items-center gap-2 rounded-lg border border-[#F5B700]/45 bg-[#101218]/96 px-4 py-2 text-xs font-semibold text-[#F5B700] shadow-lg backdrop-blur-md lg:bottom-6"
@@ -425,34 +422,7 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
             </p>
           </div>
 
-          <div className="relative mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onNavigate({ tab: "predict" })}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.09] bg-[#171B24] px-3 text-xs font-medium text-[#E5E7EB] transition hover:border-white/25 hover:text-white cursor-pointer"
-              >
-                <Target className="h-3.5 w-3.5 text-[#F5B700]" />
-                <span>Predict</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate({ tab: "chat", focusChat: true })}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.09] bg-[#171B24] px-3 text-xs font-medium text-[#E5E7EB] transition hover:border-white/25 hover:text-white cursor-pointer"
-              >
-                <MessageSquare className="h-3.5 w-3.5 text-[#22D3EE]" />
-                <span>Fan Chat</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate({ tab: "ask" })}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.09] bg-[#171B24] px-3 text-xs font-medium text-[#E5E7EB] transition hover:border-white/25 hover:text-white cursor-pointer"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[#F5B700]" />
-                <span>Ask AI</span>
-              </button>
-            </div>
-
+          <div className="relative mt-5 flex items-center justify-end border-t border-white/[0.08] pt-4">
             <button
               type="button"
               onClick={() => onNavigate()}

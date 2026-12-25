@@ -587,39 +587,41 @@ export function CommandDeck() {
           </button>
         )}
 
-        <nav
-          className="fixed right-0 bottom-0 left-0 z-30 border-t border-white/[0.08] bg-[#101218]/96 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
-          aria-label="Primary navigation"
-        >
-          <div className="mx-auto grid h-[58px] max-w-md grid-cols-5">
-            {MOBILE_TABS.map(({ id, dockLabel, Icon }) => {
-              const isActive = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => handleMobileTabSelect(id)}
-                  aria-label={id === "CHAT" ? "Fan Chat" : dockLabel}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[10.5px] tracking-wide transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
-                    isActive
-                      ? "font-semibold text-[#F5B700]"
-                      : "font-medium text-[#9CA3AF] hover:text-[#F4F5F7]"
-                  }`}
-                >
-                  {isActive && (
-                    <span
-                      className="pointer-events-none absolute top-0 right-2 left-2 h-[2px] bg-[#F5B700] shadow-[0_0_10px_rgba(245,183,0,0.55)]"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <Icon className="h-4 w-4" />
-                  <span>{dockLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+        {activeTab !== "HOME" && (
+          <nav
+            className="fixed right-0 bottom-0 left-0 z-30 border-t border-white/[0.08] bg-[#101218]/96 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
+            aria-label="Primary navigation"
+          >
+            <div className="mx-auto grid h-[58px] max-w-md grid-cols-5">
+              {MOBILE_TABS.map(({ id, dockLabel, Icon }) => {
+                const isActive = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => handleMobileTabSelect(id)}
+                    aria-label={id === "CHAT" ? "Fan Chat" : dockLabel}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[10.5px] tracking-wide transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
+                      isActive
+                        ? "font-semibold text-[#F5B700]"
+                        : "font-medium text-[#9CA3AF] hover:text-[#F4F5F7]"
+                    }`}
+                  >
+                    {isActive && (
+                      <span
+                        className="pointer-events-none absolute top-0 right-2 left-2 h-[2px] bg-[#F5B700] shadow-[0_0_10px_rgba(245,183,0,0.55)]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <Icon className="h-4 w-4" />
+                    <span>{dockLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        )}
 
         <AuthModal />
       </div>

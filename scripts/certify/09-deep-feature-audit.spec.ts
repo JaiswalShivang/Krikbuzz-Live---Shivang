@@ -459,7 +459,7 @@ test.describe("Zero-Blind-Spot Deep Feature Audit", () => {
       );
       expect(overflowMobile).toBe(false);
 
-      for (const tabLabel of ["Home", "Live", "Predict", "Fan Chat", "Ask AI"]) {
+      for (const tabLabel of ["Live", "Predict", "Fan Chat", "Ask AI", "Home"]) {
         await mobile.page.getByRole("button", { name: tabLabel, exact: true }).click();
         const hasOverflow = await mobile.page.evaluate(
           () => document.documentElement.scrollWidth > window.innerWidth,
@@ -467,6 +467,13 @@ test.describe("Zero-Blind-Spot Deep Feature Audit", () => {
         expect(hasOverflow).toBe(false);
       }
 
+      await expect(
+        mobile.page.getByRole("navigation", { name: "Primary navigation" }),
+      ).toHaveCount(0);
+      await mobile.page.getByRole("button", { name: /Watch Live Match/i }).click();
+      await expect(
+        mobile.page.getByRole("navigation", { name: "Primary navigation" }),
+      ).toBeVisible();
       await mobile.page.getByRole("button", { name: "Live", exact: true }).click();
       await mobile.page.evaluate(async () => {
         if ("serviceWorker" in navigator) {

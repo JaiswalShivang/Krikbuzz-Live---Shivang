@@ -4,7 +4,7 @@ import type {
   ModerationResult,
 } from "../core/interfaces/IModerationService.js";
 
-const MODERATION_TIMEOUT_MS = 750;
+const MODERATION_TIMEOUT_MS = 550;
 
 const BLOCKED_PATTERNS: readonly RegExp[] = [
   /\bf+[^a-z0-9]*[u*]+[^a-z0-9]*c+[^a-z0-9]*k+\w*/i,

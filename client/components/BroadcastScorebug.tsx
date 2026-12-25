@@ -117,7 +117,7 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
       className="relative w-full border-b border-white/[0.08] bg-[#101218]"
       style={{ backgroundImage: heroLighting }}
     >
-      <div className="space-y-2.5 px-3 py-2.5 lg:hidden">
+      <div className="space-y-2.5 px-3 py-3 lg:hidden">
         <div className="flex items-center justify-between gap-2">
           <div
             className="flex min-w-0 items-center gap-2"
@@ -125,11 +125,11 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
             aria-atomic="true"
           >
             <CountryFlag code={battingTeam} size="sm" />
-            <div className="flex h-[40px] min-w-0 items-center gap-1.5 overflow-hidden">
+            <div className="flex min-h-[40px] min-w-0 items-center gap-1.5">
               <span className="font-display text-xl font-extrabold leading-none tracking-tight text-[#F4F5F7]">
                 {battingTeam}
               </span>
-              <span className="inline-flex h-[32px] items-center overflow-hidden font-display text-3xl font-extrabold leading-none tracking-tight text-[#F4F5F7] tabular-nums">
+              <span className="inline-flex min-h-[36px] items-center font-display text-3xl font-extrabold leading-none tracking-tight text-[#F4F5F7] tabular-nums">
                 {!scorecard && balls.length === 0 ? (
                   <span
                     role="status"
@@ -193,7 +193,7 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-1.5">
           <div className="min-w-0 truncate text-[11px] text-[#9AA7B8]">
             <strong className="font-semibold text-[#F5F7FA]">
               {scorecard?.currentBatter ?? "Waiting"}
@@ -214,31 +214,33 @@ export function BroadcastScorebug({ drawerRequest = null }: BroadcastScorebugPro
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
-            {currentOverStrip.overBalls.map((ball) => {
-              const tone = getBallTone(ball);
-              return (
+          <div className="flex items-center justify-between gap-2">
+            <div className="slim-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5">
+              {currentOverStrip.overBalls.map((ball) => {
+                const tone = getBallTone(ball);
+                return (
+                  <span
+                    key={`m-${meta.id}-${ball.seq}`}
+                    className={`inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-md px-1 font-mono text-[10px] tabular-nums ${getBallChipClasses(tone)}`}
+                  >
+                    {getBallChipLabel(ball)}
+                  </span>
+                );
+              })}
+              {Array.from({ length: currentOverStrip.emptySlots }, (_, idx) => (
                 <span
-                  key={`m-${meta.id}-${ball.seq}`}
-                  className={`inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-md px-1 font-mono text-[10px] tabular-nums ${getBallChipClasses(tone)}`}
-                >
-                  {getBallChipLabel(ball)}
-                </span>
-              );
-            })}
-            {Array.from({ length: currentOverStrip.emptySlots }, (_, idx) => (
-              <span
-                key={`m-empty-${idx}`}
-                aria-hidden="true"
-                className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-[4px] border border-dashed border-white/[0.14] bg-[#07080B]/70"
-              />
-            ))}
+                  key={`m-empty-${idx}`}
+                  aria-hidden="true"
+                  className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[4px] border border-dashed border-white/[0.14] bg-[#07080B]/70"
+                />
+              ))}
+            </div>
             <button
               type="button"
               onClick={() => setDrawerOpen((prev) => !prev)}
               aria-expanded={drawerOpen}
               aria-label="Toggle full scorecard"
-              className={`ml-1 inline-flex h-[24px] items-center gap-0.5 rounded-md border px-1.5 text-[10px] font-semibold cursor-pointer ${
+              className={`inline-flex h-[24px] shrink-0 items-center gap-0.5 rounded-md border px-2 text-[10px] font-semibold cursor-pointer ${
                 drawerOpen
                   ? "border-[#F5B700]/50 bg-[#F5B700]/14 text-[#F5B700]"
                   : "border-white/[0.14] bg-[#171B24] text-[#F4F5F7]"

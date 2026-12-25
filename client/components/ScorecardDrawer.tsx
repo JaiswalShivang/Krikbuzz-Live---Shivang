@@ -108,7 +108,7 @@ export function ScorecardDrawer({
           {!hideTabBar && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08]">
               <div
-                className="slim-scroll flex items-center gap-1 overflow-x-auto"
+                className="grid w-full grid-cols-4 items-center lg:flex lg:w-auto lg:gap-1"
                 role="tablist"
                 aria-label="Scorecard views"
               >
@@ -122,13 +122,13 @@ export function ScorecardDrawer({
                       tabIndex={open ? 0 : -1}
                       aria-selected={active}
                       onClick={() => setDrawerTab(id)}
-                      className={`relative inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`relative inline-flex items-center justify-center gap-1 whitespace-nowrap px-1.5 py-2 text-[11px] font-semibold transition-colors cursor-pointer sm:text-xs lg:shrink-0 lg:justify-start lg:gap-1.5 lg:px-3 ${
                         active
                           ? "text-[#F5B700]"
                           : "text-[#9CA3AF] hover:text-[#F4F5F7]"
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5" />
+                      <Icon className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
                       <span>{label}</span>
                       {active && (
                         <span
@@ -203,10 +203,19 @@ export function ScorecardDrawer({
                                   aria-hidden="true"
                                 />
                               )}
-                              <span>
+                              <span
+                                className={
+                                  row.isOut ? "text-[#9CA3AF]" : undefined
+                                }
+                              >
                                 {row.name}
                                 {row.isStriker ? "*" : ""}
                               </span>
+                              {row.isOut && (
+                                <span className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[9px] font-semibold tracking-wider uppercase text-[#9CA3AF]">
+                                  out
+                                </span>
+                              )}
                             </span>
                           </td>
                           <td className="px-2 py-2 text-right font-mono font-bold tabular-nums">

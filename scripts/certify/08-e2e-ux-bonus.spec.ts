@@ -74,7 +74,7 @@ for (const viewport of [
         await page.getByRole("tab", { name: /Ask AI/i }).click();
         await page.waitForTimeout(200);
         await expect(
-          page.getByPlaceholder("Ask about this match..."),
+          page.getByRole("button", { name: "Toggle voice input" }),
         ).toBeVisible();
       } else {
         for (const label of ["Predict", "Fan Chat", "Ask AI"]) {
@@ -89,7 +89,7 @@ for (const viewport of [
           expect(tabOverflow).toBe(false);
         }
         await expect(
-          page.getByPlaceholder("Ask about this match..."),
+          page.getByRole("button", { name: "Toggle voice input" }),
         ).toBeVisible();
       }
 
@@ -191,13 +191,19 @@ test("completes live UI signup, prediction, fan chat, and grounded Ask AI with z
   });
 
   await page.getByRole("tab", { name: /Ask AI/i }).click();
+  const askPromise = page.waitForResponse(
+    (res) => res.url().includes("/ask") && res.request().method() === "POST",
+  );
   await page
     .locator("button:visible", { hasText: "Who is the top scorer?" })
     .first()
     .click();
-  await expect(
-    page.locator("span:visible", { hasText: "Grounded Answer" }).first(),
-  ).toBeVisible({
+  const askRes = await askPromise;
+  expect(askRes.status()).toBe(200);
+  const askBody = (await askRes.json()) as { answer: string };
+  expect(askBody.answer.length).toBeGreaterThan(0);
+  expect(askBody.answer.toLowerCase()).not.toContain("not available");
+  await expect(page.locator(".card-rise:visible").first()).toBeVisible({
     timeout: 12000,
   });
 

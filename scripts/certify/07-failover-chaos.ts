@@ -194,13 +194,22 @@ export async function runPhaseGFailoverChaos(
     let cursor = seqBeforeKill;
     while (Date.now() < handoffDeadline && handoffBalls.length < 2) {
       await sleep(1000);
-      const bRes = await apiJson<{ balls: Array<{ seq: number }> }>(
-        config.apiUrl,
-        `/api/matches/demo/balls?since=${cursor}`,
-      );
+      const bRes = await apiJson<{
+        balls: Array<{
+          seq: number;
+          innings: number;
+          over: number;
+          ballInOver: number;
+        }>;
+      }>(config.apiUrl, `/api/matches/demo/balls?since=${cursor}`);
       for (const b of bRes.data.balls) {
         if (b.seq > cursor) {
-          if (b.seq !== cursor + 1 && cursor > 0) {
+          const isCleanRolloverStart =
+            b.innings === 1 &&
+            b.over === 0 &&
+            b.ballInOver <= 1 &&
+            bRes.data.balls[0]?.seq === b.seq;
+          if (b.seq !== cursor + 1 && cursor > 0 && !isCleanRolloverStart) {
             throw new Error(`Leader handoff seq gap: ${cursor} -> ${b.seq}`);
           }
           cursor = b.seq;

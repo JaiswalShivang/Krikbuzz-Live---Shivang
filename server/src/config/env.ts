@@ -34,6 +34,9 @@ export interface AppConfig {
   readonly chatRateLimitWindowMs: number;
   readonly authRateLimitMax: number;
   readonly authRateLimitWindowMs: number;
+  readonly vapidPublicKey?: string | null;
+  readonly vapidPrivateKey?: string | null;
+  readonly vapidSubject?: string;
 }
 
 function parseFrontendUrls(raw: string | undefined): readonly string[] {
@@ -146,5 +149,9 @@ export function loadConfig(): AppConfig {
       process.env["AUTH_RATE_LIMIT_WINDOW_MS"],
       60000,
     ),
+    vapidPublicKey: process.env["VAPID_PUBLIC_KEY"]?.trim() || null,
+    vapidPrivateKey: process.env["VAPID_PRIVATE_KEY"]?.trim() || null,
+    vapidSubject:
+      process.env["VAPID_SUBJECT"]?.trim() || "mailto:admin@krikbuzz.live",
   };
 }

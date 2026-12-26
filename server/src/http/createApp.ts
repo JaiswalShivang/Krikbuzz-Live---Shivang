@@ -16,6 +16,7 @@ import type { ChatService } from "../services/ChatService.js";
 import type { MatchService } from "../services/MatchService.js";
 import type { MatchSimulationService } from "../services/MatchSimulationService.js";
 import type { PredictionService } from "../services/PredictionService.js";
+import type { PushNotificationService } from "../services/PushNotificationService.js";
 import type { RuntimeMetrics } from "../services/RuntimeMetrics.js";
 import { AiController } from "./controllers/AiController.js";
 import { AuthController } from "./controllers/AuthController.js";
@@ -26,6 +27,7 @@ import {
 } from "./controllers/HealthController.js";
 import { MatchController } from "./controllers/MatchController.js";
 import { PredictionController } from "./controllers/PredictionController.js";
+import { PushController } from "./controllers/PushController.js";
 import { createAuthMiddleware } from "./middleware/authMiddleware.js";
 import { createCorsMiddleware } from "./middleware/corsMiddleware.js";
 import type { ITtsSynthesizer } from "../infrastructure/tts/EdgeTtsSynthesizer.js";
@@ -41,6 +43,7 @@ export interface AppDependencies {
   readonly predictionService: PredictionService;
   readonly chatService: ChatService;
   readonly aiService: AiMatchService;
+  readonly pushService?: PushNotificationService;
   readonly ttsSynthesizer?: ITtsSynthesizer;
   readonly rateLimiter?: IRateLimiter;
   readonly healthDeps?: HealthDependencies;
@@ -80,6 +83,9 @@ export function createApp(deps: AppDependencies): Express {
   const predictionController = new PredictionController(deps.predictionService);
   const chatController = new ChatController(deps.chatService);
   const aiController = new AiController(deps.aiService);
+  const pushController = deps.pushService
+    ? new PushController(deps.pushService)
+    : undefined;
   const authMiddleware = createAuthMiddleware(deps.authService);
 
   app.use(
@@ -91,6 +97,7 @@ export function createApp(deps: AppDependencies): Express {
       predictionController,
       chatController,
       aiController,
+      pushController,
       authMiddleware,
       authRateLimit: deps.rateLimiter
         ? {

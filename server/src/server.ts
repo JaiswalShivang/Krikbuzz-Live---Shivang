@@ -16,6 +16,7 @@ import { RedisBallCache } from "./infrastructure/RedisBallCache.js";
 import { RedisChatIdempotencyStore } from "./infrastructure/RedisChatIdempotencyStore.js";
 import { RedisLeaderElection } from "./infrastructure/RedisLeaderElection.js";
 import { RedisPubSubBus } from "./infrastructure/RedisPubSubBus.js";
+import { RedisPushSubscriptionStore } from "./infrastructure/RedisPushSubscriptionStore.js";
 import { RedisSlidingWindowRateLimiter } from "./infrastructure/RedisSlidingWindowRateLimiter.js";
 import { EdgeTtsSynthesizer } from "./infrastructure/tts/EdgeTtsSynthesizer.js";
 import { PingHandler } from "./realtime/handlers/PingHandler.js";
@@ -35,7 +36,9 @@ import { ModerationService } from "./services/ModerationService.js";
 import { AiCommentaryObserver } from "./services/observers/AiCommentaryObserver.js";
 import { InningsSummaryObserver } from "./services/observers/InningsSummaryObserver.js";
 import { OverScoringObserver } from "./services/observers/OverScoringObserver.js";
+import { WicketPushObserver } from "./services/observers/WicketPushObserver.js";
 import { PredictionService } from "./services/PredictionService.js";
+import { PushNotificationService } from "./services/PushNotificationService.js";
 import { RuntimeMetrics } from "./services/RuntimeMetrics.js";
 import { ScorecardCalculator } from "./services/ScorecardCalculator.js";
 import { SeedService } from "./services/SeedService.js";
@@ -56,6 +59,10 @@ async function bootstrap(): Promise<void> {
     logger,
   );
   const chatIdempotency = new RedisChatIdempotencyStore(
+    config.redisUrl,
+    logger,
+  );
+  const pushSubscriptionStore = new RedisPushSubscriptionStore(
     config.redisUrl,
     logger,
   );
@@ -141,11 +148,19 @@ async function bootstrap(): Promise<void> {
     undefined,
     metrics,
   );
+  const pushService = new PushNotificationService({
+    publicKey: config.vapidPublicKey ?? null,
+    privateKey: config.vapidPrivateKey ?? null,
+    subject: config.vapidSubject ?? "mailto:admin@krikbuzz.live",
+    store: pushSubscriptionStore,
+    logger,
+  });
 
   const observers = [
     new OverScoringObserver(predictionService, logger),
     new AiCommentaryObserver(aiService, logger),
     new InningsSummaryObserver(aiService, logger),
+    new WicketPushObserver(pushService, logger),
   ];
 
   const simulationService = new MatchSimulationService(
@@ -204,6 +219,7 @@ async function bootstrap(): Promise<void> {
   await ballCache.connect();
   await rateLimiter.connect();
   await chatIdempotency.connect();
+  await pushSubscriptionStore.connect();
   if (leaderElection) {
     await leaderElection.connect();
     await leaderElection.start();
@@ -226,6 +242,7 @@ async function bootstrap(): Promise<void> {
     predictionService,
     chatService,
     aiService,
+    pushService,
     ttsSynthesizer,
     rateLimiter,
     metrics,
@@ -295,6 +312,7 @@ async function bootstrap(): Promise<void> {
       httpServer.close(() => resolve());
     });
     await chatIdempotency.disconnect();
+    await pushSubscriptionStore.disconnect();
     await rateLimiter.disconnect();
     await ballCache.disconnect();
     await pubSub.disconnect();

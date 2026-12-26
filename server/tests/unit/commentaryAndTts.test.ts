@@ -611,4 +611,65 @@ describe("AiMatchService expanded fallback answers", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("handles standalone Wickets? fallback and sends 1-based overNumber to LLM", async () => {
+    const matches = new InMemoryMatchRepository();
+    const summaries = new InMemoryInningsSummaryRepository();
+    const pubSub = new InMemoryPubSubBus();
+    const calculator = new ScorecardCalculator();
+    const contextBuilder = new MatchContextBuilder(calculator);
+
+    let capturedPrompt = "";
+    const captureLlm: ILlmProvider = {
+      name: "capture",
+      generate: async (req) => {
+        capturedPrompt = req.userPrompt;
+        return null;
+      },
+    };
+
+    const service = new AiMatchService(
+      matches,
+      summaries,
+      contextBuilder,
+      captureLlm,
+      pubSub,
+      "api-test",
+      new SilentLogger(),
+    );
+
+    matches.seedMatch({
+      id: "demo",
+      title: "IND vs AUS",
+      teamA: "IND",
+      teamB: "AUS",
+      status: "LIVE",
+      currentInnings: 1,
+      totalOvers: 5,
+    });
+    matches.seedBall({
+      id: "w-1",
+      matchId: "demo",
+      seq: 1,
+      innings: 1,
+      over: 0,
+      ballInOver: 1,
+      isLegal: true,
+      runs: 0,
+      extras: 0,
+      extraType: null,
+      isWicket: true,
+      wicketType: "BOWLED",
+      batter: "R. Sharma",
+      bowler: "M. Starc",
+      commentary: null,
+      createdAt: new Date(),
+    });
+
+    const answer = await service.askMatch("demo", "Wickets?");
+    expect(answer).toContain("1 wicket");
+    expect(answer).toContain("IND: 1");
+    expect(capturedPrompt).toContain('"overNumber":1');
+    expect(capturedPrompt).not.toContain('"over":0');
+  });
 });

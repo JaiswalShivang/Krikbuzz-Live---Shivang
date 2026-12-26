@@ -269,12 +269,26 @@ export class AiMatchService {
     }
 
     const matchSummary = this.buildMatchSummary(context);
+    const llmContext = {
+      ...context,
+      innings: context.innings.map((inn) => ({
+        ...inn,
+        overByOver: inn.overByOver.map((ov) => ({
+          overNumber: ov.over + 1,
+          runs: ov.runs,
+          wickets: ov.wickets,
+          legalBalls: ov.legalBalls,
+          extras: ov.extras,
+        })),
+      })),
+      matchSummary,
+    };
 
     const generated = await this.generateWithBudget(
       {
         systemPrompt:
-          "You are a strictly grounded match assistant for Krikbuzz Live. Answer the user's question directly and ONLY using facts explicitly present in the provided MATCH_DATA JSON. Include concise factual context alongside numbers (such as player names, wickets, sixes, or the label 'run rate') so every answer is clear and self-contained. For overall match totals, top scorer, most sixes/fours, or total wickets across the match, compare ALL innings in MATCH_DATA and use matchSummary (do not inspect only currentInnings). If the question asks for anything not contained in MATCH_DATA (such as weather, stadium, player biographies, other matches, or predictions), reply exactly: 'I can only answer questions using this match's data, and that information is not available.' Never speculate or invent details.",
-        userPrompt: `MATCH_DATA:\n${JSON.stringify({ ...context, matchSummary })}\n\nQUESTION:\n${question.trim()}`,
+          "You are a strictly grounded match assistant for Krikbuzz Live. Answer the user's question directly and ONLY using facts explicitly present in the provided MATCH_DATA JSON. Include concise factual context alongside numbers (such as player names, wickets, sixes, or the label 'run rate') so every answer is clear and self-contained. Always label overs using 1-based overNumber (Over 1 through Over 5), never 'Over 0'. If asked about the 'last over' and overByOver has at least one entry, report the latest over in overByOver (noting if it is still in progress when legalBalls < 6) rather than refusing. For overall match totals, top scorer, most sixes/fours, or total wickets across the match, compare ALL innings in MATCH_DATA and use matchSummary (do not inspect only currentInnings). If the question asks for anything not contained in MATCH_DATA (such as weather, stadium, player biographies, other matches, or predictions), reply exactly: 'I can only answer questions using this match's data, and that information is not available.' Never speculate or invent details.",
+        userPrompt: `MATCH_DATA:\n${JSON.stringify(llmContext)}\n\nQUESTION:\n${question.trim()}`,
         temperature: 0,
         maxTokens: 220,
       },
@@ -450,7 +464,11 @@ export class AiMatchService {
       return `${activeInnings.battingTeam} scored ${pluralize(lastOver.runs, "run", "runs")} and lost ${pluralize(lastOver.wickets, "wicket", "wickets")} in over ${lastOver.over + 1}.`;
     }
 
-    if (q.includes("total wickets") || q.includes("how many wickets")) {
+    if (
+      q.includes("total wickets") ||
+      q.includes("how many wickets") ||
+      /\bwickets?\b/.test(q)
+    ) {
       const total = context.innings.reduce((sum, inn) => sum + inn.wickets, 0);
       const breakdown = context.innings
         .map((inn) => `${inn.battingTeam}: ${inn.wickets}`)

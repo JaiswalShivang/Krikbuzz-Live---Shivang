@@ -4,8 +4,10 @@ import {
   HIGH_PRIORITY_LOCK_MS,
   createInitialSpeechGateState,
   evaluateSpeechBatch,
+  getHapticPatternForBall,
   getSfxCuePlan,
   selectCommentaryVoice,
+  shouldPlayBallSfx,
   shouldSpeakCommentary,
   type VoiceLike,
 } from "../lib/commentaryAudio.ts";
@@ -374,6 +376,55 @@ describe("commentaryAudio voice selection and speech gating", () => {
     const dot = getSfxCuePlan({ isWicket: false, runs: 0 });
     assert.equal(dot.kind, "NONE");
     assert.equal(dot.tickFrequencies.length, 0);
+  });
+
+  it("returns exact haptic vibration patterns and deduplicates live SFX by seq", () => {
+    assert.deepEqual(
+      getHapticPatternForBall({ isWicket: false, runs: 4 }),
+      [40, 30, 40],
+    );
+    assert.deepEqual(
+      getHapticPatternForBall({ isWicket: false, runs: 6 }),
+      [70, 40, 120],
+    );
+    assert.deepEqual(
+      getHapticPatternForBall({ isWicket: true, runs: 0 }),
+      [150, 60, 150, 60, 220],
+    );
+    assert.equal(getHapticPatternForBall({ isWicket: false, runs: 1 }), null);
+
+    assert.equal(
+      shouldPlayBallSfx({
+        seq: 12,
+        lastSfxSeq: 11,
+        ball: { isWicket: false, runs: 4 },
+      }),
+      true,
+    );
+    assert.equal(
+      shouldPlayBallSfx({
+        seq: 12,
+        lastSfxSeq: 12,
+        ball: { isWicket: false, runs: 6 },
+      }),
+      false,
+    );
+    assert.equal(
+      shouldPlayBallSfx({
+        seq: 13,
+        lastSfxSeq: 12,
+        ball: { isWicket: true, runs: 0 },
+      }),
+      true,
+    );
+    assert.equal(
+      shouldPlayBallSfx({
+        seq: 14,
+        lastSfxSeq: 12,
+        ball: { isWicket: false, runs: 1 },
+      }),
+      false,
+    );
   });
 });
 

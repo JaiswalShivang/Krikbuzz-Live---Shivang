@@ -97,8 +97,11 @@ for (const viewport of [
         page.getByRole("button", { name: "Wicket Alerts" }),
       ).toBeVisible();
       await expect(
+        page.getByRole("button", { name: "Sound Effects" }),
+      ).toHaveCount(0);
+      await expect(
         page.getByRole("button", { name: "Audio Commentary" }),
-      ).toBeVisible();
+      ).toHaveCount(0);
 
       expect(pageErrors).toEqual([]);
       expect(server5xx).toEqual([]);

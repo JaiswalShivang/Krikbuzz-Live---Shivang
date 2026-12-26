@@ -3,7 +3,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Send, ShieldAlert, Timer } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
-import { getTeamMeta } from "@/lib/teamMeta";
 import { useMatchStore } from "@/store/useMatchStore";
 
 const AVATAR_TONES = [
@@ -22,8 +21,6 @@ function getAvatarTone(seed: string): string {
   return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length]!;
 }
 
-const POLL_STORAGE_KEY = "krikbuzz_fan_poll_v1";
-
 interface FanChatPanelProps {
   readonly focusSignal?: number;
 }
@@ -36,41 +33,15 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
   const [moderationError, setModerationError] = useState<string | null>(null);
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [genericError, setGenericError] = useState<string | null>(null);
-  const [pollVote, setPollVote] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const activeMatchId = useMatchStore((state) => state.activeMatchId);
   const chat = useMatchStore((state) => state.chat);
   const user = useMatchStore((state) => state.user);
   const token = useMatchStore((state) => state.token);
-  const teamA = useMatchStore((state) => state.teamA);
-  const teamB = useMatchStore((state) => state.teamB);
   const openAuthModal = useMatchStore((state) => state.openAuthModal);
   const clearAuth = useMatchStore((state) => state.clearAuth);
   const addChatMessage = useMatchStore((state) => state.addChatMessage);
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(`${POLL_STORAGE_KEY}:${activeMatchId}`);
-      queueMicrotask(() => setPollVote(saved));
-    } catch {
-      queueMicrotask(() => setPollVote(null));
-    }
-  }, [activeMatchId]);
-
-  const handlePollVote = (team: string) => {
-    setPollVote(team);
-    try {
-      window.localStorage.setItem(`${POLL_STORAGE_KEY}:${activeMatchId}`, team);
-    } catch {
-      return;
-    }
-  };
-
-  const pctA = pollVote === teamA ? 64 : pollVote === teamB ? 52 : 58;
-  const pctB = 100 - pctA;
-  const metaA = getTeamMeta(teamA);
-  const metaB = getTeamMeta(teamB);
 
   useEffect(() => {
     if (focusSignal <= 0) {
@@ -145,64 +116,10 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
 
   return (
     <div className="flex h-[min(520px,calc(100dvh-250px))] min-h-[320px] flex-col overflow-hidden bg-[#101218] lg:h-full lg:min-h-0 lg:max-h-none">
-      <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
+      <div className="flex shrink-0 items-center border-b border-white/[0.08] px-4 py-2.5">
         <h3 className="font-mono text-xs font-semibold tracking-wider uppercase text-[#F4F5F7]">
           Fan Chat
         </h3>
-        <span className="font-mono text-[10.5px] tabular-nums text-[#9CA3AF]">
-          {chat.length === 0 ? "Open room" : `${chat.length} msg`}
-        </span>
-      </div>
-
-      <div className="shrink-0 border-b border-white/[0.06] bg-[#0B0D12] px-4 py-2.5">
-        <div className="mb-2 flex items-center justify-between gap-2 text-[10.5px]">
-          <div className="min-w-0">
-            <span className="mr-1.5 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider uppercase text-[#9CA3AF]">
-              Fan Poll
-            </span>
-            <span className="font-medium text-[#F4F5F7]">Who wins?</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {[
-              { code: teamA, pct: pctA, dotColor: metaA.barColor },
-              { code: teamB, pct: pctB, dotColor: metaB.barColor },
-            ].map(({ code, pct, dotColor }) => {
-              const selected = pollVote === code;
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => handlePollVote(code)}
-                  className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[10px] font-bold transition cursor-pointer ${
-                    selected
-                      ? "border-[#F5B700] bg-[#F5B700] text-[#07080B]"
-                      : "border-white/[0.12] bg-[#171B24] text-[#E5E7EB] hover:border-white/25"
-                  }`}
-                >
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: selected ? "#07080B" : dotColor }}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {code} {pct}%
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-          <div
-            className="h-full transition-[width] duration-300"
-            style={{ width: `${pctA}%`, backgroundColor: metaA.barColor }}
-          />
-          <div
-            className="h-full flex-1"
-            style={{ backgroundColor: metaB.barColor }}
-          />
-        </div>
       </div>
 
       <div className="relative min-h-0 flex-1">
@@ -235,11 +152,10 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
               return (
                 <div
                   key={msg.id}
-                  className={`flex gap-2.5 rounded-lg px-3 py-2.5 transition-colors ${
-                    isSelf
+                  className={`flex gap-2.5 rounded-lg px-3 py-2.5 transition-colors ${isSelf
                       ? "border border-[#F5B700]/35 bg-[#F5B700]/[0.09]"
                       : "border border-white/[0.06] bg-[#171B24]"
-                  }`}
+                    }`}
                 >
                   <span
                     className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${getAvatarTone(msg.userId || msg.userName)}`}
@@ -252,9 +168,8 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
                     <div className="mb-0.5 flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-1.5">
                         <span
-                          className={`truncate text-xs font-semibold ${
-                            isSelf ? "text-[#F5B700]" : "text-[#F4F5F7]"
-                          }`}
+                          className={`truncate text-xs font-semibold ${isSelf ? "text-[#F5B700]" : "text-[#F4F5F7]"
+                            }`}
                         >
                           {msg.userName}
                         </span>
@@ -342,13 +257,12 @@ export function FanChatPanel({ focusSignal = 0 }: FanChatPanelProps) {
         </form>
         <div className="mt-1.5 flex items-center justify-end text-[10px] text-[#9CA3AF]">
           <span
-            className={`font-mono font-semibold tabular-nums ${
-              draft.length >= 280
+            className={`font-mono font-semibold tabular-nums ${draft.length >= 280
                 ? "text-[#F43F5E]"
                 : draft.length > 240
                   ? "text-[#F5B700]"
                   : "text-[#9CA3AF]"
-            }`}
+              }`}
           >
             {draft.length}/280
           </span>

@@ -212,8 +212,8 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
     isCompleted && scorecard?.resultText
       ? scorecard.resultText
       : activeInnings === 2 &&
-          firstInnings?.isCompleted &&
-          winProb.runsNeeded !== null
+        firstInnings?.isCompleted &&
+        winProb.runsNeeded !== null
         ? `${battingMeta.fullName} need ${pluralize(winProb.runsNeeded, "run")} off ${pluralize(winProb.ballsRemaining, "ball")}`
         : scorecard && scorecard.legalBalls === 0 && scorecard.runs === 0
           ? "Waiting for first ball"
@@ -378,9 +378,8 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
                   </span>
                   {item.kind !== "RESULT" && (
                     <Bell
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        reminded ? "text-[#F5B700]" : "text-[#9CA3AF]"
-                      }`}
+                      className={`h-3.5 w-3.5 shrink-0 ${reminded ? "text-[#F5B700]" : "text-[#9CA3AF]"
+                        }`}
                       aria-hidden="true"
                     />
                   )}
@@ -478,10 +477,7 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
             </div>
           </div>
 
-          <div className="relative mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
-            <span className="font-mono text-[11px] text-[#9CA3AF]">
-              Ball-by-ball telemetry · Live chat · Predictions
-            </span>
+          <div className="relative mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-white/[0.08] pt-4">
             <button
               type="button"
               onClick={() => onNavigate()}
@@ -522,11 +518,10 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
                   return (
                     <tr
                       key={row.code}
-                      className={`text-[#E5E7EB] ${
-                        isCutoff
+                      className={`text-[#E5E7EB] ${isCutoff
                           ? "border-b border-dashed border-[#F5B700]/45"
                           : "border-b border-white/[0.06] last:border-b-0"
-                      }`}
+                        }`}
                     >
                       <td className="py-2.5 pr-2 text-[#9CA3AF]">{row.pos}</td>
                       <td className="py-2.5 pr-2 font-sans">
@@ -547,9 +542,8 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
                       </td>
                       <td className="px-2 py-2.5 text-right">{row.won}</td>
                       <td
-                        className={`px-2 py-2.5 text-right ${
-                          isNegative ? "text-[#FCA5A5]" : "text-[#22D3EE]"
-                        }`}
+                        className={`px-2 py-2.5 text-right ${isNegative ? "text-[#FCA5A5]" : "text-[#22D3EE]"
+                          }`}
                       >
                         {row.nrr}
                       </td>
@@ -562,7 +556,7 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
               </tbody>
             </table>
           </div>
-          <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-[#9CA3AF]">
+          <div className="mt-2.5 flex items-center text-[10.5px] text-[#9CA3AF]">
             <span className="inline-flex items-center gap-1.5">
               <span
                 className="h-1.5 w-1.5 rounded-full bg-[#D91636]"
@@ -570,7 +564,6 @@ export function HomeHubView({ onNavigate }: HomeHubViewProps) {
               />
               <span>Playing live</span>
             </span>
-            <span>Dashed line marks qualification cutoff</span>
           </div>
         </div>
       </section>

@@ -4,9 +4,11 @@ import { create } from "zustand";
 import type { RecapSummary } from "@/lib/formatHelpers";
 import type { MatchFormatId } from "@/lib/matchFormats";
 import {
+  loadLastSeenChatTs,
   loadMatchSnapshot,
   loadStoredAuth,
   loadWicketAlertsPref,
+  saveLastSeenChatTs,
   saveMatchSnapshot,
   saveStoredAuth,
   saveWicketAlertsPref,
@@ -47,6 +49,7 @@ interface MatchState {
   readonly syncToast: string | null;
   readonly recapSummary: RecapSummary | null;
   readonly chat: readonly ChatMessage[];
+  readonly unreadChatCount: number;
   readonly leaderboard: readonly LeaderboardEntry[];
   readonly inningsSummaries: readonly InningsSummary[];
   readonly predictionsByKey: Readonly<Record<string, PredictionRecord>>;
@@ -119,6 +122,39 @@ function predictionKey(innings: number, over: number): string {
   return `${innings}:${over}`;
 }
 
+function messageTimestamp(msg: ChatMessage): number {
+  const parsed = Date.parse(msg.createdAt);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function countUnreadMessages(
+  messages: readonly ChatMessage[],
+  lastSeenTs: number,
+  currentUserId: string | null,
+): number {
+  let count = 0;
+  for (const msg of messages) {
+    if (currentUserId && msg.userId === currentUserId) {
+      continue;
+    }
+    if (messageTimestamp(msg) > lastSeenTs) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function maxMessageTimestamp(messages: readonly ChatMessage[]): number {
+  let maxTs = 0;
+  for (const msg of messages) {
+    const ts = messageTimestamp(msg);
+    if (ts > maxTs) {
+      maxTs = ts;
+    }
+  }
+  return maxTs;
+}
+
 export const useMatchStore = create<MatchState>((set) => ({
   activeMatchId: "demo",
   matches: [],
@@ -140,6 +176,7 @@ export const useMatchStore = create<MatchState>((set) => ({
   syncToast: null,
   recapSummary: null,
   chat: [],
+  unreadChatCount: 0,
   leaderboard: [],
   inningsSummaries: [],
   predictionsByKey: {},
@@ -203,6 +240,7 @@ export const useMatchStore = create<MatchState>((set) => ({
         syncToast: null,
         recapSummary: null,
         chat: [],
+        unreadChatCount: 0,
         leaderboard: [],
         inningsSummaries: [],
         predictionsByKey: {},
@@ -275,7 +313,36 @@ export const useMatchStore = create<MatchState>((set) => ({
   },
 
   setChatMessages: (messages) => {
-    set({ chat: messages.slice(-120) });
+    set((state) => {
+      const byId = new Map<string, ChatMessage>();
+      for (const msg of messages) {
+        byId.set(msg.id, msg);
+      }
+      for (const existing of state.chat) {
+        if (existing.matchId === state.activeMatchId && !byId.has(existing.id)) {
+          byId.set(existing.id, existing);
+        }
+      }
+      const merged = Array.from(byId.values())
+        .sort((a, b) => messageTimestamp(a) - messageTimestamp(b))
+        .slice(-120);
+
+      if (state.activeTab === "CHAT") {
+        const latest = maxMessageTimestamp(merged);
+        if (latest > 0) {
+          saveLastSeenChatTs(latest, state.activeMatchId);
+        }
+        return { chat: merged, unreadChatCount: 0 };
+      }
+
+      const lastSeen = loadLastSeenChatTs(state.activeMatchId);
+      const unreadChatCount = countUnreadMessages(
+        merged,
+        lastSeen,
+        state.user?.id ?? null,
+      );
+      return { chat: merged, unreadChatCount };
+    });
   },
 
   setInningsSummaries: (summaries) => {
@@ -382,6 +449,8 @@ export const useMatchStore = create<MatchState>((set) => ({
         displayedLastSeq: nextDisplayedLastSeq,
         pendingScorecardsBySeq: nextPending,
         inningsSummaries: isNewMatchLoop ? [] : state.inningsSummaries,
+        askHistory: isNewMatchLoop ? [] : state.askHistory,
+        recapSummary: isNewMatchLoop ? null : state.recapSummary,
         eventFlash,
         eventFlashKey,
       };
@@ -452,6 +521,8 @@ export const useMatchStore = create<MatchState>((set) => ({
         displayedLastSeq: nextLastSeq,
         pendingScorecardsBySeq: {},
         inningsSummaries: isNewMatchLoop ? [] : state.inningsSummaries,
+        askHistory: isNewMatchLoop ? [] : state.askHistory,
+        recapSummary: isNewMatchLoop ? null : state.recapSummary,
       };
     });
   },
@@ -591,6 +662,7 @@ export const useMatchStore = create<MatchState>((set) => ({
         },
         state.activeMatchId,
       );
+      saveLastSeenChatTs(0, state.activeMatchId);
       return {
         balls: [],
         scorecard: null,
@@ -600,9 +672,11 @@ export const useMatchStore = create<MatchState>((set) => ({
         pendingScorecardsBySeq: {},
         recapSummary: null,
         chat: [],
+        unreadChatCount: 0,
         leaderboard: [],
         inningsSummaries: [],
         predictionsByKey: {},
+        askHistory: [],
         eventFlash: null,
         syncToast: "NEW LIVE MATCH LOOP STARTED",
       };
@@ -660,8 +734,21 @@ export const useMatchStore = create<MatchState>((set) => ({
       if (state.chat.some((item) => item.id === message.id)) {
         return state;
       }
+      const nextChat = [...state.chat, message].slice(-120);
+      if (state.activeTab === "CHAT") {
+        const ts = Math.max(messageTimestamp(message), Date.now());
+        saveLastSeenChatTs(ts, state.activeMatchId);
+        return {
+          chat: nextChat,
+          unreadChatCount: 0,
+        };
+      }
+      const isFromSelf = Boolean(state.user && message.userId === state.user.id);
       return {
-        chat: [...state.chat, message].slice(-120),
+        chat: nextChat,
+        unreadChatCount: isFromSelf
+          ? state.unreadChatCount
+          : state.unreadChatCount + 1,
       };
     });
   },
@@ -704,7 +791,17 @@ export const useMatchStore = create<MatchState>((set) => ({
   },
 
   setActiveTab: (tab) => {
-    set({ activeTab: tab });
+    set((state) => {
+      if (tab === "CHAT") {
+        const latest = Math.max(maxMessageTimestamp(state.chat), Date.now());
+        saveLastSeenChatTs(latest, state.activeMatchId);
+        return {
+          activeTab: tab,
+          unreadChatCount: 0,
+        };
+      }
+      return { activeTab: tab };
+    });
   },
 
   clearEventFlash: () => {

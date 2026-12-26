@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Layers, ListOrdered, Users, X } from "lucide-react";
+import { CountryFlag } from "@/components/CountryFlag";
 import { MatchGraphs } from "@/components/MatchGraphs";
 import { SquadsGrid } from "@/components/SquadsGrid";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
@@ -29,6 +30,7 @@ export function ScorecardDrawer({
   hideTabBar = false,
 }: ScorecardDrawerProps) {
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("SCORECARD");
+  const [pinnedInnings, setPinnedInnings] = useState<number | null>(null);
 
   useEffect(() => {
     if (open && preferredTab) {
@@ -43,31 +45,131 @@ export function ScorecardDrawer({
   const maxOvers = scorecard?.totalOvers ?? totalOvers;
   const battingTeam = scorecard?.battingTeam ?? teamA;
 
+  const availableInnings = useMemo(() => {
+    const byNumber = new Map<
+      number,
+      {
+        readonly innings: number;
+        readonly battingTeam: string;
+        readonly runs: number;
+        readonly wickets: number;
+        readonly overs: string;
+      }
+    >();
+
+    for (const inn of scorecard?.innings ?? []) {
+      byNumber.set(inn.innings, {
+        innings: inn.innings,
+        battingTeam: inn.battingTeam,
+        runs: inn.runs,
+        wickets: inn.wickets,
+        overs: inn.overs,
+      });
+    }
+
+    for (const ball of balls) {
+      if (byNumber.has(ball.innings)) {
+        continue;
+      }
+      const innBalls = balls.filter((b) => b.innings === ball.innings);
+      const runs = innBalls.reduce((sum, b) => sum + b.runs + b.extras, 0);
+      const wickets = innBalls.filter((b) => b.isWicket).length;
+      const legal = innBalls.filter((b) => b.isLegal).length;
+      byNumber.set(ball.innings, {
+        innings: ball.innings,
+        battingTeam: ball.innings === 1 ? teamA : teamB,
+        runs,
+        wickets,
+        overs: `${Math.floor(legal / 6)}.${legal % 6}`,
+      });
+    }
+
+    if (byNumber.size === 0) {
+      byNumber.set(activeInnings, {
+        innings: activeInnings,
+        battingTeam,
+        runs: scorecard?.runs ?? 0,
+        wickets: scorecard?.wickets ?? 0,
+        overs: scorecard?.overs ?? "0.0",
+      });
+    }
+
+    return Array.from(byNumber.values()).sort((a, b) => a.innings - b.innings);
+  }, [scorecard, balls, activeInnings, battingTeam, teamA, teamB]);
+
+  const effectiveInnings =
+    pinnedInnings !== null &&
+    availableInnings.some((inn) => inn.innings === pinnedInnings)
+      ? pinnedInnings
+      : activeInnings;
+
+  const selectedInningsMeta =
+    availableInnings.find((inn) => inn.innings === effectiveInnings) ?? null;
+  const selectedBattingTeam =
+    selectedInningsMeta?.battingTeam ??
+    (effectiveInnings === 1 ? teamA : teamB);
+  const isViewingLiveInnings = effectiveInnings === activeInnings;
+
   const battingRows = useMemo(
     () =>
       deriveInningsBattingStats(
         balls,
-        activeInnings,
-        scorecard?.currentBatter ?? null,
+        effectiveInnings,
+        isViewingLiveInnings ? (scorecard?.currentBatter ?? null) : null,
       ),
-    [balls, activeInnings, scorecard?.currentBatter],
+    [balls, effectiveInnings, isViewingLiveInnings, scorecard?.currentBatter],
   );
 
   const bowlingRows = useMemo(
-    () => deriveInningsBowlingStats(balls, activeInnings),
-    [balls, activeInnings],
+    () => deriveInningsBowlingStats(balls, effectiveInnings),
+    [balls, effectiveInnings],
   );
 
+  const fallOfWickets = useMemo(() => {
+    const innBalls = balls
+      .filter((b) => b.innings === effectiveInnings)
+      .sort((a, b) => a.seq - b.seq);
+    const list: {
+      readonly wicketNumber: number;
+      readonly score: string;
+      readonly overs: string;
+      readonly batter: string;
+      readonly bowler: string;
+    }[] = [];
+    let runningRuns = 0;
+    let runningWickets = 0;
+    let runningLegal = 0;
+    for (const ball of innBalls) {
+      runningRuns += ball.runs + ball.extras;
+      if (ball.isLegal) {
+        runningLegal += 1;
+      }
+      if (ball.isWicket) {
+        runningWickets += 1;
+        list.push({
+          wicketNumber: runningWickets,
+          score: `${runningRuns}/${runningWickets}`,
+          overs: `${Math.floor(runningLegal / 6)}.${runningLegal % 6}`,
+          batter: ball.batter,
+          bowler: ball.bowler,
+        });
+      }
+    }
+    return list;
+  }, [balls, effectiveInnings]);
+
   const overSummaries = useMemo(
-    () => deriveOverSummaries(balls, activeInnings, maxOvers),
-    [balls, activeInnings, maxOvers],
+    () => deriveOverSummaries(balls, effectiveInnings, maxOvers),
+    [balls, effectiveInnings, maxOvers],
   );
 
   const overCards = useMemo(() => {
     return overSummaries
       .map((summary) => {
         const overBalls = balls
-          .filter((b) => b.innings === activeInnings && b.over === summary.over)
+          .filter(
+            (b) => b.innings === effectiveInnings && b.over === summary.over,
+          )
           .sort((a, b) => a.seq - b.seq);
         const bowlers = Array.from(new Set(overBalls.map((b) => b.bowler)));
         return {
@@ -77,7 +179,7 @@ export function ScorecardDrawer({
         };
       })
       .reverse();
-  }, [overSummaries, balls, activeInnings]);
+  }, [overSummaries, balls, effectiveInnings]);
 
   const tabs: readonly {
     readonly id: DrawerTab;
@@ -144,9 +246,9 @@ export function ScorecardDrawer({
               <div className="flex items-center gap-3 px-1 pt-2.5 pb-1.5 lg:pt-0 lg:pb-2">
                 {drawerTab !== "SQUADS" && (
                   <span className="text-[11px] font-medium text-[#9CA3AF]">
-                    {battingTeam} · Innings{" "}
+                    {selectedBattingTeam} · Innings{" "}
                     <span className="font-mono font-semibold tabular-nums text-[#F4F5F7]">
-                      {activeInnings}
+                      {effectiveInnings}
                     </span>
                   </span>
                 )}
@@ -165,7 +267,48 @@ export function ScorecardDrawer({
             </div>
           )}
 
+          {drawerTab !== "SQUADS" && availableInnings.length > 1 && (
+            <div
+              className="mb-3 flex flex-wrap items-center gap-1.5"
+              role="tablist"
+              aria-label="Select innings"
+            >
+              {availableInnings.map((inn) => {
+                const selected = effectiveInnings === inn.innings;
+                return (
+                  <button
+                    key={inn.innings}
+                    type="button"
+                    role="tab"
+                    tabIndex={open ? 0 : -1}
+                    aria-selected={selected}
+                    onClick={() => setPinnedInnings(inn.innings)}
+                    className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      selected
+                        ? "border-[#F5B700]/70 bg-[#F5B700]/14 text-[#F4F5F7]"
+                        : "border-white/[0.08] bg-[#101218] text-[#9CA3AF] hover:border-white/20 hover:text-[#F4F5F7]"
+                    }`}
+                  >
+                    <CountryFlag code={inn.battingTeam} size="sm" />
+                    <span>{inn.battingTeam}</span>
+                    <span className="font-mono text-[10px] uppercase text-[#9CA3AF]">
+                      Inn {inn.innings}
+                    </span>
+                    <span
+                      className={`font-mono text-[11px] font-bold tabular-nums ${
+                        selected ? "text-[#F5B700]" : "text-[#E5E7EB]"
+                      }`}
+                    >
+                      {inn.runs}/{inn.wickets} ({inn.overs})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {drawerTab === "SCORECARD" ? (
+            <div className="space-y-3">
             <div className="grid gap-3 lg:grid-cols-2">
               <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#07080B]/85">
                 <table className="w-full text-left text-xs">
@@ -296,12 +439,37 @@ export function ScorecardDrawer({
                 </table>
               </div>
             </div>
+
+            {fallOfWickets.length > 0 && (
+              <div className="rounded-xl border border-white/[0.08] bg-[#07080B]/85 px-3 py-2.5">
+                <div className="mb-2 text-[10px] font-semibold tracking-wider uppercase text-[#9AA7B8]">
+                  Fall of Wickets · {selectedBattingTeam} (Inn {effectiveInnings})
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {fallOfWickets.map((fow) => (
+                    <span
+                      key={`${effectiveInnings}-${fow.wicketNumber}`}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[#D91636]/30 bg-[#D91636]/10 px-2 py-1 text-[11px] text-[#E5E7EB]"
+                    >
+                      <strong className="font-mono font-bold tabular-nums text-[#FCA5A5]">
+                        {fow.score}
+                      </strong>
+                      <span>{fow.batter}</span>
+                      <span className="font-mono text-[10px] tabular-nums text-[#9CA3AF]">
+                        ({fow.overs})
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            </div>
           ) : drawerTab === "GRAPHS" ? (
             <MatchGraphs
               balls={balls}
               totalOvers={maxOvers}
-              currentInnings={activeInnings}
-              battingTeam={battingTeam}
+              currentInnings={effectiveInnings}
+              battingTeam={selectedBattingTeam}
             />
           ) : drawerTab === "SQUADS" ? (
             <SquadsGrid

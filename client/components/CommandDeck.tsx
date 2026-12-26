@@ -37,6 +37,7 @@ import { WhileYouWereAwayBanner } from "@/components/WhileYouWereAwayBanner";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import { useLiveCommentaryAudio } from "@/hooks/useLiveCommentaryAudio";
 import { useMatchRealtime } from "@/hooks/useMatchRealtime";
+import { pluralize } from "@/lib/formatHelpers";
 import { playIntroSting } from "@/lib/introAudio";
 import { useMatchStore } from "@/store/useMatchStore";
 import type { ActiveTab, PredictionBucket } from "@/types/krikbuzz";
@@ -184,7 +185,7 @@ export function CommandDeck() {
   const selectMatch = useMatchStore((state) => state.selectMatch);
   const syncToast = useMatchStore((state) => state.syncToast);
   const dismissSyncToast = useMatchStore((state) => state.dismissSyncToast);
-  const chatCount = useMatchStore((state) => state.chat.length);
+  const unreadChatCount = useMatchStore((state) => state.unreadChatCount);
 
   const handleOpenTour = () => {
     tourCancelAudioRef.current?.();
@@ -515,12 +516,21 @@ export function CommandDeck() {
                     />
                     {DESKTOP_RIGHT_TABS.map(({ id, label, Icon }) => {
                       const isActive = desktopRightTab === id;
+                      const showUnread =
+                        id === "CHAT" && !isActive && unreadChatCount > 0;
+                      const unreadLabel =
+                        unreadChatCount > 99 ? "+99" : `+${unreadChatCount}`;
                       return (
                         <button
                           key={id}
                           type="button"
                           role="tab"
                           aria-selected={isActive}
+                          aria-label={
+                            showUnread
+                              ? `Fan Chat, ${pluralize(unreadChatCount, "unread message")}`
+                              : undefined
+                          }
                           onClick={() => setActiveTab(id)}
                           className={`relative z-10 inline-flex items-center justify-center gap-1.5 whitespace-nowrap border-r border-white/[0.06] last:border-r-0 px-2 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
                             isActive
@@ -534,9 +544,12 @@ export function CommandDeck() {
                             }`}
                           />
                           <span className="truncate">{label}</span>
-                          {id === "CHAT" && chatCount > 0 && (
-                            <span className="font-mono text-[10px] font-bold tabular-nums text-[#F4F5F7]">
-                              {chatCount > 99 ? "99+" : chatCount}
+                          {showUnread && (
+                            <span
+                              key={unreadChatCount}
+                              className="ball-pop-in inline-flex h-[18px] min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#D91636] px-1.5 font-mono text-[10px] font-bold leading-none tabular-nums text-white shadow-[0_0_8px_rgba(217,22,54,0.45)]"
+                            >
+                              {unreadLabel}
                             </span>
                           )}
                         </button>
@@ -568,12 +581,22 @@ export function CommandDeck() {
             <div className="mx-auto grid h-[58px] max-w-md grid-cols-5">
               {MOBILE_TABS.map(({ id, dockLabel, Icon }) => {
                 const isActive = activeTab === id;
+                const showUnread =
+                  id === "CHAT" && !isActive && unreadChatCount > 0;
+                const unreadLabel =
+                  unreadChatCount > 99 ? "+99" : `+${unreadChatCount}`;
                 return (
                   <button
                     key={id}
                     type="button"
                     onClick={() => handleMobileTabSelect(id)}
-                    aria-label={id === "CHAT" ? "Fan Chat" : dockLabel}
+                    aria-label={
+                      id === "CHAT"
+                        ? showUnread
+                          ? `Fan Chat, ${pluralize(unreadChatCount, "unread message")}`
+                          : "Fan Chat"
+                        : dockLabel
+                    }
                     aria-current={isActive ? "page" : undefined}
                     className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[10.5px] tracking-wide transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
                       isActive
@@ -587,7 +610,17 @@ export function CommandDeck() {
                         aria-hidden="true"
                       />
                     )}
-                    <Icon className="h-4 w-4" />
+                    <span className="relative inline-flex items-center justify-center">
+                      <Icon className="h-4 w-4" />
+                      {showUnread && (
+                        <span
+                          key={unreadChatCount}
+                          className="ball-pop-in absolute -top-2 -right-3.5 inline-flex h-[16px] min-w-[18px] items-center justify-center rounded-full bg-[#D91636] px-1 font-mono text-[9.5px] font-bold leading-none tabular-nums text-white ring-2 ring-[#101218]"
+                        >
+                          {unreadLabel}
+                        </span>
+                      )}
+                    </span>
                     <span>{dockLabel}</span>
                   </button>
                 );

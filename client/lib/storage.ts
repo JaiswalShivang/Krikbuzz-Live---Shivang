@@ -107,3 +107,35 @@ export function saveWicketAlertsPref(enabled: boolean): void {
   }
   window.localStorage.setItem(ALERTS_KEY, enabled ? "true" : "false");
 }
+
+function lastSeenChatKey(matchId: string): string {
+  return `krikbuzz:last_seen_chat:${matchId}`;
+}
+
+export function loadLastSeenChatTs(matchId = "demo"): number {
+  if (!canUseStorage()) {
+    return 0;
+  }
+  try {
+    const raw = window.localStorage.getItem(lastSeenChatKey(matchId));
+    const parsed = raw ? Number(raw) : 0;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveLastSeenChatTs(ts: number, matchId = "demo"): void {
+  if (!canUseStorage()) {
+    return;
+  }
+  try {
+    if (ts <= 0) {
+      window.localStorage.removeItem(lastSeenChatKey(matchId));
+      return;
+    }
+    window.localStorage.setItem(lastSeenChatKey(matchId), String(ts));
+  } catch {
+    return;
+  }
+}

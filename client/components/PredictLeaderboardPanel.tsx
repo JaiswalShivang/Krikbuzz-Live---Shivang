@@ -90,8 +90,9 @@ export function PredictLeaderboardPanel({
     return legal > over * 6;
   };
 
-  const defaultTarget =
-    currentOver + 1 < maxOvers
+  const defaultTarget = !isOverLocked(activeInnings, 0)
+    ? { innings: activeInnings, over: 0 }
+    : currentOver + 1 < maxOvers
       ? { innings: activeInnings, over: currentOver + 1 }
       : activeInnings === 1
         ? { innings: 2, over: 0 }
@@ -116,6 +117,8 @@ export function PredictLeaderboardPanel({
   const [feedback, setFeedback] = useState<{
     kind: "success" | "error";
     text: string;
+    innings: number;
+    over: number;
   } | null>(null);
   const [scoreToast, setScoreToast] = useState<string | null>(null);
   const [flashUserId, setFlashUserId] = useState<string | null>(null);
@@ -215,6 +218,8 @@ export function PredictLeaderboardPanel({
       setFeedback({
         kind: "success",
         text: `Locked ${response.prediction.bucket} runs for Over ${targetOver + 1}.`,
+        innings: targetInnings,
+        over: targetOver,
       });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -223,7 +228,12 @@ export function PredictLeaderboardPanel({
       } else {
         const message =
           err instanceof ApiError ? err.message : "Could not submit prediction";
-        setFeedback({ kind: "error", text: message });
+        setFeedback({
+          kind: "error",
+          text: message,
+          innings: targetInnings,
+          over: targetOver,
+        });
       }
     } finally {
       setSubmitting(false);
@@ -266,11 +276,19 @@ export function PredictLeaderboardPanel({
       });
   }, [predictionsByKey, visibleBalls]);
 
+  const visibleFeedback =
+    feedback &&
+    feedback.innings === targetInnings &&
+    (feedback.kind === "error" ||
+      Boolean(hasPredictedOver(predictionsByKey, feedback.innings, feedback.over)))
+      ? feedback
+      : null;
+
   return (
     <div className="slim-scroll flex flex-col bg-[#101218] pb-[102px] lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pb-0">
       {scoreToast && (
         <div
-          className="toast-pop fixed top-16 right-4 z-40 flex items-center gap-2 rounded-full border border-[#F5B700]/40 bg-[#101218]/96 px-4 py-2 text-xs font-semibold tracking-wide text-[#F5B700] shadow-[0_0_24px_-6px_rgba(245,183,0,0.45)] backdrop-blur-md"
+          className="toast-pop fixed right-4 bottom-20 z-40 flex items-center gap-2 rounded-full border border-[#F5B700]/40 bg-[#101218]/96 px-4 py-2 text-xs font-semibold tracking-wide text-[#F5B700] shadow-[0_0_24px_-6px_rgba(245,183,0,0.45)] backdrop-blur-md lg:bottom-5"
           role="status"
           aria-live="polite"
         >
@@ -291,7 +309,9 @@ export function PredictLeaderboardPanel({
         <div className="mb-2 flex items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-[#F5F7FA]">
-              Predict Over {targetOver + 1} Runs
+              {targetInnings !== activeInnings
+                ? `Predict Inn ${targetInnings} · Over ${targetOver + 1} Runs`
+                : `Predict Over ${targetOver + 1} Runs`}
             </h3>
             <p className="mt-0.5 text-[11.5px] text-[#9CA3AF]">
               Guess the run range before the over begins.
@@ -309,7 +329,7 @@ export function PredictLeaderboardPanel({
             {targetLocked
               ? "Locked"
               : ballsLeftBeforeLock > 0
-                ? `${ballsLeftBeforeLock} balls left`
+                ? `${pluralize(ballsLeftBeforeLock, "ball")} left`
                 : "Open"}
           </span>
         </div>
@@ -414,15 +434,15 @@ export function PredictLeaderboardPanel({
           )}
         </button>
 
-        {feedback && (
+        {visibleFeedback && (
           <div
             className={`mt-2 rounded-lg px-3 py-1.5 text-xs font-medium ${
-              feedback.kind === "success"
+              visibleFeedback.kind === "success"
                 ? "bg-[#F5B700]/14 text-[#F5B700]"
                 : "bg-[#D91636]/18 text-[#FCA5A5]"
             }`}
           >
-            {feedback.text}
+            {visibleFeedback.text}
           </div>
         )}
       </div>

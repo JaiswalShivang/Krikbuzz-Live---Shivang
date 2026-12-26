@@ -441,6 +441,10 @@ export const useMatchStore = create<MatchState>((set) => ({
         }
       }
 
+      if (isNewMatchLoop) {
+        saveLastSeenChatTs(0, state.activeMatchId);
+      }
+
       return {
         balls: nextBalls,
         scorecard: nextScorecard,
@@ -451,6 +455,10 @@ export const useMatchStore = create<MatchState>((set) => ({
         inningsSummaries: isNewMatchLoop ? [] : state.inningsSummaries,
         askHistory: isNewMatchLoop ? [] : state.askHistory,
         recapSummary: isNewMatchLoop ? null : state.recapSummary,
+        predictionsByKey: isNewMatchLoop ? {} : state.predictionsByKey,
+        leaderboard: isNewMatchLoop ? [] : state.leaderboard,
+        chat: isNewMatchLoop ? [] : state.chat,
+        unreadChatCount: isNewMatchLoop ? 0 : state.unreadChatCount,
         eventFlash,
         eventFlashKey,
       };
@@ -513,6 +521,10 @@ export const useMatchStore = create<MatchState>((set) => ({
         state.activeMatchId,
       );
 
+      if (isNewMatchLoop) {
+        saveLastSeenChatTs(0, state.activeMatchId);
+      }
+
       return {
         balls: nextBalls,
         scorecard: nextScorecard,
@@ -523,6 +535,10 @@ export const useMatchStore = create<MatchState>((set) => ({
         inningsSummaries: isNewMatchLoop ? [] : state.inningsSummaries,
         askHistory: isNewMatchLoop ? [] : state.askHistory,
         recapSummary: isNewMatchLoop ? null : state.recapSummary,
+        predictionsByKey: isNewMatchLoop ? {} : state.predictionsByKey,
+        leaderboard: isNewMatchLoop ? [] : state.leaderboard,
+        chat: isNewMatchLoop ? [] : state.chat,
+        unreadChatCount: isNewMatchLoop ? 0 : state.unreadChatCount,
       };
     });
   },

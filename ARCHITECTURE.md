@@ -6,29 +6,33 @@ Krikbuzz Live is a horizontally scaled, real-time cricket match centre engineere
 
 ```mermaid
 flowchart LR
-  User["Fan Browser / Mobile PWA<br/>(Next.js 16 App Router + Zustand + Native WS + Canvas)"] -->|HTTPS / WSS| Vercel["Vercel Edge<br/>(Client Hosting)"]
-  User -->|HTTPS /api/* & WSS /ws| Caddy["Caddy 2 (:80 / :443)<br/>Auto TLS (Let's Encrypt)"]
+  User["Fan Browser / Mobile PWA<br/>(Next.js 16 App Router + Zustand + Native WS + Canvas)"] -->|HTTPS| Vercel["Vercel Edge<br/>(krikbuzz-live-shivang.vercel.app)"]
+  User -->|HTTPS /api/* & WSS /ws| Caddy["Caddy 2 (:80 / :443)<br/>Azure VM · Auto TLS (Let's Encrypt)"]
   Caddy -->|HTTP/1.1 internal proxy| Nginx["Nginx (:8080)<br/>Round-robin /api/* · least_conn /ws"]
   Nginx --> Api1["api-1 (Node / Express / ws)<br/>Redis Leader Election"]
   Nginx --> Api2["api-2 (Node / Express / ws)<br/>Redis Leader Election"]
-  Api1 <-->|Pub/Sub · Sorted Sets · Rate Limit · Idempotency · Leader Lease| Redis[("Redis 7 Alpine (AOF)")]
-  Api2 <-->|Pub/Sub · Sorted Sets · Rate Limit · Idempotency · Leader Lease| Redis
+  Api1 <-->|Pub/Sub · Sorted Sets · Push Hash · Rate Limit · Idempotency · Leader Lease| Redis[("Redis 7 Alpine (AOF)")]
+  Api2 <-->|Pub/Sub · Sorted Sets · Push Hash · Rate Limit · Idempotency · Leader Lease| Redis
   Api1 <-->|Prisma / pg Pool| Postgres[("PostgreSQL 16 Alpine")]
   Api2 <-->|Prisma / pg Pool| Postgres
-  Api1 -.->|Non-blocking async + fallback| AI["Gemini -> Groq LLM Chain<br/>& Edge TTS"]
+  Api1 -.->|Non-blocking async + fallback| AI["Gemini -> Groq -> Deterministic Fallback"]
   Api2 -.->|Non-blocking async + fallback| AI
+  Api1 -.->|Fire-and-forget VAPID| Push["Browser Push Services (FCM / Web Push)"]
+  Api2 -.->|Fire-and-forget VAPID| Push
 ```
 
 ```text
 Fan Browser (PWA)
-  ├─ Static / SSR UI ────────► Vercel (Next.js 16 App Router)
-  └─ /api/* & /ws ───────────► Caddy 2 (:80/:443, Auto TLS)
+  ├─ Static / SSR UI ────────► Vercel (https://krikbuzz-live-shivang.vercel.app)
+  └─ /api/* & /ws ───────────► Azure VM: Caddy 2 (:80/:443, Auto TLS)
+                                 (https://krikbuzz-live-api.centralindia.cloudapp.azure.com)
                                  └─► Nginx (:8080 internal, least_conn for /ws)
                                        ├─► api-1:4000 (Express + ws)
                                        └─► api-2:4000 (Express + ws)
-                                             ├─► Redis 7 (Pub/Sub, ball ZSET, locks, rate limits, idempotency)
+                                             ├─► Redis 7 (Pub/Sub, ball ZSET, push hash, locks, rate limits, idempotency)
                                              ├─► PostgreSQL 16 (Prisma source of truth)
-                                             └─► Gemini / Groq + Edge TTS (async, timeout-budgeted)
+                                             ├─► Gemini -> Groq -> Deterministic fallback (async, timeout-budgeted)
+                                             └─► Web Push / VAPID (fire-and-forget wicket alerts)
 ```
 
 In production (`docker-compose.prod.yml`), only `caddy` binds host ports `80` and `443` (`443/udp`). `nginx`, `api-1`, `api-2`, `postgres`, and `redis` stay strictly on the internal Docker network. A one-shot `migrate` container executes `npx prisma migrate deploy` before `api-1` and `api-2` boot.
@@ -76,6 +80,7 @@ In production (`docker-compose.prod.yml`), only `caddy` binds host ports `80` an
   2. Secondary Gemini model (`LLM_SECONDARY_MODEL`, default `gemini-2.5-flash-lite`) sharing `GEMINI_API_KEY` / `LLM_API_KEY`.
   3. Groq fallback models (`GROQ_MODELS`, default `openai/gpt-oss-20b,qwen/qwen3.8-27b,openai/gpt-oss-120b`, plus `LLM_FALLBACK_MODEL` if set) using `GROQ_API_KEY` / `LLM_FALLBACK_API_KEY`.
   4. Deterministic local fallback (zero external calls, zero fabricated numbers).
+- *(Note: `POST /api/tts` remains mounted on the server as a standalone Edge TTS route, but live ball-by-ball TTS commentary is removed from `client/` in favor of always-on Web Audio SFX and Ask AI's browser `speechSynthesis`.)*
 - **Independent smart cooldowns (`rateLimitCooldown.ts`):**
   - HTTP `429` with per-minute burst limits sets a `30s` (`30000` ms) cooldown on that model provider.
   - HTTP `429` indicating daily/billing quota exhaustion (e.g., `"exceeded your current quota"`, `"requests per day"`, `"rpd"`, `"daily"`, `"billing"`, or `retry-after > 60`) sets a `10m` (`600000` ms) cooldown so live requests skip exhausted models immediately.
@@ -96,11 +101,29 @@ In production (`docker-compose.prod.yml`), only `caddy` binds host ports `80` an
 
 ---
 
+## Bonus Features (Web Push, Offline PWA, Voice Ask AI & Stadium SFX)
+
+- **VAPID Web Push wicket alerts (`server/src/services/PushNotificationService.ts`, `WicketPushObserver.ts`, `RedisPushSubscriptionStore.ts`):**
+  - Endpoints: `GET /api/push/vapid-public-key`, `POST /api/push/subscribe`, and `DELETE /api/push/subscribe`.
+  - Subscriptions are stored in Redis hash `push:subscriptions` (filtered by optional `matchId`) so both `api-1` and `api-2` share the same subscriber set.
+  - On every persisted wicket ball, `WicketPushObserver` fires `sendWicketPush` asynchronously (fire-and-forget, never blocking the 2.5s simulator tick), encrypting payloads via `web-push` + VAPID keys and automatically pruning expired `404`/`410` endpoints from Redis.
+  - `TopBar.tsx` fetches the public key dynamically (no Vercel VAPID env var needed), shows accessible toast hints when permission is denied, dismissed, unsupported, or on iOS Safari outside Home Screen, and deduplicates foreground fallback notifications by `seq`.
+- **Offline PWA scorecard (`client/public/sw.js`, `manifest.json`):**
+  - `CACHE_NAME = "krikbuzz-live-v6"` caches the app shell, icons, and static assets (cache-first for `/_next/static/*`, network-first with cache fallback for HTML navigations), while `API_CACHE_NAME = "krikbuzz-api-v1"` caches `GET /api/matches*` network-first.
+  - `useMatchStore` persists the latest match snapshot + scorecard in `localStorage`, rendering offline with a status banner and automatically catching up via WS `?since=<seq>` on reconnect.
+- **Voice "Ask the match" (`client/components/AskAiPanel.tsx`):**
+  - Uses Web Speech API (`SpeechRecognition || webkitSpeechRecognition`, `lang = "en-IN"`) for live voice input with auto-submit, and `window.speechSynthesis` for optional spoken playback of Ask AI answers (with Stop control).
+- **Always-on 4/6/W stadium SFX + haptics (`client/hooks/useStadiumSfx.ts`, `client/lib/commentaryAudio.ts`):**
+  - Synthesizes distinct Web Audio cues for `4`, `6`, and `Wicket` (`masterGain = 0.8` -> `DynamicsCompressorNode` soft limiter, normalized pink-noise crowd swells) paired with `navigator.vibrate` haptic patterns (`[40, 30, 40]`, `[70, 40, 120]`, `[150, 60, 150, 60, 220]`).
+  - Unlocks persistently on capture-phase `pointerdown`/`click`/`touchend`/`keydown` with 1-sample silent buffer priming until `AudioContext.state === "running"`, resumes on `visibilitychange`, deduplicates by `seq`, and only fires on live (`!isReplaying`) balls.
+
+---
+
 ## Key Trade-Offs & Failure Modes
 
 | Failure Mode / Trade-Off | Behavior & Mitigation |
 | --- | --- |
-| **`api-1` or `api-2` killed mid-match** | Nginx (`max_fails=1 fail_timeout=5s`) routes HTTP/WS traffic to the surviving replica. Reconnecting WS clients pass `?since=<lastSeq>` and replay missed balls with zero gaps/duplicates. Surviving replica acquires Redis simulator leadership within the `9s` lease TTL. |
+| **`api-1` or `api-2` killed mid-match** | Nginx (`worker_connections 4096`, `max_fails=3 fail_timeout=5s`, `proxy_connect_timeout 5s`) routes HTTP/WS traffic to the surviving replica. Reconnecting WS clients pass `?since=<lastSeq>` and replay missed balls with zero gaps/duplicates. Surviving replica acquires Redis simulator leadership within the `9s` lease TTL. |
 | **LLM timeout / 429 quota exhaustion** | Commentary (`900ms` budget), moderation (`550ms` budget), Ask AI, and innings summaries degrade cleanly to deterministic `MATCH_DATA` / regex / pool fallbacks; short (`30s`) vs daily (`10m`) per-model cooldowns avoid wasted retries. |
 | **Redis ball cache miss / rollover** | `BallReplayService` falls back to PostgreSQL when `sinceSeq` predates the 250-ball Sorted Set window or `sinceSeq < cycleStartSeq`. Rollover clears old cycle rows transactionally while keeping `seq` monotonic to prevent client cache collisions. |
 | **PostgreSQL / Redis restart** | Named volumes (`postgres_data`, `redis_data` with Redis `--appendonly yes`) persist state. `/api/ready` checks both dependencies (`503` if degraded) while `/api/health` serves liveness checks (`200 { "status": "ok" }`). |
@@ -120,4 +143,5 @@ In production (`docker-compose.prod.yml`), only `caddy` binds host ports `80` an
   - Auth & Seed: `JWT_SECRET`, `JWT_EXPIRES_IN`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `DEMO_EMAIL`, `DEMO_PASSWORD`.
   - Realtime & Simulator: `SIMULATOR_INTERVAL_MS` (`2500`), `BALL_CACHE_LIMIT` (`250`), `MAX_WS_CONNECTIONS` (`5000`), `CHAT_RATE_LIMIT_MAX` (`5`), `CHAT_RATE_LIMIT_WINDOW_MS` (`10000`), `AUTH_RATE_LIMIT_MAX` (`30`), `AUTH_RATE_LIMIT_WINDOW_MS` (`60000`).
   - AI & Fallback: `GEMINI_API_KEY`, `LLM_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, `LLM_SECONDARY_MODEL`, `GROQ_API_KEY`, `GROQ_MODELS`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_PROVIDER`, `LLM_FALLBACK_MODEL` (all forwarded optionally into `api-1` and `api-2` in `docker-compose.prod.yml`, falling back to built-in defaults `gemini-2.5-flash-lite` and `openai/gpt-oss-20b,qwen/qwen3.8-27b,openai/gpt-oss-120b` when unset).
+  - Web Push (VAPID): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (forwarded optionally into `api-1` and `api-2` in both `docker-compose.yml` and `docker-compose.prod.yml`; no Vercel VAPID env var required because the client reads `GET /api/push/vapid-public-key`).
 - **Secrets hygiene:** `.env`, `.env.prod`, and `*.pem` are excluded from Git via `.gitignore`.

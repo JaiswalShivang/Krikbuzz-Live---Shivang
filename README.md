@@ -1,36 +1,51 @@
 # Krikbuzz Live
 
-Real-time, horizontally scaled live cricket match centre built for sub-second WebSocket fan-out, zero-gap reconnect replay, live over predictions, moderated fan chat, and strictly grounded AI match intelligence. See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full production topology, data flow, AI fallback chain, and trade-offs.
+Real-time, horizontally scaled live cricket match centre built for sub-second WebSocket fan-out, zero-gap reconnect replay, live over predictions, moderated fan chat, and strictly grounded AI match intelligence. See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full production topology, data flow, AI fallback chain, Web Push architecture, and trade-offs.
+
+## Live Deployment
+
+- **Frontend (Vercel):** https://krikbuzz-live-shivang.vercel.app
+- **API & WebSocket Gateway (Azure VM + Caddy Auto TLS):** https://krikbuzz-live-api.centralindia.cloudapp.azure.com
+
+### Demo Access
+
+- **Fan Account (in-app):** Click **Sign In**, then use **Demo Fan Access → Auto-Fill** (`demo.fan@krikbuzz.live`) and submit, or create a new fan account via **Sign Up** / `POST /api/auth/signup` (server strictly assigns role `FAN` regardless of request payload).
+- **Guest Mode:** Click **Watch Live Without Signing In** to inspect the live scoreboard, 2.5D pitch stage, ball-by-ball feed, G2 innings summaries, leaderboard, scorecard/graphs/overs/squads, and grounded **Ask AI**.
+- **Seeded Matches:** `demo` (live looping `IND vs AUS`), `eng-vs-sa` (live looping `ENG vs SA`), and `nz-vs-pak` (completed 2-innings thriller). Admin credentials are configured privately via `ADMIN_EMAIL` / `ADMIN_PASSWORD` environment variables and are not committed to the repository.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  Client["Next.js 16 Client (PWA)<br/>Zustand + Native WS + 2.5D Stadium Canvas"] -->|HTTP /api/* & WS /ws| Nginx["Nginx Reverse Proxy (:8080)<br/>Round-robin HTTP / least_conn WS"]
+  User["Fan Browser / Mobile PWA<br/>(Next.js 16 App Router + Zustand + Native WS + Canvas)"] -->|HTTPS| Vercel["Vercel Edge<br/>(Client Hosting)"]
+  User -->|HTTPS /api/* & WSS /ws| Caddy["Caddy 2 (:80 / :443)<br/>Azure VM · Auto TLS"]
+  Caddy -->|HTTP/1.1 internal proxy| Nginx["Nginx (:8080)<br/>Round-robin /api/* · least_conn /ws"]
   Nginx --> Api1["api-1 (Express + ws)<br/>Redis Leader Election"]
   Nginx --> Api2["api-2 (Express + ws)<br/>Redis Leader Election"]
-  Api1 <-->|Pub/Sub + Sorted Set + Rate Limit + Idempotency| Redis[("Redis 7 Alpine")]
-  Api2 <-->|Pub/Sub + Sorted Set + Rate Limit + Idempotency| Redis
-  Api1 <-->|Prisma Pool| Postgres[("PostgreSQL 16")]
+  Api1 <-->|Pub/Sub · Sorted Sets · Push Hash · Rate Limit · Leader Lease| Redis[("Redis 7 Alpine (AOF)")]
+  Api2 <-->|Pub/Sub · Sorted Sets · Push Hash · Rate Limit · Leader Lease| Redis
+  Api1 <-->|Prisma Pool| Postgres[("PostgreSQL 16 Alpine")]
   Api2 <-->|Prisma Pool| Postgres
-  Api1 -.->|Async Non-Blocking| AI["Gemini / Groq + Edge TTS + Deterministic Fallback"]
-  Api2 -.->|Async Non-Blocking| AI
+  Api1 -.->|Async non-blocking + fallback| AI["Gemini -> Groq -> Deterministic Fallback"]
+  Api2 -.->|Async non-blocking + fallback| AI
+  Api1 -.->|Fire-and-forget VAPID| Push["Browser Push Services (FCM / Web Push)"]
+  Api2 -.->|Fire-and-forget VAPID| Push
 ```
 
 ## Requirements & Feature Checklist
 
 | Requirement | Status | Implementation |
 | --- | --- | --- |
-| **M1** Auth & server-enforced roles | Implemented | Bcrypt password hashing, Bearer JWT (`requireAuth`, `requireAdmin`), forced `FAN` role on `/signup`, Redis IP rate limit on `/signup` & `/login`, seeded admin + `demo` match |
+| **M1** Auth & server-enforced roles | Implemented | Bcrypt password hashing, Bearer JWT (`requireAuth`, `requireAdmin`), forced `FAN` role on `/signup`, Redis IP rate limit on `/signup` & `/login`, seeded admin + `demo` fan & matches |
 | **M2** Sequenced live feed & scorecard | Implemented | Globally monotonic `seq` per match (never resets to `1` on demo loop rollover), legal-ball-only over counter (`0.1`–`4.6`), cricket strike rotation, zero-`NaN` run rate, lenient `since` defaulting (`0`) |
 | **M3** Sub-second WS fan-out & zero-gap replay | Implemented | Native `ws` hub at `/ws?matchId=<id>&since=<seq>`, per-socket `BUFFERING` queue -> Redis Sorted Set (`ZRANGEBYSCORE`) / Postgres fallback -> deduplicated flush & rollover reset handling |
-| **M4** Over predictions & leaderboard | Implemented | `0-5`, `6-10`, `11+` buckets, Zod `400` validation, over-lock enforcement, DB unique constraint `(matchId, userId, innings, over)` (`409` on duplicate), `10/3/0` scoring |
-| **M5** Fan chat, rate limit & AI moderation | Implemented | Redis sliding-window rate limit (`5 req / 10s` -> `429`), `clientMsgId` idempotency (`EX 30 NX`), fast local filter + `550ms`-budgeted LLM moderation (`422`) |
-| **M6** Grounded AI commentary & Ask the Match | Implemented | Non-blocking async ball commentary (`maxTokens: 24`, `900ms` budget, fallback pool); `Ask the Match` grounded strictly on SQL `MATCH_DATA` JSON (`temperature: 0`) + deterministic fallback guardrails |
+| **M4** Over predictions & leaderboard | Implemented | `0-5`, `6-10`, `11+` buckets, Zod `400` validation, over-lock enforcement, DB unique constraint `(matchId, userId, innings, over)` (`409` on duplicate), `10/3/0` scoring, loop-reset clearing |
+| **M5** Fan chat, rate limit & AI moderation | Implemented | Redis sliding-window rate limit (`5 req / 10s` -> `429`), `clientMsgId` idempotency (`EX 30 NX`), fast local filter + `550ms`-budgeted LLM moderation (`422`), persistent `+N` unread badges |
+| **M6** Grounded AI commentary & Ask the Match | Implemented | Non-blocking async ball commentary (`maxTokens: 24`, `900ms` budget, active-viewer gate, fallback pool); `Ask the Match` grounded strictly on SQL `MATCH_DATA` JSON (`temperature: 0`) + Gemini -> Groq -> deterministic fallback guardrails |
 | **M7** Responsive mobile-first UI & accessibility | Implemented | Next.js 16 + Tailwind CSS, Desktop Command Deck (`1440x900`) & Mobile App (`390x844`), WCAG 2.0 A/AA verified with `axe-core`, loading/empty/error states |
 | **G1** Multi-instance WS hub & failover | Implemented | 2 API instances (`api-1`, `api-2`) behind Nginx `least_conn`, Redis Pub/Sub fan-out, atomic Lua Redis leader election for simulator |
-| **G2** AI Innings Summary | Implemented | Async 3-highlight innings summary persisted to `InningsSummary` and broadcast via `innings_summary` |
-| **Bonus** Audio, alerts, voice AI, PWA | Implemented | Edge TTS (`en-IN-PrabhatNeural`) + Web Speech fallback, Web Audio SFX, Browser `Notification` wicket alerts, `SpeechRecognition` voice Ask AI, installable PWA (`sw.js`, `manifest.json`, mobile-only Install) |
+| **G2** AI Innings Summary | Implemented | Async 3-highlight innings summary persisted to `InningsSummary`, broadcast via `innings_summary`, and rendered in both the live Ball-by-Ball feed and Scorecard drawer |
+| **Bonus** Web Push, Offline PWA, Voice AI & SFX | Implemented | **VAPID Web Push wicket alerts** (`web-push` + Redis subscription store + `404`/`410` auto-prune + permission/iOS toast hints), **Offline PWA scorecard** (`sw.js` `krikbuzz-live-v6` + `localStorage` snapshot + offline banner + mobile-only Install), **Voice "Ask the match"** (Web Speech API `SpeechRecognition` + Ask AI `speechSynthesis` TTS), and **always-on 4/6/W stadium SFX + haptics** (Web Audio synth through `DynamicsCompressorNode` limiter + `navigator.vibrate`, gesture-unlocked & deduped by `seq`) |
 
 ## Quick Start (Local Stack)
 
@@ -46,8 +61,15 @@ Open `http://localhost:3000` (API & WebSocket gateway at `http://localhost:8080`
 
 ### Environment Variables
 
-- **Backend (`docker-compose.yml` / `server/.env`):** `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `FRONTEND_URL`, `SIMULATOR_ENABLED=true`, `SIMULATOR_INTERVAL_MS=2500`, `GEMINI_API_KEY` / `LLM_API_KEY` (optional; deterministic fallbacks activate cleanly if unset/quota-limited), `MAX_WS_CONNECTIONS=5000`.
-- **Frontend (`client/.env.local`):** `NEXT_PUBLIC_API_URL=http://localhost:8080`, `NEXT_PUBLIC_WS_URL=ws://localhost:8080`.
+- **Backend (local `.env` / `docker-compose.yml` or VM `.env.prod` / `docker-compose.prod.yml`):**
+  - Core & Auth: `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `CORS_ORIGIN`, `FRONTEND_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `DEMO_EMAIL`, `DEMO_PASSWORD`.
+  - Realtime & Rate Limits: `SIMULATOR_ENABLED=true`, `SIMULATOR_INTERVAL_MS=2500`, `BALL_CACHE_LIMIT=250`, `MAX_WS_CONNECTIONS=5000`, `CHAT_RATE_LIMIT_MAX=5`, `CHAT_RATE_LIMIT_WINDOW_MS=10000`, `AUTH_RATE_LIMIT_MAX=30`, `AUTH_RATE_LIMIT_WINDOW_MS=60000`.
+  - AI Fallback Chain: `GEMINI_API_KEY` / `LLM_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, `LLM_SECONDARY_MODEL`, `GROQ_API_KEY`, `GROQ_MODELS`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_PROVIDER`, `LLM_FALLBACK_MODEL` (optional; deterministic grounded fallbacks activate cleanly if unset or quota-limited).
+  - Web Push (VAPID): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (forwarded optionally into `api-1` and `api-2` in both `docker-compose.yml` and `docker-compose.prod.yml`).
+- **Frontend (`client/.env.local` locally or Vercel project env):**
+  - `NEXT_PUBLIC_API_URL` (e.g., `http://localhost:8080` locally or `https://krikbuzz-live-api.centralindia.cloudapp.azure.com` on Vercel).
+  - `NEXT_PUBLIC_WS_URL` (e.g., `ws://localhost:8080` locally or `wss://krikbuzz-live-api.centralindia.cloudapp.azure.com` on Vercel).
+  - No frontend VAPID key env var is needed: the client fetches the public key dynamically from `GET /api/push/vapid-public-key`.
 
 ## API & WebSocket Contract
 
@@ -55,16 +77,23 @@ Open `http://localhost:3000` (API & WebSocket gateway at `http://localhost:8080`
 | --- | --- | --- |
 | `GET /api/health` | Public | Returns `200 { "status": "ok" }` with `X-Instance-Id` |
 | `GET /api/ready` | Public | Pings Postgres (`SELECT 1`) + Redis (`PING`), returns `200` or `503` |
+| `GET /api/metrics` | Public | Runtime metrics snapshot for the responding API instance |
 | `POST /api/auth/signup` | Public | Creates `FAN` user (ignores client `role`), returns `{ token, user }` |
 | `POST /api/auth/login` | Public | Authenticates user, returns `{ token, user }` (`401` on invalid credentials) |
-| `GET /api/matches` | Public | Lists matches with live `demo` scorecard |
+| `GET /api/matches` | Public | Lists matches with live scorecard summaries |
 | `GET /api/matches/:id/balls?since=<seq>` | Public | Returns `{ "balls": [...] }` ordered ascending for `seq > since` |
-| `POST /api/matches/:id/simulate` | Admin | Manually advances next ball (supports `{}` or explicit test delivery overrides; `401` unauth, `403` `FAN`, `200` `ADMIN`) |
+| `GET /api/matches/:id/summaries` | Public | Returns persisted G2 innings summaries (`innings`, 3 `highlights`) |
+| `POST /api/matches/:id/simulate` | Admin | Manually advances next ball (supports `{}` or test delivery overrides; `401` unauth, `403` `FAN`, `200` `ADMIN`) |
 | `POST /api/matches/:id/predictions` | Bearer | Submits `{ innings, over, bucket }` (`400` invalid, `409` locked/duplicate) |
+| `GET /api/matches/:id/predictions/me` | Bearer | Lists the authenticated fan's predictions for `:id` |
 | `GET /api/matches/:id/leaderboard` | Public | Ranked prediction leaderboard |
+| `GET /api/matches/:id/chat` | Public | Fetches recent chat messages for `:id` |
 | `POST /api/matches/:id/chat` | Bearer | Sends `{ text, clientMsgId? }` (`429` rate limit, `422` moderation) |
 | `POST /api/matches/:id/ask` | Public | Grounded Q&A `{ question }` -> `{ "answer": "..." }` |
-| `POST /api/tts` | Public | Edge TTS (`en-IN-PrabhatNeural`) audio stream (`204` fallback on timeout) |
+| `GET /api/push/vapid-public-key` | Public | Returns `{ enabled, publicKey }` for browser `PushManager` subscription |
+| `POST /api/push/subscribe` | Public | Stores Web Push subscription (`endpoint`, `keys.p256dh`, `keys.auth`, optional `matchId`) in Redis (`201`) |
+| `DELETE /api/push/subscribe` | Public | Removes a Web Push subscription by `endpoint` (`200`) |
+| `POST /api/tts` | Public | Standalone server Edge TTS route (returns `204` fallback on timeout; live ball-by-ball TTS commentary is removed from `client/`) |
 | `WS /ws?matchId=<id>&since=<seq>` | Public | Real-time ball, commentary, chat, leaderboard, innings summary, and reset stream |
 
 ## Running the Full Test Suite
@@ -79,29 +108,29 @@ npm run test:all
 Individual commands:
 
 ```bash
-# Server unit & contract tests (38 tests)
+# Server unit & contract tests (41 tests, 5 Vitest files)
 npm --prefix server test
 
-# Client lint, typecheck & unit tests (23 tests)
+# Client lint, typecheck & unit tests (26 tests, 6 suites)
 pnpm --dir client lint && npm --prefix client run typecheck && npm --prefix client test
 
 # 7-phase live certification suite against Docker (:8080) or deployed URLs
 npm run test:certify
 # Against a deployed environment:
-# BASE_URL=https://api.example.com WS_URL=wss://api.example.com/ws WEB_URL=https://app.example.com npm run test:certify
+# BASE_URL=https://krikbuzz-live-api.centralindia.cloudapp.azure.com WS_URL=wss://krikbuzz-live-api.centralindia.cloudapp.azure.com/ws WEB_URL=https://krikbuzz-live-shivang.vercel.app npm run test:certify
 
 # Playwright WCAG 2.0 A/AA + offline PWA + live E2E UI suite (:3000 + :8080)
 npm run test:e2e
 ```
 
-### Latest Verified Live Benchmark Summary (`http://localhost:8080` + `http://localhost:3000`)
+### Latest Verified Test & Benchmark Summary
 
-- **Unit & Contract:** `38/38` server Vitest tests + `23/23` client Node tests + clean `eslint` / `tsc` / `next build`.
+- **Unit & Contract:** `41/41` server Vitest tests (5 files: `pushNotifications`, `scorecardAndScoring`, `replayAndMath`, `commentaryAndTts`, `apiContract`) + `26/26` client Node tests (6 suites: `pitchAndAudio`, `pushClient`, `pwaInstall`) + clean `eslint`, `tsc --noEmit`, and `next build`.
 - **Phase A (API Contract & M1 Auth/RBAC):** `20/20` `/api/health` split `api-2:10, api-1:10`; `FAN=403`, `ADMIN=200`.
-- **Phase C (300-Client WS Fan-out & 75-Client Storm):** `50` clients `6.9ms` P95, `150` clients `16.1ms` P95, `300` clients `11.9ms` P50 / `22.0ms` P95 / `24.5ms` P99 / `27.1ms` Max (`0` gaps, `0` dups); `75`-client simultaneous reconnect storm (`0` gaps, `0` dups).
+- **Phase C (300-Client WS Fan-out & 75-Client Storm, local Docker `:8080`):** `50` clients `6.9ms` P95, `150` clients `16.1ms` P95, `300` clients `11.9ms` P50 / `22.0ms` P95 / `24.5ms` P99 / `27.1ms` Max (`0` gaps, `0` dups); `75`-client simultaneous reconnect storm (`0` gaps, `0` dups).
 - **Phase D & E (Predictions & Moderated Chat):** `10x` prediction race `1×201 / 9×409`; `20/20` chat WS fan-out in `2.0ms`; `5×201 / 3×429` sliding-window burst + retry idempotency; `3/3` adversarial moderation blocked (`422`).
-- **Phase F & G (AI Grounding, G2 Summary, Multi-Instance Failover):** `5/5` grounded Q&A, `7/7` red-team refusals, `19ms` non-blocking WS ball emission, `3`-highlight G2 summary (`56/3`); `60` WS clients (`api-1:31, api-2:29`) survived `api-2` stop + `api-2` acquired Redis simulator leadership on `api-1` stop (`0` gaps, `0` dups).
-- **Phase H (Playwright M7 + PWA Offline + E2E):** `5/5` passed (`0` skipped) across `1440x900` & `390x844` (axe-core WCAG 2.0 A/AA pass, `0` overflow, offline PWA reload pass, live signup/predict/chat/Ask AI pass).
+- **Phase F & G (AI Grounding, G2 Summary, Multi-Instance Failover):** `5/5` grounded Q&A, `7/7` red-team refusals, `19ms` non-blocking WS ball emission, `3`-highlight G2 summary; `60` WS clients (`api-1:31, api-2:29`) survived `api-2` stop + `api-2` acquired Redis simulator leadership on `api-1` stop (`0` gaps, `0` dups).
+- **Phase H (Playwright M7 + Bonus + Live E2E, production Next.js build on `:3000` + Docker `:8080`):** `5/5` passed (`0` skipped) across `1440×900` & `390×844` — `axe-core` WCAG 2.0 A/AA pass, `0` horizontal overflow, offline PWA reload pass, Ask AI voice control & Wicket Alerts bell visible, no SFX toggle button, and live signup/predict/chat/Ask AI flow with `0` console/page/5xx errors.
 
 ## Architecture & Scale Notes (Walkthrough Answers)
 

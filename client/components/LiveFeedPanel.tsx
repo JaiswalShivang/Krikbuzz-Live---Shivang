@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, Sparkles } from "lucide-react";
+import { Activity, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
 import {
   getBallChipClasses,
@@ -16,7 +16,6 @@ import type { BallRecord } from "@/types/krikbuzz";
 type FeedFilter = "ALL" | "BOUNDARIES" | "WICKETS";
 
 interface LiveFeedPanelProps {
-  readonly speakingSeq: number | null;
   readonly showSummaries?: boolean;
   readonly compactDesktop?: boolean;
   readonly jumpSignal?: number;
@@ -35,12 +34,14 @@ interface OverGroup {
 }
 
 export function LiveFeedPanel({
-  speakingSeq,
   showSummaries = true,
   compactDesktop = false,
   jumpSignal = 0,
 }: LiveFeedPanelProps) {
   const [filter, setFilter] = useState<FeedFilter>("ALL");
+  const [collapsedInnings, setCollapsedInnings] = useState<
+    Readonly<Record<number, boolean>>
+  >({});
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const view = useActiveMatchView();
   const { balls, scorecard, teamA, teamB, inningsSummaries } = view;
@@ -151,6 +152,65 @@ export function LiveFeedPanel({
             ? "Waiting for the next delivery..."
             : "Connecting to the live match feed...";
 
+  const renderSummariesBlock = () =>
+    showSummaries && orderedSummaries.length > 0 ? (
+      <div className="shrink-0 space-y-2 border-b border-white/[0.08] bg-[#0B0D12] px-3 py-2.5 sm:px-4">
+        {orderedSummaries.map((summary) => {
+          const isCollapsed = Boolean(collapsedInnings[summary.innings]);
+          return (
+            <article
+              key={`summary-${summary.innings}`}
+              className="card-rise overflow-hidden rounded-xl border border-[#F5B700]/30 bg-[#12151E]"
+            >
+              <button
+                type="button"
+                aria-expanded={!isCollapsed}
+                onClick={() =>
+                  setCollapsedInnings((prev) => ({
+                    ...prev,
+                    [summary.innings]: !isCollapsed,
+                  }))
+                }
+                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition hover:bg-white/[0.03] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#F5B700]/60"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#F5B700]/16 text-[#F5B700]">
+                    <Sparkles className="h-3 w-3" />
+                  </span>
+                  <span className="truncate text-xs font-semibold text-[#F4F5F7]">
+                    Innings {summary.innings} AI Summary
+                  </span>
+                  <span className="shrink-0 rounded bg-[#171B24] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-[#F5B700] uppercase">
+                    {summary.highlights.length} Highlights
+                  </span>
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] font-semibold uppercase text-[#9CA3AF]">
+                  <span>{isCollapsed ? "View" : "Hide"}</span>
+                  {isCollapsed ? (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  )}
+                </span>
+              </button>
+              {!isCollapsed && (
+                <ul className="space-y-1.5 border-t border-white/[0.06] px-3 py-2.5 text-[12.5px] leading-snug text-[#E5E7EB]">
+                  {summary.highlights.map((bullet, idx) => (
+                    <li key={idx} className="flex gap-2">
+                      <span className="mt-0.5 font-mono text-[10.5px] font-bold tabular-nums text-[#F5B700]">
+                        0{idx + 1}
+                      </span>
+                      <span>{bullet}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    ) : null;
+
   return (
     <section
       className={`flex min-w-0 flex-col bg-[#07080B] ${
@@ -158,38 +218,6 @@ export function LiveFeedPanel({
       }`}
       aria-label="Live ball-by-ball feed"
     >
-      {showSummaries &&
-        orderedSummaries.map((summary) => (
-          <article
-            key={`summary-${summary.innings}`}
-            className="card-rise rounded-xl border border-[#F5B700]/25 bg-[#101218] p-4 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset]"
-          >
-            <div className="mb-3 flex items-center justify-between border-b border-white/[0.08] pb-2.5">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[#F5B700]/16 text-[#F5B700]">
-                  <Sparkles className="h-3.5 w-3.5" />
-                </span>
-                <h2 className="text-sm font-semibold text-[#F4F5F7]">
-                  Innings {summary.innings} Highlights
-                </h2>
-              </div>
-              <span className="rounded-full bg-[#171B24] px-2.5 py-0.5 text-[11px] font-medium text-[#9CA3AF]">
-                AI Summary
-              </span>
-            </div>
-            <ul className="space-y-2 text-[14px] leading-relaxed text-[#F4F5F7]">
-              {summary.highlights.map((bullet, idx) => (
-                <li key={idx} className="flex gap-2.5">
-                  <span className="mt-0.5 font-mono text-xs font-medium tabular-nums text-[#F5B700]">
-                    0{idx + 1}
-                  </span>
-                  <span>{bullet}</span>
-                </li>
-              ))}
-            </ul>
-          </article>
-        ))}
-
       <div
         className={`flex flex-col overflow-hidden bg-[#07080B] ${
           compactDesktop ? "min-h-0 flex-1" : ""
@@ -294,6 +322,7 @@ export function LiveFeedPanel({
                 compactDesktop ? "min-h-0 flex-1 overflow-y-auto pb-4" : ""
               }`}
             >
+              {renderSummariesBlock()}
               {overGroups.map((group) => {
                 const isBigOver = group.runs >= 11;
                 return (
@@ -325,10 +354,8 @@ export function LiveFeedPanel({
                           ball.commentary ??
                             `${pluralize(ball.runs + ball.extras, "run")} scored.`,
                         );
-                        const isSpokenRow = speakingSeq === ball.seq;
-                        const rowAccentClass = isSpokenRow
-                          ? "border-l-2 border-l-[#F5B700] bg-[#F5B700]/[0.07]"
-                          : tone === "wicket"
+                        const rowAccentClass =
+                          tone === "wicket"
                             ? "border-l-2 border-l-[#D91636] bg-[#D91636]/[0.08]"
                             : tone === "six"
                               ? "border-l-2 border-l-[#F5B700] bg-[#F5B700]/[0.05]"
@@ -370,22 +397,9 @@ export function LiveFeedPanel({
                                   aria-label="Updating commentary"
                                 />
                               ) : (
-                                <div className="flex items-start gap-2">
-                                  <p className="min-w-0 flex-1 text-[14px] leading-relaxed text-[#F5F7FA] transition-opacity duration-300">
-                                    {cleanCommentary}
-                                  </p>
-                                  {isSpokenRow && (
-                                    <span
-                                      role="img"
-                                      className="mt-1 inline-flex h-3.5 shrink-0 items-end gap-[2px]"
-                                      aria-label="Speaking commentary"
-                                    >
-                                      <span className="eq-bar h-2.5 w-[2px] rounded-full bg-[#F5B700]" />
-                                      <span className="eq-bar eq-bar-2 h-3.5 w-[2px] rounded-full bg-[#F5B700]" />
-                                      <span className="eq-bar eq-bar-3 h-2 w-[2px] rounded-full bg-[#F5B700]" />
-                                    </span>
-                                  )}
-                                </div>
+                                <p className="min-w-0 text-[14px] leading-relaxed text-[#F5F7FA] transition-opacity duration-300">
+                                  {cleanCommentary}
+                                </p>
                               )}
                             </div>
                           </div>

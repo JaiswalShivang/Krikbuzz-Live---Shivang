@@ -5,6 +5,32 @@ export type SpeechPriority = "HIGH" | "NORMAL";
 export const FRESHNESS_WINDOW_MS = 4000;
 export const HIGH_PRIORITY_LOCK_MS = 3200;
 
+export function getHapticPatternForBall(
+  ball: Pick<BallRecord, "isWicket" | "runs">,
+): number[] | null {
+  if (ball.isWicket) {
+    return [150, 60, 150, 60, 220];
+  }
+  if (ball.runs === 6) {
+    return [70, 40, 120];
+  }
+  if (ball.runs === 4) {
+    return [40, 30, 40];
+  }
+  return null;
+}
+
+export function shouldPlayBallSfx(params: {
+  readonly seq: number;
+  readonly lastSfxSeq: number;
+  readonly ball: Pick<BallRecord, "isWicket" | "runs">;
+}): boolean {
+  if (params.seq <= params.lastSfxSeq) {
+    return false;
+  }
+  return getSfxCuePlan(params.ball).kind !== "NONE";
+}
+
 export interface VoiceLike {
   readonly lang: string;
   readonly name: string;
@@ -250,7 +276,10 @@ function createPinkNoiseBuffer(
     b3 = 0.8665 * b3 + white * 0.3104856;
     b4 = 0.55 * b4 + white * 0.5329522;
     b5 = -0.7616 * b5 - white * 0.016898;
-    output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.08;
+    output[i] = Math.max(
+      -1,
+      Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.34),
+    );
     b6 = white * 0.115926;
   }
 
@@ -299,9 +328,17 @@ export function getSfxCuePlan(
 export class StadiumSfxEngine {
   private context: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
   private activeCrowdSource: AudioBufferSourceNode | null = null;
   private activeCrowdGain: GainNode | null = null;
-  private readonly masterLevel = 0.22;
+  private stopCrowdTimer: ReturnType<typeof setTimeout> | null = null;
+  private silentBufferPrimed = false;
+  private unlocked = false;
+  private readonly masterLevel = 0.8;
+
+  getState(): AudioContextState | "uninitialized" {
+    return this.context?.state ?? "uninitialized";
+  }
 
   unlock(): AudioContext | null {
     if (typeof window === "undefined") {
@@ -316,41 +353,101 @@ export class StadiumSfxEngine {
       return null;
     }
 
+    this.unlocked = true;
     if (!this.context) {
       this.context = new Ctor();
       this.masterGain = this.context.createGain();
       this.masterGain.gain.value = this.masterLevel;
-      this.masterGain.connect(this.context.destination);
-    } else if (this.masterGain) {
-      this.masterGain.gain.cancelScheduledValues(this.context.currentTime);
-      this.masterGain.gain.setValueAtTime(
-        this.masterLevel,
-        this.context.currentTime,
-      );
+      if (typeof this.context.createDynamicsCompressor === "function") {
+        this.compressor = this.context.createDynamicsCompressor();
+        this.compressor.threshold.setValueAtTime(-10, this.context.currentTime);
+        this.compressor.knee.setValueAtTime(12, this.context.currentTime);
+        this.compressor.ratio.setValueAtTime(4, this.context.currentTime);
+        this.compressor.attack.setValueAtTime(0.003, this.context.currentTime);
+        this.compressor.release.setValueAtTime(0.15, this.context.currentTime);
+        this.masterGain.connect(this.compressor);
+        this.compressor.connect(this.context.destination);
+      } else {
+        this.masterGain.connect(this.context.destination);
+      }
+    } else {
+      this.restoreMasterGain();
     }
 
     if (this.context.state === "suspended") {
       void this.context.resume().catch(() => undefined);
     }
+
+    if (!this.silentBufferPrimed) {
+      this.silentBufferPrimed = true;
+      try {
+        const silent = this.context.createBuffer(1, 1, this.context.sampleRate);
+        const src = this.context.createBufferSource();
+        src.buffer = silent;
+        src.connect(this.context.destination);
+        src.onended = () => src.disconnect();
+        src.start(0);
+      } catch {
+        this.silentBufferPrimed = false;
+      }
+    }
+
     return this.context;
   }
 
+  resumeIfSuspended(): void {
+    if (!this.unlocked || !this.context || this.context.state !== "suspended") {
+      return;
+    }
+    this.restoreMasterGain();
+    void this.context.resume().catch(() => undefined);
+  }
+
+  private restoreMasterGain(): void {
+    if (this.stopCrowdTimer) {
+      clearTimeout(this.stopCrowdTimer);
+      this.stopCrowdTimer = null;
+    }
+    if (!this.context || !this.masterGain) {
+      return;
+    }
+    const now = this.context.currentTime;
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setValueAtTime(this.masterLevel, now);
+  }
+
   playForBall(ball: Pick<BallRecord, "isWicket" | "runs">): void {
-    const ctx = this.context;
-    if (!ctx || ctx.state !== "running") {
+    if (!this.unlocked || !this.context) {
       return;
     }
     const plan = getSfxCuePlan(ball);
-    if (plan.kind === "WICKET") {
-      this.playWicketRattleAndGasp();
+    if (plan.kind === "NONE") {
       return;
     }
-    if (plan.kind === "SIX") {
-      this.playSixSting();
-      return;
-    }
-    if (plan.kind === "FOUR") {
+    const dispatch = () => {
+      if (!this.context || this.context.state !== "running") {
+        return;
+      }
+      this.restoreMasterGain();
+      if (plan.kind === "WICKET") {
+        this.playWicketRattleAndGasp();
+        return;
+      }
+      if (plan.kind === "SIX") {
+        this.playSixSting();
+        return;
+      }
       this.playFourSting();
+    };
+    if (this.context.state === "running") {
+      dispatch();
+      return;
+    }
+    if (this.context.state === "suspended") {
+      void this.context
+        .resume()
+        .then(dispatch)
+        .catch(() => undefined);
     }
   }
 
@@ -414,17 +511,19 @@ export class StadiumSfxEngine {
   }
 
   private playFourSting(): void {
-    this.playBatCrackAndSwell(0.88);
-    this.playToneTick(880, 0.055, 0.08, 0.34, "triangle");
-    this.playToneTick(1175, 0.135, 0.14, 0.38, "sine");
+    this.playToneTick(440, 0, 0.07, 0.45, "triangle", 210);
+    this.playBatCrackAndSwell(0.95, 1.25, 0.55);
+    this.playToneTick(880, 0.05, 0.11, 0.52, "triangle");
+    this.playToneTick(1175, 0.15, 0.24, 0.62, "sine");
   }
 
   private playSixSting(): void {
-    this.playToneTick(195, 0, 0.15, 0.48, "triangle", 88);
-    this.playBatCrackAndSwell(1.05);
-    this.playToneTick(784, 0.06, 0.075, 0.32, "triangle");
-    this.playToneTick(1046, 0.135, 0.085, 0.36, "triangle");
-    this.playToneTick(1568, 0.225, 0.24, 0.42, "sine");
+    this.playToneTick(220, 0, 0.18, 0.72, "triangle", 72);
+    this.playBatCrackAndSwell(1.05, 1.65, 0.7);
+    this.playToneTick(784, 0.055, 0.11, 0.52, "triangle");
+    this.playToneTick(1046, 0.145, 0.14, 0.58, "triangle");
+    this.playToneTick(1175, 0.235, 0.34, 0.38, "triangle");
+    this.playToneTick(1568, 0.235, 0.4, 0.68, "sine");
   }
 
   private stopActiveCrowdSwell(): void {
@@ -487,7 +586,11 @@ export class StadiumSfxEngine {
     source.stop(now + durationSec);
   }
 
-  playBatCrackAndSwell(intensity = 1): void {
+  playBatCrackAndSwell(
+    intensity = 1,
+    swellDurationSec = 1.25,
+    swellPeakGain = 0.55,
+  ): void {
     const ctx = this.context;
     const output = this.masterGain;
     if (!ctx || !output || ctx.state !== "running") {
@@ -495,7 +598,7 @@ export class StadiumSfxEngine {
     }
 
     const now = ctx.currentTime;
-    const crackDuration = 0.042;
+    const crackDuration = 0.045;
     const sampleCount = Math.floor(ctx.sampleRate * crackDuration);
     const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -509,11 +612,11 @@ export class StadiumSfxEngine {
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
     filter.frequency.setValueAtTime(2200, now);
-    filter.Q.setValueAtTime(1.9, now);
+    filter.Q.setValueAtTime(1.6, now);
 
     const crackGain = ctx.createGain();
     crackGain.gain.setValueAtTime(0.001, now);
-    crackGain.gain.linearRampToValueAtTime(0.95 * intensity, now + 0.003);
+    crackGain.gain.linearRampToValueAtTime(Math.min(1, 0.85 * intensity), now + 0.003);
     crackGain.gain.exponentialRampToValueAtTime(0.001, now + crackDuration);
 
     crack.connect(filter);
@@ -528,7 +631,7 @@ export class StadiumSfxEngine {
     crack.start(now);
     crack.stop(now + crackDuration);
 
-    this.playCrowdSwell(1.3, 0.22 * intensity, 0.35);
+    this.playCrowdSwell(swellDurationSec, Math.min(0.95, swellPeakGain * intensity), 0.26);
   }
 
   playWicketRattleAndGasp(): void {
@@ -540,9 +643,9 @@ export class StadiumSfxEngine {
 
     const baseTime = ctx.currentTime;
     const clicks = [
-      { offset: 0, freq: 3200, gain: 0.94 },
-      { offset: 0.052, freq: 4200, gain: 0.82 },
-      { offset: 0.112, freq: 2650, gain: 0.68 },
+      { offset: 0, freq: 3200, gain: 0.95 },
+      { offset: 0.052, freq: 4200, gain: 0.85 },
+      { offset: 0.112, freq: 2650, gain: 0.72 },
     ];
 
     for (const click of clicks) {
@@ -580,15 +683,19 @@ export class StadiumSfxEngine {
       source.stop(start + duration);
     }
 
-    this.playToneTick(1108, 0.04, 0.075, 0.36, "square");
-    this.playToneTick(740, 0.13, 0.14, 0.38, "triangle");
-    this.playToneTick(210, 0.09, 0.32, 0.34, "sawtooth", 82);
-    this.playCrowdSwell(0.9, 0.22, 0.18);
+    this.playToneTick(1108, 0.04, 0.11, 0.55, "square");
+    this.playToneTick(740, 0.14, 0.22, 0.6, "triangle");
+    this.playToneTick(220, 0.085, 0.38, 0.56, "sawtooth", 75);
+    this.playCrowdSwell(1.0, 0.5, 0.14);
   }
 
   silence(): void {
     const ctx = this.context;
     const output = this.masterGain;
+    if (this.stopCrowdTimer) {
+      clearTimeout(this.stopCrowdTimer);
+      this.stopCrowdTimer = null;
+    }
     if (!ctx || !output) {
       this.stopActiveCrowdSwell();
       return;
@@ -599,16 +706,27 @@ export class StadiumSfxEngine {
     output.gain.setValueAtTime(output.gain.value, now);
     output.gain.linearRampToValueAtTime(0.0001, now + 0.05);
 
-    setTimeout(() => {
+    this.stopCrowdTimer = setTimeout(() => {
+      this.stopCrowdTimer = null;
       this.stopActiveCrowdSwell();
     }, 60);
   }
 
   dispose(): void {
+    this.unlocked = false;
+    this.silentBufferPrimed = false;
+    if (this.stopCrowdTimer) {
+      clearTimeout(this.stopCrowdTimer);
+      this.stopCrowdTimer = null;
+    }
     this.stopActiveCrowdSwell();
     if (this.masterGain) {
       this.masterGain.disconnect();
       this.masterGain = null;
+    }
+    if (this.compressor) {
+      this.compressor.disconnect();
+      this.compressor = null;
     }
     if (this.context) {
       void this.context.close().catch(() => undefined);

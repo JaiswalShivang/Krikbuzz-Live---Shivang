@@ -9,9 +9,8 @@ import {
   LogOut,
   Play,
   User as UserIcon,
-  Volume2,
-  VolumeX,
   WifiOff,
+  X,
 } from "lucide-react";
 import { IosInstallSheet } from "@/components/IosInstallSheet";
 import { KrikbuzzLogoMark } from "@/components/KrikbuzzLogoMark";
@@ -21,28 +20,23 @@ import {
   subscribeWicketPush,
   unsubscribeWicketPush,
 } from "@/lib/pushClient";
+import { isIosSafariBrowser } from "@/lib/pwaInstall";
 import { useMatchStore } from "@/store/useMatchStore";
 
 interface TopBarProps {
   readonly onSimulateOffline: () => void;
   readonly onOpenTour: () => void;
-  readonly audioEnabled: boolean;
-  readonly audioSpeaking: boolean;
-  readonly audioLevels: readonly number[];
-  readonly onToggleAudio: () => void;
 }
 
 export function TopBar({
   onSimulateOffline,
   onOpenTour,
-  audioEnabled,
-  audioSpeaking,
-  audioLevels,
-  onToggleAudio,
 }: TopBarProps) {
   const [simLoading, setSimLoading] = useState(false);
   const [wicketFlash, setWicketFlash] = useState(false);
+  const [alertHint, setAlertHint] = useState<string | null>(null);
   const lastWicketSeqRef = useRef<number>(0);
+  const alertHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { canShowInstall, iosSheetOpen, triggerInstall, closeIosSheet } =
     usePwaInstall();
 
@@ -73,25 +67,82 @@ export function TopBar({
     return () => clearTimeout(timer);
   }, [rawBalls, lastSeq]);
 
+  useEffect(() => {
+    return () => {
+      if (alertHintTimerRef.current) {
+        clearTimeout(alertHintTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showAlertHint = (message: string) => {
+    setAlertHint(message);
+    if (alertHintTimerRef.current) {
+      clearTimeout(alertHintTimerRef.current);
+    }
+    alertHintTimerRef.current = setTimeout(() => {
+      setAlertHint(null);
+      alertHintTimerRef.current = null;
+    }, 4500);
+  };
+
+  const dismissAlertHint = () => {
+    setAlertHint(null);
+    if (alertHintTimerRef.current) {
+      clearTimeout(alertHintTimerRef.current);
+      alertHintTimerRef.current = null;
+    }
+  };
+
   const topHairlineColor = wicketFlash ? "#D91636" : "#F5B700";
   const isHome = activeTab === "HOME";
 
   const handleToggleAlerts = async () => {
     if (wicketAlertsEnabled) {
       setWicketAlertsEnabled(false);
+      dismissAlertHint();
       await unsubscribeWicketPush();
       return;
     }
-    if (typeof window === "undefined" || !("Notification" in window)) {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const isStandalone =
+      window.matchMedia?.("(display-mode: standalone)").matches === true ||
+      Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+    const isIosSafari = isIosSafariBrowser(navigator.userAgent);
+    const hasNotification = "Notification" in window;
+    const hasPushManager = "PushManager" in window;
+    if (isIosSafari && !isStandalone && (!hasNotification || !hasPushManager)) {
+      showAlertHint("Add to Home Screen to enable alerts on iOS");
+      return;
+    }
+    if (!hasNotification) {
+      showAlertHint("Notifications are not supported in this browser");
       return;
     }
     let permission = Notification.permission;
-    if (permission === "default") {
-      permission = await Notification.requestPermission();
-    }
-    if (permission !== "granted") {
+    if (permission === "denied") {
+      showAlertHint("Notifications are blocked in your browser settings");
       return;
     }
+    if (permission === "default") {
+      try {
+        permission = await Notification.requestPermission();
+      } catch {
+        showAlertHint("Unable to enable notifications in this browser");
+        return;
+      }
+    }
+    if (permission === "denied") {
+      showAlertHint("Notifications are blocked in your browser settings");
+      return;
+    }
+    if (permission !== "granted") {
+      showAlertHint("Allow notifications in your browser prompt to enable alerts");
+      return;
+    }
+    dismissAlertHint();
     setWicketAlertsEnabled(true);
     await subscribeWicketPush(activeMatchId);
   };
@@ -116,7 +167,8 @@ export function TopBar({
   const userInitial = user?.name.trim().charAt(0).toUpperCase() ?? "";
 
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-white/[0.08] bg-[#07080B]/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+    <>
+      <header className="sticky top-0 z-30 w-full border-b border-white/[0.08] bg-[#07080B]/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div
         className="h-[2px] w-full transition-colors duration-300"
         style={{ backgroundColor: topHairlineColor }}
@@ -172,41 +224,6 @@ export function TopBar({
 
           {!isHome && (
             <>
-              <button
-                type="button"
-                onClick={onToggleAudio}
-                aria-pressed={audioEnabled}
-                aria-label="Audio Commentary"
-                title="Audio Commentary"
-                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] lg:h-9 lg:w-auto lg:px-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
-                  audioEnabled
-                    ? "border-[#22D3EE]/50 bg-[#22D3EE]/12 text-[#22D3EE]"
-                    : "border-white/[0.08] bg-[#101218] text-[#E5E7EB] hover:border-white/20 hover:text-white"
-                }`}
-              >
-                {audioEnabled ? (
-                  <Volume2 className="h-3.5 w-3.5 shrink-0" />
-                ) : (
-                  <VolumeX className="h-3.5 w-3.5 shrink-0 text-[#9CA3AF]" />
-                )}
-                <span className="hidden whitespace-nowrap lg:inline">
-                  {audioEnabled ? "ON AIR" : "Audio"}
-                </span>
-                {audioEnabled && (
-                  <span className="hidden items-center gap-[2px] lg:inline-flex" aria-hidden="true">
-                    {audioLevels.map((lvl, idx) => (
-                      <span
-                        key={idx}
-                        className="w-[1.5px] bg-[#22D3EE] transition-[height] duration-75"
-                        style={{
-                          height: `${Math.round(Math.max(2, (audioSpeaking ? lvl : 0.22) * 11))}px`,
-                        }}
-                      />
-                    ))}
-                  </span>
-                )}
-              </button>
-
               <button
                 type="button"
                 onClick={() => void handleToggleAlerts()}
@@ -299,6 +316,28 @@ export function TopBar({
         </div>
       </div>
       <IosInstallSheet open={iosSheetOpen} onClose={closeIosSheet} />
-    </header>
+      </header>
+      {alertHint && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 left-4 right-4 z-50 flex items-center gap-2.5 rounded-lg border border-[#F5B700]/45 bg-[#101218] px-3.5 py-2.5 text-xs font-medium text-[#F4F5F7] shadow-[0_12px_32px_rgba(0,0,0,0.55)] sm:left-auto sm:max-w-sm lg:bottom-5"
+        >
+          <BellOff
+            className="h-4 w-4 shrink-0 text-[#F5B700]"
+            aria-hidden="true"
+          />
+          <span className="min-w-0 flex-1">{alertHint}</span>
+          <button
+            type="button"
+            onClick={dismissAlertHint}
+            aria-label="Dismiss notification hint"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#9CA3AF] transition hover:bg-white/[0.08] hover:text-[#F4F5F7] cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </>
   );
 }

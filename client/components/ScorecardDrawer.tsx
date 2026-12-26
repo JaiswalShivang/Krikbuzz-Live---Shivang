@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Layers, ListOrdered, Users, X } from "lucide-react";
+import { BarChart3, Layers, ListOrdered, Sparkles, Users, X } from "lucide-react";
 import { CountryFlag } from "@/components/CountryFlag";
 import { MatchGraphs } from "@/components/MatchGraphs";
 import { SquadsGrid } from "@/components/SquadsGrid";
@@ -39,7 +39,7 @@ export function ScorecardDrawer({
   }, [open, preferredTab]);
 
   const view = useActiveMatchView();
-  const { balls, scorecard, totalOvers, teamA, teamB } = view;
+  const { balls, scorecard, totalOvers, teamA, teamB, inningsSummaries } = view;
 
   const activeInnings = scorecard?.currentInnings ?? 1;
   const maxOvers = scorecard?.totalOvers ?? totalOvers;
@@ -157,6 +157,12 @@ export function ScorecardDrawer({
     }
     return list;
   }, [balls, effectiveInnings]);
+
+  const selectedSummary = useMemo(
+    () =>
+      inningsSummaries.find((item) => item.innings === effectiveInnings) ?? null,
+    [inningsSummaries, effectiveInnings],
+  );
 
   const overSummaries = useMemo(
     () => deriveOverSummaries(balls, effectiveInnings, maxOvers),
@@ -462,6 +468,34 @@ export function ScorecardDrawer({
                   ))}
                 </div>
               </div>
+            )}
+
+            {selectedSummary && selectedSummary.highlights.length > 0 && (
+              <article className="rounded-xl border border-[#F5B700]/30 bg-[#12151E] px-3.5 py-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#F5B700]/16 text-[#F5B700]">
+                      <Sparkles className="h-3 w-3" />
+                    </span>
+                    <h3 className="text-xs font-semibold text-[#F4F5F7]">
+                      Innings {selectedSummary.innings} AI Summary
+                    </h3>
+                  </div>
+                  <span className="rounded bg-[#171B24] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#F5B700]">
+                    {selectedSummary.highlights.length} Highlights
+                  </span>
+                </div>
+                <ul className="space-y-1.5 text-[12.5px] leading-snug text-[#E5E7EB]">
+                  {selectedSummary.highlights.map((bullet, idx) => (
+                    <li key={idx} className="flex gap-2">
+                      <span className="mt-0.5 font-mono text-[10.5px] font-bold tabular-nums text-[#F5B700]">
+                        0{idx + 1}
+                      </span>
+                      <span>{bullet}</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
             )}
             </div>
           ) : drawerTab === "GRAPHS" ? (

@@ -1,4 +1,4 @@
-const CACHE_NAME = "krikbuzz-live-v5";
+const CACHE_NAME = "krikbuzz-live-v6";
 const API_CACHE_NAME = "krikbuzz-api-v1";
 const PRECACHE_URLS = [
   "/",

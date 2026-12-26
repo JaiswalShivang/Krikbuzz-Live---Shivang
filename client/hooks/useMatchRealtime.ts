@@ -23,7 +23,6 @@ import type {
 
 export interface MatchRealtimeListeners {
   readonly onLiveBall?: (ball: BallRecord) => void;
-  readonly onCommentaryPatch?: (seq: number, commentary: string) => void;
   readonly onMatchReset?: () => void;
 }
 
@@ -446,10 +445,6 @@ export function useMatchRealtime(
               commentaryTimers.delete(payload.seq);
             }
             current.applyCommentaryPatch(payload.seq, payload.commentary);
-            listenersRef.current?.onCommentaryPatch?.(
-              payload.seq,
-              payload.commentary,
-            );
           }
           return;
         }
@@ -490,10 +485,6 @@ export function useMatchRealtime(
             typeof payload?.innings === "number" &&
             Array.isArray(payload.highlights)
           ) {
-            const activeInnings = current.scorecard?.currentInnings ?? 1;
-            if (payload.innings > activeInnings) {
-              return;
-            }
             current.addInningsSummary({
               innings: payload.innings,
               highlights: payload.highlights,

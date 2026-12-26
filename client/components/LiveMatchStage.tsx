@@ -5,14 +5,11 @@ import {
   HawkEyeEngine,
   type KineticTakeover,
 } from "@/components/stage/hawkEyeEngine";
-import { safeVibrate } from "@/lib/formatHelpers";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useMatchStore } from "@/store/useMatchStore";
-import type { BallRecord } from "@/types/krikbuzz";
 
 interface LiveMatchStageProps {
   readonly variant: "desktop" | "mobile";
-  readonly isSpeaking: boolean;
 }
 
 interface FloatingReaction {
@@ -21,15 +18,7 @@ interface FloatingReaction {
   readonly rightOffset: number;
 }
 
-function triggerHaptic(ball: BallRecord): void {
-  if (ball.isWicket) {
-    safeVibrate([60, 40, 90]);
-  } else if (ball.runs === 4 || ball.runs === 6) {
-    safeVibrate([15, 40, 15]);
-  }
-}
-
-function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
+function LiveMatchStageInner({ variant }: LiveMatchStageProps) {
   const reducedMotion = usePrefersReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<HawkEyeEngine | null>(null);
@@ -133,7 +122,6 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
         lastSeqRef.current = nextBall.seq;
         engine.triggerBall(nextBall, isInitialHydration);
         if (!isInitialHydration) {
-          triggerHaptic(nextBall);
           if (nextBall.isWicket) {
             spawnReaction("🎯");
           } else if (nextBall.runs === 6) {
@@ -182,14 +170,6 @@ function LiveMatchStageInner({ variant, isSpeaking }: LiveMatchStageProps) {
           className="block h-full w-full"
           aria-label="Broadcast night stadium pitch tracking arena"
         />
-
-        {isSpeaking && (
-          <div className="pointer-events-none absolute top-2.5 right-2.5 z-10 flex items-center justify-end">
-            <span className="rounded-[4px] border border-[#22D3EE]/45 bg-[#22D3EE]/14 px-1.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider uppercase text-[#22D3EE] backdrop-blur-md">
-              ON AIR
-            </span>
-          </div>
-        )}
 
           {takeover && (
             <div

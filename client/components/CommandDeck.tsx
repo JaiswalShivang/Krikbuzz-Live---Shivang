@@ -35,8 +35,8 @@ import {
 import { TopBar } from "@/components/TopBar";
 import { WhileYouWereAwayBanner } from "@/components/WhileYouWereAwayBanner";
 import { useActiveMatchView } from "@/hooks/useActiveMatchView";
-import { useLiveCommentaryAudio } from "@/hooks/useLiveCommentaryAudio";
 import { useMatchRealtime } from "@/hooks/useMatchRealtime";
+import { useStadiumSfx } from "@/hooks/useStadiumSfx";
 import { pluralize } from "@/lib/formatHelpers";
 import { playIntroSting } from "@/lib/introAudio";
 import { useMatchStore } from "@/store/useMatchStore";
@@ -94,15 +94,14 @@ export function CommandDeck() {
     readonly playAudio: boolean;
   } | null>(null);
 
-  const audio = useLiveCommentaryAudio();
+  const sfx = useStadiumSfx();
   const view = useActiveMatchView();
   const realtimeListeners = useMemo(
     () => ({
-      onLiveBall: audio.notifyBall,
-      onCommentaryPatch: audio.notifyCommentaryPatch,
-      onMatchReset: audio.reset,
+      onLiveBall: sfx.notifyLiveBall,
+      onMatchReset: sfx.reset,
     }),
-    [audio.notifyBall, audio.notifyCommentaryPatch, audio.reset],
+    [sfx.notifyLiveBall, sfx.reset],
   );
   const { simulateOffline } = useMatchRealtime(realtimeListeners);
 
@@ -316,10 +315,6 @@ export function CommandDeck() {
         <TopBar
           onSimulateOffline={simulateOffline}
           onOpenTour={handleOpenTour}
-          audioEnabled={audio.enabled}
-          audioSpeaking={audio.isSpeaking}
-          audioLevels={audio.audioLevels}
-          onToggleAudio={() => audio.setEnabled(!audio.enabled)}
         />
 
         {mobileScrolled && activeTab === "LIVE FEED" && (
@@ -373,10 +368,9 @@ export function CommandDeck() {
             <div ref={mobileContentRef} className="scroll-mt-14 lg:hidden">
               {activeTab === "LIVE FEED" && (
                 <>
-                  <LiveMatchStage variant="mobile" isSpeaking={audio.isSpeaking} />
+                  <LiveMatchStage variant="mobile" />
                   <LiveFeedPanel
-                    speakingSeq={audio.speakingSeq}
-                    showSummaries={false}
+                    showSummaries
                     jumpSignal={feedJumpSignal}
                   />
                 </>
@@ -398,7 +392,7 @@ export function CommandDeck() {
                   className="relative shrink-0 border-b border-white/[0.08]"
                   aria-hidden={desktopLiveSubView !== "LIVE"}
                 >
-                  <LiveMatchStage variant="desktop" isSpeaking={audio.isSpeaking} />
+                  <LiveMatchStage variant="desktop" />
                   {desktopLiveSubView === "LIVE" && (
                     <div
                       className="absolute top-2.5 left-2.5 z-20 hidden items-center gap-0.5 rounded-xl border border-white/[0.12] bg-[#07080B]/72 p-1 backdrop-blur-md lg:inline-flex"
@@ -431,8 +425,7 @@ export function CommandDeck() {
                   aria-hidden={desktopLiveSubView !== "LIVE"}
                 >
                   <LiveFeedPanel
-                    speakingSeq={audio.speakingSeq}
-                    showSummaries={false}
+                    showSummaries
                     compactDesktop
                     jumpSignal={feedJumpSignal}
                   />

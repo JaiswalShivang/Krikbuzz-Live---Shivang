@@ -34,10 +34,12 @@ export function installUserInteractionTracker(): () => void {
   trackerUsers += 1;
   if (trackerUsers === 1) {
     window.addEventListener("pointerdown", markInteracted, {
+      capture: true,
       passive: true,
       once: true,
     });
     window.addEventListener("keydown", markInteracted, {
+      capture: true,
       passive: true,
       once: true,
     });
@@ -45,8 +47,8 @@ export function installUserInteractionTracker(): () => void {
   return () => {
     trackerUsers = Math.max(0, trackerUsers - 1);
     if (trackerUsers === 0) {
-      window.removeEventListener("pointerdown", markInteracted);
-      window.removeEventListener("keydown", markInteracted);
+      window.removeEventListener("pointerdown", markInteracted, true);
+      window.removeEventListener("keydown", markInteracted, true);
     }
   };
 }

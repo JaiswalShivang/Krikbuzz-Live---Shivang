@@ -175,4 +175,31 @@ export const apiClient = {
       },
     );
   },
+
+  getVapidPublicKey() {
+    return requestJson<{ enabled: boolean; publicKey: string | null }>(
+      "/api/push/vapid-public-key",
+    );
+  },
+
+  subscribePush(payload: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+    matchId?: string;
+  }) {
+    return requestJson<{ ok: boolean; enabled: boolean }>(
+      "/api/push/subscribe",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  unsubscribePush(endpoint: string) {
+    return requestJson<{ ok: boolean }>("/api/push/subscribe", {
+      method: "DELETE",
+      body: JSON.stringify({ endpoint }),
+    });
+  },
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Radio, X } from "lucide-react";
+import { ArrowUpRight, Radio, WifiOff, X } from "lucide-react";
 import { pluralize } from "@/lib/formatHelpers";
 import { useMatchStore } from "@/store/useMatchStore";
 
@@ -12,9 +12,26 @@ export function WhileYouWereAwayBanner({
   onJumpToLatest,
 }: WhileYouWereAwayBannerProps) {
   const recap = useMatchStore((state) => state.recapSummary);
+  const connectionStatus = useMatchStore((state) => state.connectionStatus);
+  const hasCachedScorecard = useMatchStore(
+    (state) => state.displayedScorecard !== null || state.balls.length > 0,
+  );
   const dismissRecapSummary = useMatchStore(
     (state) => state.dismissRecapSummary,
   );
+
+  if (connectionStatus === "OFFLINE" && hasCachedScorecard) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex w-full items-center gap-2 border-b border-white/[0.1] bg-[#101218] px-3 py-1.5 text-[11.5px] text-[#E5E7EB] sm:px-5"
+      >
+        <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#F5B700]" aria-hidden="true" />
+        <span>Offline — showing cached scorecard</span>
+      </div>
+    );
+  }
 
   if (!recap) {
     return null;

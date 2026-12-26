@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   Bell,
   BellOff,
-  Compass,
   Download,
   LogOut,
   Play,
@@ -18,6 +17,10 @@ import { IosInstallSheet } from "@/components/IosInstallSheet";
 import { KrikbuzzLogoMark } from "@/components/KrikbuzzLogoMark";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { apiClient, ApiError } from "@/lib/apiClient";
+import {
+  subscribeWicketPush,
+  unsubscribeWicketPush,
+} from "@/lib/pushClient";
 import { useMatchStore } from "@/store/useMatchStore";
 
 interface TopBarProps {
@@ -76,22 +79,21 @@ export function TopBar({
   const handleToggleAlerts = async () => {
     if (wicketAlertsEnabled) {
       setWicketAlertsEnabled(false);
+      await unsubscribeWicketPush();
       return;
     }
     if (typeof window === "undefined" || !("Notification" in window)) {
       return;
     }
-    if (Notification.permission === "granted") {
-      setWicketAlertsEnabled(true);
+    let permission = Notification.permission;
+    if (permission === "default") {
+      permission = await Notification.requestPermission();
+    }
+    if (permission !== "granted") {
       return;
     }
-    if (Notification.permission === "denied") {
-      return;
-    }
-    const permission = await Notification.requestPermission();
-    if (permission === "granted") {
-      setWicketAlertsEnabled(true);
-    }
+    setWicketAlertsEnabled(true);
+    await subscribeWicketPush(activeMatchId);
   };
 
   const handleAdminSim = async () => {
@@ -172,16 +174,6 @@ export function TopBar({
             <>
               <button
                 type="button"
-                onClick={onOpenTour}
-                aria-label="Showcase Tour"
-                title="Showcase Tour"
-                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#101218] text-[#9CA3AF] transition hover:border-white/20 hover:text-white cursor-pointer active:scale-[0.98] sm:inline-flex lg:h-9 lg:w-9 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60"
-              >
-                <Compass className="h-3.5 w-3.5 shrink-0" />
-              </button>
-
-              <button
-                type="button"
                 onClick={onToggleAudio}
                 aria-pressed={audioEnabled}
                 aria-label="Audio Commentary"
@@ -220,10 +212,14 @@ export function TopBar({
                 onClick={() => void handleToggleAlerts()}
                 aria-pressed={wicketAlertsEnabled}
                 aria-label="Wicket Alerts"
-                title="Wicket Alerts"
+                title={
+                  wicketAlertsEnabled
+                    ? "Wicket alerts active (click to mute)"
+                    : "Enable wicket push alerts"
+                }
                 className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-xs font-medium transition cursor-pointer active:scale-[0.98] lg:h-9 lg:w-9 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#F5B700]/60 ${
                   wicketAlertsEnabled
-                    ? "border-[#F5B700]/45 bg-[#F5B700]/12 text-[#F5B700]"
+                    ? "border-[#F5B700]/50 bg-[#F5B700]/14 text-[#F5B700]"
                     : "border-white/[0.08] bg-[#101218] text-[#9CA3AF] hover:border-white/20 hover:text-white"
                 }`}
               >

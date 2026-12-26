@@ -7,6 +7,11 @@ import {
   installUserInteractionTracker,
   summarizeMissedBalls,
 } from "@/lib/formatHelpers";
+import {
+  isWebPushActive,
+  markWicketSeqNotified,
+  shouldNotifyWicketSeq,
+} from "@/lib/pushClient";
 import { MatchWebSocketClient } from "@/lib/wsClient";
 import { useMatchStore } from "@/store/useMatchStore";
 import type {
@@ -32,12 +37,52 @@ function triggerWicketNotification(
   if (Notification.permission !== "granted") {
     return;
   }
+  if (isWebPushActive() && document.hidden) {
+    return;
+  }
+  if (!shouldNotifyWicketSeq(ball.matchId, ball.seq)) {
+    return;
+  }
+  markWicketSeqNotified(ball.matchId, ball.seq);
+
   const score = scorecard
     ? `${scorecard.battingTeam} ${scorecard.runs}/${scorecard.wickets}`
     : "";
-  new Notification("WICKET - Krikbuzz Live", {
-    body: `${ball.over}.${ball.ballInOver} ${ball.batter} (${ball.wicketType ?? "OUT"}) b ${ball.bowler}${score ? ` | ${score}` : ""}`,
-  });
+  const title = "WICKET — Krikbuzz Live";
+  const body = `${ball.over}.${ball.ballInOver} ${ball.batter} (${ball.wicketType ?? "OUT"}) b ${ball.bowler}${score ? ` · ${score}` : ""}`;
+  const tag = `wicket-${ball.matchId}-${ball.seq}`;
+
+  if ("serviceWorker" in navigator) {
+    void navigator.serviceWorker
+      .getRegistration()
+      .then((reg) => {
+        if (reg && "showNotification" in reg) {
+          return reg.showNotification(title, {
+            body,
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
+            tag,
+            data: { url: "/", matchId: ball.matchId, seq: ball.seq },
+          });
+        }
+        new Notification(title, { body, tag });
+        return undefined;
+      })
+      .catch(() => {
+        try {
+          new Notification(title, { body, tag });
+        } catch {
+          return;
+        }
+      });
+    return;
+  }
+
+  try {
+    new Notification(title, { body, tag });
+  } catch {
+    return;
+  }
 }
 
 export function useMatchRealtime(
